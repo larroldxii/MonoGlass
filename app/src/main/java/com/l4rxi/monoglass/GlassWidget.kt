@@ -79,7 +79,7 @@ object Music {
     fun manager(c:Context)=requireNotNull(c.getSystemService(MediaSessionManager::class.java)); fun sessions(c:Context):List<MediaController> = runCatching{manager(c).getActiveSessions(ComponentName(c,MusicListener::class.java))}.getOrDefault(emptyList());fun controller(c:Context):MediaController? {val list=sessions(c);return list.firstOrNull{it.playbackState?.state==PlaybackState.STATE_PLAYING}?:list.firstOrNull()}}
 class MusicListener: NotificationListenerService(){
     private var controllers=emptyList<MediaController>();private val handler=android.os.Handler(android.os.Looper.getMainLooper())
-    private val mediaRender=Runnable{val store=Store(this);GlassWidget.ids(this).filter{store.widget(it)?.let{p->p.type=="Music"||p.layers.any{l->!l.hidden&&(l.accent||l.kind in listOf("Track title","Artist","Album art","Progress","Play / pause")||(l.kind=="Ring"&&l.option=="Music"))}}==true}.forEach{runCatching{GlassWidget.render(this,it)}}}
+    private val mediaRender=Runnable{val store=Store(this);GlassWidget.ids(this).filter{store.widget(it)?.let{p->p.type=="Music"||p.layers.any{l->!l.hidden&&(l.accent||l.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")||(l.kind=="Ring"&&l.option=="Music"))}}==true}.forEach{runCatching{GlassWidget.render(this,it)}}}
     private fun queueMediaRender(){handler.removeCallbacks(mediaRender);handler.postDelayed(mediaRender,250)}
     private val callback=object:MediaController.Callback(){override fun onMetadataChanged(metadata:MediaMetadata?){queueMediaRender()};override fun onPlaybackStateChanged(state:PlaybackState?){queueMediaRender()}}
     private val listener=MediaSessionManager.OnActiveSessionsChangedListener{connect()}
