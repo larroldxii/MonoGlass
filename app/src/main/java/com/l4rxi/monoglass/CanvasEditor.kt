@@ -61,7 +61,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
     fun edit(layer:CanvasLayer){checkpoint();replace(layer)}
     val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){val layer=current.layers.find{it.id==photoTarget};if(layer!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(layer.copy(photo=it))}}}
     fun choose(l:CanvasLayer){
-        val ids=if(l.group.isBlank())setOf(l.id)else current.layers.filter{it.group==l.group}.map{it.id}.toSet()
+        val live=current.layers.find{it.id==l.id}?:return;val ids=if(live.group.isBlank())setOf(live.id)else current.layers.filter{it.group==live.group}.map{it.id}.toSet()
         selection=if(multi){if(selection.containsAll(ids))selection-ids else selection+ids}else ids
         selected=if(l.id in selection)l.id else selection.firstOrNull()
     }
@@ -71,7 +71,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
     val fontPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.font(context,uri)}.onSuccess{edit(layer.copy(fontFile=it));assetNotice="Font imported"}.onFailure{assetNotice="Could not import font. Select a valid TTF or OTF file."}}}
     val iconPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.icon(context,uri)}.onSuccess{edit(layer.copy(iconFile=it));assetNotice="Icon imported"}.onFailure{assetNotice="Could not import image."}}}
     val active=p.layers.find{it.id==selected}
-    LaunchedEffect(p.layers){selection=selection.intersect(p.layers.map{it.id}.toSet());if(selected !in selection)selected=selection.firstOrNull()}
+    LaunchedEffect(p.layers){selection=selection.intersect(p.layers.map{it.id}.toSet());if(selected==null||!selection.contains(selected.orEmpty()))selected=selection.firstOrNull()}
     var clock by remember{mutableIntStateOf(0)}
     LaunchedEffect(Unit){while(true){delay(1000);clock++}}
     val height=when(previewSize){"Small"->140;"Wide"->150;"Large"->300;else->220}
@@ -159,8 +159,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
             TextButton(enabled=selection.size>1,onClick={val g=UUID.randomUUID().toString();updateSelection{it.copy(group=g)}}){Text("Group")}
             TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(group="")}}){Text("Ungroup")}
             TextButton(enabled=selection.isNotEmpty(),onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id in selection&&!it.locked}));selection=emptySet();selected=null;selection=emptySet()}){Text("Delete")}
-            TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val x=items.minOf{it.x};updateSelection{it.copy(x=x)}}){Text("Align left")}
-            TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val y=items.minOf{it.y};updateSelection{it.copy(y=y)}}){Text("Align top")}
+            TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val x=items.minOfOrNull{it.x};if(x!=null)updateSelection{it.copy(x=x)}}){Text("Align left")}
+            TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val y=items.minOfOrNull{it.y};if(y!=null)updateSelection{it.copy(y=y)}}){Text("Align top")}
             TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(x=(1f-it.width)/2)}}){Text("Center X")}
             TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(y=(1f-it.height)/2)}}){Text("Center Y")}
         }
@@ -179,8 +179,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
             TextButton(onClick={checkpoint();val list=current.layers.toMutableList();val i=list.indexOfFirst{it.id==active.id};if(i>=0&&i<list.lastIndex){java.util.Collections.swap(list,i,i+1);changed(current.copy(layers=list))}}){Text("Forward")}
             TextButton(onClick={checkpoint();val list=current.layers.toMutableList();val i=list.indexOfFirst{it.id==active.id};if(i>0){java.util.Collections.swap(list,i,i-1);changed(current.copy(layers=list))}}){Text("Back")}
-            TextButton(enabled=p.layers.size<24,onClick={checkpoint();val copy=active.copy(id=UUID.randomUUID().toString(),label=active.label.take(70)+" copy",x=active.x+.04f,y=active.y+.04f).fitted();changed(current.copy(layers=current.layers+copy));selected=copy.id;selection=setOf(copy.id)}){Text("Copy")}
-            TextButton(onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id==active.id}));selected=null}){Text("Delete")}
+            TextButton(enabled=p.layers.size<24,onClick={checkpoint();val copy=active.copy(id=UUID.randomUUID().toString(),label=active.label.take(70)+" copy",group="",x=active.x+.04f,y=active.y+.04f).fitted();changed(current.copy(layers=current.layers+copy));selected=copy.id;selection=setOf(copy.id)}){Text("Copy")}
+            TextButton(enabled=!active.locked,onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id==active.id}));selected=null;selection=emptySet()}){Text("Delete")}
         }
         if(active.kind=="Text")OutlinedTextField(active.value,{replace(active.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
         if(active.kind=="Photo")OutlinedButton(onClick={photoTarget=active.id;photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose image")}
@@ -221,6 +221,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         LayerSlider("Border opacity",p.border,0..100,true,{changed(current.copy(border=it))},{})
         OutlinedButton(onClick=onExport,modifier=Modifier.fillMaxWidth()){Text("Export preset")}
         if(!installed)TextButton(onClick=onManual){Text("Add manually using widget picker")}
+        Text("Imported files stay on this device; JSON exports contain layout settings only.",fontSize=12.sp,color=Color.Gray)
     }
     }
     }
