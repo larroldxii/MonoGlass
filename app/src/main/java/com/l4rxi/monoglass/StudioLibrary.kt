@@ -48,6 +48,12 @@ object StudioLibrary {
         Design("Photo frame","Full-bleed photo with rounded corners","Photo",false){
             design("Photo frame",listOf(layer("Photo",.03f,.03f,.94f,.94f,20,align="Center")))
         },
+        Design("Glass reflections","Layered highlights and frosted texture","Clock",true){
+            design("Glass reflections",listOf(layer("Date",.07f,.12f,.86f,.23f,14,color="#BBBBBB"),layer("Clock",.07f,.36f,.86f,.53f,45,bold=true))).copy(highlight=48,frost=24,innerShade=30,edgeGlow=35)
+        },
+        Design("Vinyl player","Circular album artwork and music controls","Music",true){
+            design("Vinyl player",listOf(layer("Album art",.05f,.09f,.35f,.82f).copy(mask="Circle",spin=true,outline=1,outlineColor="#999999"),layer("Track title",.44f,.12f,.51f,.22f,17,bold=true),layer("Artist",.44f,.35f,.51f,.18f,13,color="#BBBBBB"),layer("Progress",.44f,.56f,.51f,.10f).copy(progressStyle="Dot"),layer("Previous",.44f,.71f,.15f,.21f,18,align="Center"),layer("Play / pause",.62f,.71f,.15f,.21f,18,align="Center"),layer("Next",.80f,.71f,.15f,.21f,18,align="Center"))).copy(highlight=20,innerShade=35)
+        },
         Design("Home controls","Two configurable smart-home actions","Home",true){
             design("Home controls",listOf(layer("HA control",.04f,.12f,.44f,.76f,16,"light.example",option="Toggle light",align="Center").copy(label="Lights"),layer("HA control",.52f,.12f,.44f,.76f,16,"switch.example",option="Toggle switch",align="Center").copy(label="Switch")))
         }
