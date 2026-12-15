@@ -2,17 +2,23 @@
 Native Kotlin + Compose editor with RemoteViews home-screen widgets.
 
 ## Install
-Download MonoGlass.apk from [Releases](https://github.com/larroldxii/MonoGlass/releases/latest). GitHub Actions builds and publishes the APK automatically on successful builds from main or master. Android 8.0+. Development builds are not intended for Play Store distribution. Persistent signing requires private repository secrets; without them, updates may require uninstalling the previous app (which removes local presets).
+Download MonoGlass.apk from [Releases](https://github.com/larroldxii/MonoGlass/releases/latest). Android 8.0+. Automated development releases are not intended for Play Store distribution. A persistent signing key must be configured in private repository secrets; without it, upgrades may require reinstalling and remove local presets.
 
-## Features
-- Clock/date, text, photo, battery, weather, music, app list and app grid widgets.
-- App grid: up to 12 apps, 2–4 columns, optional labels, monochrome or original icons, searchable picker and ordering.
-- Music: album artwork and progress/duration if supplied by the active Android media session, play/pause, previous/next. Notification access required. Home screen progress is periodically refreshed while playing, subject to system/launcher limits.
-- Glass, solid or transparent background; opacity, radius, border thickness/opacity, text scale, alignment and optional widget heading.
-- Four preview size presets; preview approximates launcher layout.
-- Save, rename, duplicate, import/export presets; manage individual installed widgets in the app.
+## Editor
+Templates for clocks, photos, battery, weather, music, app lists and grids. Custom canvas with up to 24 movable/resizable layers, undo/redo, zoom, pan, snapping, alignment, grouping, independent properties and local font/icon imports. Save, duplicate, import/export and manage installed widgets. If direct adding fails, long-press your launcher home screen, choose Widgets → MonoGlass and select a saved preset.
 
-## Limitations
-No freeform layer editor, custom fonts/icon packs or true live wallpaper blur yet. Images are stored locally and excluded from preset exports. Weather sends manually entered coordinates to Open-Meteo; review its terms before commercial use. Actual device and launcher testing is still required.
+## Phase 4: advanced elements
+In Custom → Add layer:
+- Analog clock: native hour/minute hands; custom tint on Android 12 or newer.
+- Calendar: current month, Sunday-first, today highlighted. No personal calendar events yet.
+- Countdown: enter a target date in YYYY-MM-DD format.
+- Ring: battery, track progress, RAM or internal storage usage; adjustable thickness and optional percent label.
+- System info: RAM, internal storage, battery level/temperature, charging status, uptime. No root permissions required.
+- Weather: enter coordinates, choose temperature, feels like, condition, humidity, wind, high/low or rain chance, then Fetch weather. Data from Open-Meteo, US units; review service terms before commercial use.
+- Slideshow: choose up to 20 local images, reorder and select 15–120 minute interval.
+- Artwork accent: enable per rendered layer in Style. Requires a media session with album art and notification access.
+- HA control: select light/switch toggle, script or scene and entity ID. Open Home Assistant connection, enter HTTPS origin and long-lived access token. Token encrypted via Android Keystore and excluded from JSON. Tapping the installed widget opens a confirmation dialog before sending a REST service call. No plain HTTP or self-signed TLS support.
 
-For local builds use Android SDK 35, JDK 17 and Gradle 8.11.1.
+Native clock layers update in the launcher. Other data and slideshows refresh periodically through WorkManager, subject to Android battery restrictions; music progress also refreshes via the notification listener. Layout exports exclude image and font bytes and credentials. The preview approximates launcher sizing. Device testing is required; true wallpaper blur, calendar events, SVG and full icon packs are not implemented.
+
+Build locally with Android SDK 35, JDK 17 and Gradle 8.11.1.
