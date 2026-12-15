@@ -46,14 +46,14 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
     var geometryOpen by remember{mutableStateOf(true)}
     var styleOpen by remember{mutableStateOf(false)}
     var actionOpen by remember{mutableStateOf(false)}
-    var assetTarget by remember{mutableStateOf<String?>(null)}
+    var assetTarget by rememberSaveable{mutableStateOf<String?>(null)}
     var adding by remember{mutableStateOf(false)}
     var choosingApp by remember{mutableStateOf(false)}
     var search by remember{mutableStateOf("")}
     var snap by remember{mutableStateOf(true)}
     var history by remember(p.id){mutableStateOf<List<List<CanvasLayer>>>(emptyList())}
     var redo by remember(p.id){mutableStateOf<List<List<CanvasLayer>>>(emptyList())}
-    var photoTarget by remember{mutableStateOf<String?>(null)}
+    var photoTarget by rememberSaveable{mutableStateOf<String?>(null)}
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState(onChange)
     fun replace(layer:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==layer.id)layer.fitted()else it}))}
@@ -71,6 +71,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
     val fontPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.font(context,uri)}.onSuccess{edit(layer.copy(fontFile=it));assetNotice="Font imported"}.onFailure{assetNotice="Could not import font. Select a valid TTF or OTF file."}}}
     val iconPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.icon(context,uri)}.onSuccess{edit(layer.copy(iconFile=it));assetNotice="Icon imported"}.onFailure{assetNotice="Could not import image."}}}
     val active=p.layers.find{it.id==selected}
+    LaunchedEffect(p.layers){selection=selection.intersect(p.layers.map{it.id}.toSet());if(selected !in selection)selected=selection.firstOrNull()}
     var clock by remember{mutableIntStateOf(0)}
     LaunchedEffect(Unit){while(true){delay(1000);clock++}}
     val height=when(previewSize){"Small"->140;"Wide"->150;"Large"->300;else->220}
@@ -85,7 +86,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         FilledTonalButton(enabled=p.layers.size<24,onClick={adding=true}){Text("+ Layer")}
         TextButton(enabled=history.isNotEmpty(),onClick={redo=redo+listOf(current.layers);changed(current.copy(layers=history.last()));history=history.dropLast(1)}){Text("↶ Undo")}
         TextButton(enabled=redo.isNotEmpty(),onClick={history=history+listOf(current.layers);changed(current.copy(layers=redo.last()));redo=redo.dropLast(1)}){Text("↷ Redo")}
-        FilterChip(selected=multi,onClick={multi=!multi;if(!multi){selection=selected?.let{setOf(it)}?:emptySet()}},label={Text("Multi")})
+        FilterChip(selected=multi,onClick={multi=!multi;if(!multi){val activeLayer=current.layers.find{it.id==selected};selection=if(activeLayer==null)emptySet() else if(activeLayer.group.isBlank())setOf(activeLayer.id)else current.layers.filter{it.group==activeLayer.group}.map{it.id}.toSet()}},label={Text("Multi")})
         FilterChip(selected=panMode,onClick={panMode=!panMode},label={Text("Pan")})
         FilterChip(selected=snap,onClick={snap=!snap},label={Text("Snap")})
         FilterChip(selected=guides,onClick={guides=!guides},label={Text("Guides")})
@@ -101,7 +102,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         val viewportHeight=maxHeight
         BoxWithConstraints(Modifier.align(Alignment.Center).size(if(previewSize=="Small")viewportWidth*.7f else viewportWidth,viewportHeight).graphicsLayer{scaleX=zoom;scaleY=zoom;translationX=panX;translationY=panY}.clipToBounds()) {
         val cw=maxWidth;val ch=maxHeight;val d=LocalDensity.current
-        val w=with(d){cw.toPx()};val h=with(d){ch.toPx()}
+        val w=with(d){cw.toPx()}.coerceAtLeast(1f);val h=with(d){ch.toPx()}.coerceAtLeast(1f)
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
         val b=remember(p,clock,w,h){CanvasArt.render(context,p,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
@@ -137,12 +138,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
                 })
             }
         }
-    }
-    }
     if(guides)androidx.compose.foundation.Canvas(Modifier.matchParentSize()){
         val col=Color(0xFF80ADFF).copy(alpha=.32f)
         drawLine(col,Offset(size.width/2,0f),Offset(size.width/2,size.height),1f)
         drawLine(col,Offset(0f,size.height/2),Offset(size.width,size.height/2),1f)
+    }
     }
     }
     if(notice.isNotBlank())Text(notice,fontSize=12.sp,color=Color.LightGray,maxLines=3)
