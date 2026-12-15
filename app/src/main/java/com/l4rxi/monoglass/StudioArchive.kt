@@ -23,7 +23,7 @@ object StudioArchive {
     fun all(c:Context):List<Preset> {
         val store=Store(c)
         val saved=store.presets()
-        val installed=GlassWidget.ids(c).mapNotNull{store.widget(it)}
+        val installed=GlassWidget.ids(c).asSequence().mapNotNull{store.widget(it)}.toList()
         return saved+installed.filter{p->saved.none{it.json().toString()==p.json().toString()}}.map{it.copy(id=UUID.randomUUID().toString(),name=(it.name+" (installed)").take(80))}
     }
     fun write(c:Context,out:OutputStream,presets:List<Preset>,theme:String?=null){
