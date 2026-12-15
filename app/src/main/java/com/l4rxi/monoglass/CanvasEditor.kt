@@ -31,7 +31,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 @Composable
-fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String) {
+fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String) {
     val context=LocalContext.current;val store=remember{Store(context)}
     var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
     var selection by remember(p.id){mutableStateOf<Set<String>>(selected?.let{setOf(it)}?:emptySet())}
@@ -82,7 +82,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
     var clock by remember{mutableIntStateOf(0)}
     LaunchedEffect(Unit){while(true){delay(1000);clock++}}
     val height=when(previewSize){"Small"->140;"Wide"->150;"Large"->300;else->220}
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().background(Color(0xFF101012)).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().background(MaterialTheme.colorScheme.background).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick=onBack){Text("‹")}
         Column(Modifier.weight(1f)){Text("Canvas Studio",fontSize=19.sp,fontWeight=FontWeight.SemiBold);Text(p.name,fontSize=11.sp,color=Color.Gray,maxLines=1)}
@@ -104,7 +104,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         TextButton(onClick={zoom=(zoom+.25f).coerceAtMost(3f)}){Text("+")}
         listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(sz)})}
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=120.dp,max=300.dp).height(height.dp).weight(1f,fill=false).clipToBounds().background(Color(0xFF242428),RoundedCornerShape(12.dp)).pointerInput(panMode){if(panMode)detectDragGestures{change,delta->change.consume();panX=(panX+delta.x).coerceIn(-1000f,1000f);panY=(panY+delta.y).coerceIn(-1000f,1000f)}}) {
+    val canvasContent: @Composable (Modifier)->Unit = { modifier ->
+    BoxWithConstraints(modifier.clipToBounds().background(Color(0xFF242428),RoundedCornerShape(12.dp)).pointerInput(panMode){if(panMode)detectDragGestures{change,delta->change.consume();panX=(panX+delta.x).coerceIn(-1000f,1000f);panY=(panY+delta.y).coerceIn(-1000f,1000f)}}) {
         val viewportWidth=maxWidth
         val viewportHeight=maxHeight
         BoxWithConstraints(Modifier.align(Alignment.Center).size(if(previewSize=="Small")viewportWidth*.7f else viewportWidth,viewportHeight).graphicsLayer{scaleX=zoom;scaleY=zoom;translationX=panX;translationY=panY}.clipToBounds()) {
@@ -153,6 +154,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
     }
     }
     }
+    }
+    val inspector: @Composable (Modifier)->Unit = { modifier ->
+    Column(modifier,verticalArrangement=Arrangement.spacedBy(6.dp)){
     if(notice.isNotBlank())Text(notice,fontSize=12.sp,color=Color.LightGray,maxLines=3)
     if(assetNotice.isNotBlank())Text(assetNotice,fontSize=12.sp,color=Color.LightGray)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -260,10 +264,25 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         LayerSlider("Corner radius",p.radius,0..40,true,{changed(current.copy(radius=it))},{})
         LayerSlider("Border thickness",p.borderWidth,0..5,true,{changed(current.copy(borderWidth=it))},{})
         LayerSlider("Border opacity",p.border,0..100,true,{changed(current.copy(border=it))},{})
-        OutlinedButton(onClick=onExport,modifier=Modifier.fillMaxWidth()){Text("Export preset")}
+        OutlinedTextField(p.folder,{changed(current.copy(folder=it.take(60)))},label={Text("Folder (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Text("Apply palette",fontWeight=FontWeight.Medium)
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){StudioThemes.names.forEach{t->FilterChip(selected=false,onClick={checkpoint();changed(StudioThemes.apply(current,t))},label={Text(t)})}}
+        OutlinedButton(onClick=onShare,modifier=Modifier.fillMaxWidth()){Text("Share design with assets")}
+        OutlinedButton(onClick=onExport,modifier=Modifier.fillMaxWidth()){Text("Export layout JSON")}
         if(!installed)TextButton(onClick=onManual){Text("Add manually using widget picker")}
-        Text("Imported files stay on this device; JSON exports contain layout settings only. Home Assistant credentials are not exported.",fontSize=12.sp,color=Color.Gray)
+        Text("Share includes local images and fonts, but removes weather coordinates, URL actions and Home Assistant entity IDs. JSON exports contain settings only.",fontSize=12.sp,color=Color.Gray)
     }
+    }
+    }
+    val config=androidx.compose.ui.platform.LocalConfiguration.current
+    if(config.screenWidthDp>=600){
+        Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            canvasContent(Modifier.weight(1.25f).fillMaxHeight().clipToBounds())
+            inspector(Modifier.weight(1f).fillMaxHeight())
+        }
+    }else{
+        canvasContent(Modifier.fillMaxWidth().heightIn(min=90.dp,max=300.dp).height(height.dp).weight(1f,fill=false))
+        inspector(Modifier.fillMaxWidth().weight(1f))
     }
     }
     if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("Add element")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){CanvasLayer.kinds.forEach{k->TextButton(onClick={checkpoint();val l=CanvasLayer.create(k);changed(current.copy(layers=current.layers+l));selected=l.id;selection=setOf(l.id);tab="Properties";adding=false},modifier=Modifier.fillMaxWidth()){Text(k)}}}},confirmButton={TextButton(onClick={adding=false}){Text("Cancel")}})
