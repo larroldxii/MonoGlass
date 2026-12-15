@@ -40,13 +40,15 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
     val store=remember{Store(context)}
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState(onChange)
-    var tab by rememberSaveable(p.id){mutableStateOf("Style")}
-    var more by rememberSaveable(p.id){mutableStateOf(false)}
+    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()})"Content" else "Style")}
+    var more by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by remember{mutableStateOf<String?>(null)};var appSearch by remember{mutableStateOf("")}
     var target by rememberSaveable{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
     var tick by remember{mutableIntStateOf(0)}
     fun update(l:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==l.id)l else it}))}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{store.copyPhoto(uri)}.onSuccess{update(l.copy(photo=it));message="Photo updated"}.onFailure{message="Could not open photo"}}}}
+    val gif=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{AnimatedAssets.importGif(context,uri)}.onSuccess{update(l.copy(gifFile=it));message="GIF imported"}.onFailure{message="Choose an animated GIF up to 512×512 and 8 MB"}}}}
+    val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
     LaunchedEffect(Unit){while(true){delay(3000);tick++}}
     val image=remember(p,tick,previewSize){val ratio=when(previewSize){"Small","Large"->1f;"Wide"->2.2f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f};val w=360;val h=(w/ratio).toInt().coerceIn(80,600);CanvasArt.render(context,p,w,h,1f)}
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -79,17 +81,23 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
                     OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text("Connect music player")}
                     Text("Allow notification access for album art and playback controls.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
                 }
-                p.layers.filter{QuickStyles.needsSetup(it)}.forEach{l->
+                if(p.layers.isEmpty())Text("Start adding clocks, text or images in Advanced.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
+                p.layers.filter{QuickStyles.needsSetup(it)&&it.kind!="Weather"}.forEach{l->
                     Text(l.label,fontWeight=FontWeight.Medium)
                     when(l.kind){
                         "Text","Countdown"->OutlinedTextField(l.value,{update(l.copy(value=it.take(if(l.kind=="Countdown")10 else 250)))},label={Text(if(l.kind=="Countdown")"Date (YYYY-MM-DD)" else "Text")},modifier=Modifier.fillMaxWidth())
                         "Photo"->OutlinedButton(onClick={target=l.id;picker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text(if(l.photo.isEmpty())"Choose photo" else "Change photo")}
-                        "Weather"->{OutlinedTextField(l.latitude,{update(l.copy(latitude=it.take(24)))},label={Text("Latitude")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedTextField(l.longitude,{update(l.copy(longitude=it.take(24)))},label={Text("Longitude")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={message="Fetching weather…";Weather.request(context,l){ok->message=if(ok)"Weather updated" else "Check coordinates and connection"}},modifier=Modifier.fillMaxWidth()){Text("Update weather")}}
+                        "GIF"->OutlinedButton(onClick={target=l.id;gif.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(if(l.gifFile.isEmpty())"Choose GIF" else "Change GIF")}
+                        "Slideshow"->OutlinedButton(onClick={target=l.id;slides.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photos ("+l.photos.size+")")}
+                        "App shortcut"->OutlinedButton(onClick={appTarget=l.id;appSearch=""},modifier=Modifier.fillMaxWidth()){Text(if(l.app.isBlank())"Choose app" else runCatching{context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(l.app,0)).toString()}.getOrDefault("Change app"))}
+                        "HA control"->{OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Entity ID")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={context.startActivity(Intent(context,HomeAssistantActivity::class.java).putExtra("settings",true))}){Text("Connect Home Assistant")};TextButton(onClick=onAdvanced){Text("Change smart-home action")}}
                         else->OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Configure "+l.kind)}
                     }
                 }
-                Text("Visible elements",fontWeight=FontWeight.Medium)
-                p.layers.forEach{l->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(l.label,Modifier.weight(1f));Switch(checked=!l.hidden,onCheckedChange={update(l.copy(hidden=!it))})}}
+                val weather=p.layers.filter{it.kind=="Weather"}
+                if(weather.isNotEmpty()){val first=weather.first();Text("Weather location",fontWeight=FontWeight.Medium);OutlinedTextField(first.latitude,{v->changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(latitude=v.take(24))else it}))},label={Text("Latitude")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedTextField(first.longitude,{v->changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(longitude=v.take(24))else it}))},label={Text("Longitude")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={message="Fetching weather…";Weather.request(context,first){ok->message=if(ok)"Weather updated" else "Check coordinates and connection"}},modifier=Modifier.fillMaxWidth()){Text("Update weather")}}
+                TextButton(onClick={visibilityOpen=!visibilityOpen}){Text(if(visibilityOpen)"Hide element list" else "Show or hide elements")}
+                if(visibilityOpen)p.layers.forEach{l->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(l.label,Modifier.weight(1f));Switch(checked=!l.hidden,onCheckedChange={update(l.copy(hidden=!it))})}}
                 OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Edit layout or add elements")}
             }
             if(message.isNotBlank())Text(message,fontSize=13.sp)
@@ -103,6 +111,7 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
             Button(onClick=onApply,modifier=Modifier.weight(1f)){Text(if(installed)"Apply changes" else "Add to home screen")}
         }
     }
+    if(appTarget!=null){val apps=remember{context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(context.packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={appTarget=null},title={Text("Choose an app")},text={Column{OutlinedTextField(appSearch,{appSearch=it},label={Text("Search apps")},singleLine=true);Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(context.packageManager).toString().contains(appSearch,true)}.forEach{a->TextButton(onClick={current.layers.find{it.id==appTarget}?.let{update(it.copy(app=a.activityInfo.packageName,action="Open app"))};appTarget=null},modifier=Modifier.fillMaxWidth()){Text(a.loadLabel(context.packageManager).toString())}}}}},confirmButton={TextButton(onClick={appTarget=null}){Text("Cancel")}})}
 }
 @Composable private fun QuickSlider(label:String,value:Int,range:IntRange,onChange:(Int)->Unit){
     Column{Row(Modifier.fillMaxWidth()){Text(label,Modifier.weight(1f));Text(value.toString(),color=MaterialTheme.colorScheme.secondary)};Slider(value=value.toFloat().coerceIn(range.first.toFloat(),range.last.toFloat()),onValueChange={onChange(it.toInt())},valueRange=range.first.toFloat()..range.last.toFloat())}
