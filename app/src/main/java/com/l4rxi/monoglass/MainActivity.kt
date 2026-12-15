@@ -43,10 +43,10 @@ private val White=Color(0xFFF0F0F2)
 private val palette=darkColorScheme(primary=White,onPrimary=Ink,background=Ink,onBackground=White,surface=Panel,onSurface=White,secondary=Soft,outline=Color(0xFF55555C))
 
 class MainActivity:ComponentActivity(){
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val requestedId=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId in GlassWidget.ids(this))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{MaterialTheme(colorScheme=palette){Surface(color=Ink,modifier=Modifier.fillMaxSize()){Studio(id,configuring)}}}}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val requestedId=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId>=0&&AppWidgetManager.getInstance(this).getAppWidgetInfo(requestedId)?.provider==ComponentName(this,GlassWidget::class.java))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{MaterialTheme(colorScheme=palette){Surface(color=Ink,modifier=Modifier.fillMaxSize()){Studio(id,configuring)}}}}
     @Composable private fun Studio(widgetId:Int,configuring:Boolean){
         val store=remember{Store(this)}; var saved by remember{mutableStateOf(store.presets())}; var draft by remember{mutableStateOf(if(widgetId>=0)store.widget(widgetId)?: (if(configuring)store.pending() else null)?:Preset() else Preset())}; var screen by remember{mutableStateOf(if(widgetId>=0)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by remember{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")}
-        fun save(){store.save(draft); saved=store.presets(); if(widgetId>=0){store.bind(widgetId,draft);GlassWidget.render(this,widgetId);store.clearPending();Weather.refreshAll(this);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
+        fun save(){store.save(draft); saved=store.presets(); if(widgetId>=0){store.bind(widgetId,draft);if(runCatching{GlassWidget.render(this,widgetId)}.isFailure){notice="Could not update this widget. Remove it from the launcher and add it again.";Toast.makeText(this,notice,Toast.LENGTH_LONG).show();return};store.clearPending();Weather.refreshAll(this);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
         fun pin(){
             if(configuring||widgetId>=0){save();return}
             store.save(draft);saved=store.presets();store.setPending(draft)
@@ -81,6 +81,11 @@ class MainActivity:ComponentActivity(){
             }else{
                 if(configuring&&saved.isNotEmpty()){Text("Use a saved preset",color=Soft);Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){saved.forEach{p->AssistChip(onClick={draft=p},label={Text(p.name)})}}}
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){Preset.types.forEach{t->FilterChip(selected=draft.type==t,onClick={draft=if(t=="Weather")draft.copy(type=t,title="41.8781",subtitle="-87.6298")else draft.copy(type=t)},label={Text(t)})}}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Button(onClick={pin()},modifier=Modifier.weight(1f)){Text(if(widgetId>=0)"Apply widget" else "Add to home screen")}
+                    if(widgetId<0)OutlinedButton(onClick={save()}){Text("Save")}
+                }
+                if(notice.isNotEmpty())Text(notice,color=White,fontSize=13.sp)
                 Text("LIVE PREVIEW",fontSize=11.sp,letterSpacing=2.sp,color=Soft)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={previewSize=sz},label={Text(sz)})}}
                 if(draft.type=="Custom")CanvasEditor(draft,previewSize){draft=it}else Preview(draft,previewSize)
