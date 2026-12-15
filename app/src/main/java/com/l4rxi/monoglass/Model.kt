@@ -1,0 +1,46 @@
+package com.l4rxi.monoglass
+
+import android.content.Context
+import android.graphics.*
+import android.net.Uri
+import org.json.JSONObject
+import org.json.JSONArray
+import java.io.File
+import java.util.UUID
+
+data class Preset(val id: String = UUID.randomUUID().toString(), val name: String = "My widget", val type: String = "Clock", val opacity: Int = 85, val radius: Int = 18, val border: Int = 12, val padding: Int = 16, val font: Int = 100, val color: String = "#FFFFFF", val title: String = "Hello", val subtitle: String = "Make it yours", val photo: String = "", val apps: List<String> = emptyList()) {
+    fun json() = JSONObject().apply { put("id",id); put("name",name); put("type",type); put("opacity",opacity); put("radius",radius); put("border",border); put("padding",padding); put("font",font); put("color",color); put("title",title); put("subtitle",subtitle); put("photo",photo); put("apps",JSONArray(apps)) }
+    companion object {
+        val types = listOf("Clock", "Photo", "Apps", "Music", "Text", "Battery", "Weather")
+        fun parse(j: JSONObject): Preset = Preset(j.optString("id",UUID.randomUUID().toString()), j.optString("name","My widget").take(80), j.optString("type","Clock").takeIf{it in types} ?: "Clock", j.optInt("opacity",85).coerceIn(0,100), j.optInt("radius",18).coerceIn(0,40), j.optInt("border",12).coerceIn(0,100), j.optInt("padding",16).coerceIn(4,32), j.optInt("font",100).coerceIn(70,140), j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))} ?: "#FFFFFF", j.optString("title","Hello").take(160), j.optString("subtitle","Make it yours").take(200), j.optString("photo", "").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))} ?: "", j.optJSONArray("apps")?.let { a -> (0 until minOf(a.length(),4)).map{a.optString(it)} } ?: emptyList())
+    }
+}
+class Store(private val ctx: Context) {
+    private val prefs = ctx.getSharedPreferences("monoglass", Context.MODE_PRIVATE)
+    fun presets(): List<Preset> = runCatching { val a=JSONArray(prefs.getString("presets","[]")); (0 until a.length()).map{Preset.parse(a.getJSONObject(it))} }.getOrDefault(emptyList())
+    fun save(p: Preset) { val list=presets().filterNot{it.id==p.id}+p; prefs.edit().putString("presets",JSONArray(list.map{it.json()}).toString()).apply() }
+    fun delete(id: String) { prefs.edit().putString("presets",JSONArray(presets().filterNot{it.id==id}.map{it.json()}).toString()).apply() }
+    fun bind(widget: Int, p: Preset) { prefs.edit().putString("widget:$widget",p.json().toString()).apply() }
+    fun widget(id: Int): Preset? = prefs.getString("widget:$id",null)?.let{runCatching{Preset.parse(JSONObject(it))}.getOrNull()}
+    fun remove(id: Int) { prefs.edit().remove("widget:$id").apply() }
+    fun copyPhoto(uri: Uri): String {
+        val image = if(android.os.Build.VERSION.SDK_INT>=28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver,uri)) { decoder, info, _ -> val scale=minOf(1f,1000f/maxOf(info.size.width,info.size.height)); decoder.setTargetSize((info.size.width*scale).toInt().coerceAtLeast(1),(info.size.height*scale).toInt().coerceAtLeast(1)); decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE } else {
+            val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}; ctx.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,opts)}; var sample=1; while(maxOf(opts.outWidth,opts.outHeight)/sample>1200) sample*=2; ctx.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply{inSampleSize=sample})} ?: error("Cannot decode image")
+        }
+        val name="${UUID.randomUUID()}.jpg"; File(ctx.filesDir,name).outputStream().use{image.compress(Bitmap.CompressFormat.JPEG,90,it)}; return name
+    }
+}
+object GlassArt {
+    fun background(w:Int,h:Int,density:Float,p:Preset): Bitmap {
+        val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888); val c=Canvas(b); val paint=Paint(Paint.ANTI_ALIAS_FLAG); val r=p.radius*density; val a=p.opacity*255/100
+        val rect=RectF(1f,1f,w-1f,h-1f)
+        paint.shader=LinearGradient(0f,0f,w*.7f,h.toFloat(),intArrayOf(Color.argb(a,28,28,30),Color.argb(a,7,7,9)),null,Shader.TileMode.CLAMP); c.drawRoundRect(rect,r,r,paint)
+        paint.shader=null; paint.style=Paint.Style.STROKE; paint.strokeWidth=density.coerceAtLeast(1f); paint.color=Color.argb(p.border*255/100,255,255,255); c.drawRoundRect(rect,r,r,paint); return b
+    }
+    fun photo(ctx:Context,p:Preset,w:Int,h:Int,density:Float): Bitmap? {
+        if(p.photo.isEmpty())return null; val src=BitmapFactory.decodeFile(File(ctx.filesDir,p.photo).path)?:return null
+        val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888); val c=Canvas(b); val r=p.radius*density; val path=Path().apply{addRoundRect(RectF(0f,0f,w.toFloat(),h.toFloat()),r,r,Path.Direction.CW)}; c.clipPath(path)
+        val s=maxOf(w.toFloat()/src.width,h.toFloat()/src.height); val dw=src.width*s; val dh=src.height*s; c.drawBitmap(src,null,RectF((w-dw)/2,(h-dh)/2,(w+dw)/2,(h+dh)/2),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)); return b
+    }
+    fun icon(drawable: android.graphics.drawable.Drawable): Bitmap { val b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888); drawable.setBounds(0,0,96,96); drawable.draw(Canvas(b)); val out=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888); Canvas(out).drawBitmap(b,0f,0f,Paint().apply{colorFilter=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(0f)})}); return out }
+}

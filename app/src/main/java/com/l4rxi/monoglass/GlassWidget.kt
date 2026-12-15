@@ -1,0 +1,61 @@
+package com.l4rxi.monoglass
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.*
+import android.graphics.Color
+import android.os.Bundle
+import android.view.View
+import android.widget.RemoteViews
+import android.util.TypedValue
+import android.os.BatteryManager
+import android.media.session.*
+import android.media.MediaMetadata
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+
+class GlassWidget: AppWidgetProvider() {
+    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){ids.forEach{render(c,it)}; val result=goAsync(); Weather.refreshAll(c){result.finish()}}
+    override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){render(c,id)}
+    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Store(c).remove(it)}}
+    companion object {
+        fun ids(c:Context)=AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,GlassWidget::class.java))
+        fun renderAll(c:Context){ids(c).forEach{render(c,it)}}
+        fun render(c:Context,id:Int){ val m=AppWidgetManager.getInstance(c); val p=Store(c).widget(id)?:Preset(); m.updateAppWidget(id,views(c,id,p)) }
+        fun views(c:Context,id:Int,p:Preset):RemoteViews {
+            val m=AppWidgetManager.getInstance(c); val o=m.getAppWidgetOptions(id); val density=c.resources.displayMetrics.density; val wdp=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200).coerceIn(100,650); val hdp=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140).coerceIn(70,650)
+            val w=(wdp*density).toInt().coerceIn(100,800); val h=(hdp*density).toInt().coerceIn(70,800); val d=minOf(w.toFloat()/wdp,h.toFloat()/hdp)
+            val v=RemoteViews(c.packageName,R.layout.glass_widget); val color=Color.parseColor(p.color); val secondary=Color.argb(185,Color.red(color),Color.green(color),Color.blue(color)); val pad=(p.padding*density).toInt()
+            v.setImageViewBitmap(R.id.glass,GlassArt.background(w,h,d,p)); v.setViewPadding(R.id.content,pad,pad,pad,pad)
+            fun visible(view:Int,yes:Boolean=true)=v.setViewVisibility(view,if(yes)View.VISIBLE else View.GONE)
+            fun text(view:Int,s:String)=v.setTextViewText(view,s)
+            fun size(view:Int,sp:Float)=v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,sp*p.font/100f)
+            listOf(R.id.title,R.id.clock,R.id.button1,R.id.button2,R.id.button3).forEach{v.setTextColor(it,color)}; listOf(R.id.eyebrow,R.id.subtitle,R.id.date).forEach{v.setTextColor(it,secondary)}
+            size(R.id.title,if(hdp<115)20f else 26f); size(R.id.clock,if(hdp<115)28f else 40f); size(R.id.subtitle,13f)
+            val edit=Intent(c,MainActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("editing",true).setData(android.net.Uri.parse("monoglass://edit/$id")); v.setOnClickPendingIntent(R.id.root,PendingIntent.getActivity(c,id,edit,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            text(R.id.eyebrow,p.type.uppercase()); text(R.id.title,p.title); text(R.id.subtitle,p.subtitle)
+            when(p.type){
+                "Clock"->{visible(R.id.clock); visible(R.id.date); visible(R.id.title,false); visible(R.id.subtitle,false); if(hdp<100)visible(R.id.eyebrow,false)}
+                "Photo"->{val image=GlassArt.photo(c,p,w,h,d); if(image!=null){v.setImageViewBitmap(R.id.photo,image); visible(R.id.photo); visible(R.id.content,false)} else{text(R.id.title,"Choose a photo");text(R.id.subtitle,"Tap to edit")}}
+                "Apps"->{visible(R.id.title,false);visible(R.id.subtitle,false);visible(R.id.apps);v.removeAllViews(R.id.apps); val count=((hdp-p.padding*2-20)/36).coerceIn(1,4);p.apps.take(count).forEach{ pkg -> runCatching{ val pm=c.packageManager; val i=pm.getApplicationInfo(pkg,0); val row=RemoteViews(c.packageName,R.layout.app_row);row.setTextViewText(R.id.app_name,pm.getApplicationLabel(i));row.setTextColor(R.id.app_name,color);row.setImageViewBitmap(R.id.app_icon,GlassArt.icon(pm.getApplicationIcon(i)));pm.getLaunchIntentForPackage(pkg)?.let{launch-> row.setOnClickPendingIntent(R.id.app_row,PendingIntent.getActivity(c,(id.toString()+pkg).hashCode(),launch,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))};v.addView(R.id.apps,row) } }; if(p.apps.isEmpty()){visible(R.id.subtitle);text(R.id.subtitle,"Tap to choose apps")}}
+                "Music"->{val ctrl=Music.controller(c); val meta=ctrl?.metadata; val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING; size(R.id.title,19f);text(R.id.title,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing");text(R.id.subtitle,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Enable notification access");visible(R.id.buttons); listOf(R.id.button1 to "previous",R.id.button2 to "toggle",R.id.button3 to "next").forEach{(view,action)->v.setOnClickPendingIntent(view,WidgetActions.pending(c,id,action))};text(R.id.button1,"◀");text(R.id.button2,if(playing)"Ⅱ" else "▶");text(R.id.button3,"▶▶")}
+                "Battery"->{val n=c.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1;text(R.id.title,if(n in 0..100)"$n%" else "—");text(R.id.subtitle,"Battery level · periodic update")}
+                "Weather"->{val data=Weather.cached(c,p);text(R.id.title,data?.first?:"—°");text(R.id.subtitle,data?.second?:"Set latitude & longitude");visible(R.id.buttons);text(R.id.button2,"↻");v.setOnClickPendingIntent(R.id.button2,WidgetActions.pending(c,id,"weather"))}
+            }
+            return v
+        }
+    }
+}
+class WidgetActions: BroadcastReceiver(){
+    override fun onReceive(c:Context,i:Intent){val action=i.getStringExtra("action")?:return;val id=i.getIntExtra("id",-1); if(action=="pin"){val widgetId=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);val presetId=i.getStringExtra("preset");val p=Store(c).presets().find{it.id==presetId};if(widgetId>=0&&p!=null){Store(c).bind(widgetId,p);GlassWidget.render(c,widgetId);Weather.refreshAll(c)};return}; if(action=="weather"){val result=goAsync();Weather.refreshAll(c){result.finish()};return};Music.controller(c)?.let{ ctrl->runCatching{when(action){"previous"->ctrl.transportControls.skipToPrevious();"next"->ctrl.transportControls.skipToNext();"toggle"->if(ctrl.playbackState?.state==PlaybackState.STATE_PLAYING)ctrl.transportControls.pause() else ctrl.transportControls.play()}}};if(id>=0)GlassWidget.render(c,id) }
+    companion object{fun pending(c:Context,id:Int,action:String):PendingIntent {val i=Intent(c,WidgetActions::class.java).putExtra("action",action).putExtra("id",id).setData(android.net.Uri.parse("monoglass://widget/$id/$action"));return PendingIntent.getBroadcast(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}}
+}
+object Music {fun manager(c:Context)=requireNotNull(c.getSystemService(MediaSessionManager::class.java)); fun sessions(c:Context):List<MediaController> = runCatching{manager(c).getActiveSessions(ComponentName(c,MusicListener::class.java))}.getOrDefault(emptyList());fun controller(c:Context):MediaController? {val list=sessions(c);return list.firstOrNull{it.playbackState?.state==PlaybackState.STATE_PLAYING}?:list.firstOrNull()}}
+class MusicListener: NotificationListenerService(){
+    private var controllers=emptyList<MediaController>();private val handler=android.os.Handler(android.os.Looper.getMainLooper());private val callback=object:MediaController.Callback(){override fun onMetadataChanged(metadata:MediaMetadata?){GlassWidget.renderAll(this@MusicListener)};override fun onPlaybackStateChanged(state:PlaybackState?){GlassWidget.renderAll(this@MusicListener)}}
+    private val listener=MediaSessionManager.OnActiveSessionsChangedListener{connect()}
+    private fun connect(){controllers.forEach{it.unregisterCallback(callback)};controllers=Music.sessions(this);controllers.forEach{it.registerCallback(callback,handler)};GlassWidget.renderAll(this)}
+    override fun onListenerConnected(){runCatching{Music.manager(this).addOnActiveSessionsChangedListener(listener,ComponentName(this,MusicListener::class.java),handler)};connect()}
+    override fun onListenerDisconnected(){runCatching{Music.manager(this).removeOnActiveSessionsChangedListener(listener)};controllers.forEach{it.unregisterCallback(callback)};controllers=emptyList()}
+}
