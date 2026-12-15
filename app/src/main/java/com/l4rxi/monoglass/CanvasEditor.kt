@@ -33,8 +33,8 @@ import kotlin.math.roundToInt
 @Composable
 fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String) {
     val context=LocalContext.current;val store=remember{Store(context)}
-    var selected by remember(p.id){mutableStateOf<String?>(null)}
-    var selection by remember(p.id){mutableStateOf<Set<String>>(emptySet())}
+    var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
+    var selection by remember(p.id){mutableStateOf<Set<String>>(selected?.let{setOf(it)}?:emptySet())}
     var multi by remember{mutableStateOf(false)}
     var tab by rememberSaveable{mutableStateOf("Layers")}
     var zoom by rememberSaveable{mutableStateOf(1f)}
@@ -124,9 +124,10 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
                                 dx+=delta.x/w;dy+=delta.y/h
                                 val ax=dx.coerceIn(-origins.minOf{it.x},1f-origins.maxOf{it.x+it.width})
                                 val ay=dy.coerceIn(-origins.minOf{it.y},1f-origins.maxOf{it.y+it.height})
-                                val mx=if(snap)(ax*50).roundToInt()/50f else ax
-                                val my=if(snap)(ay*50).roundToInt()/50f else ay
-                                val moved=origins.associate{it.id to it.copy(x=it.x+mx,y=it.y+my).fitted()}
+                                val left=origins.minOf{it.x};val right=origins.maxOf{it.x+it.width};val top=origins.minOf{it.y};val bottom=origins.maxOf{it.y+it.height}
+                                val mx=if(snap)snapAxis(ax,left,right)else ax
+                                val my=if(snap)snapAxis(ay,top,bottom)else ay
+                                val moved=origins.associate{it.id to it.copy(x=it.x+mx.coerceIn(-left,1f-right),y=it.y+my.coerceIn(-top,1f-bottom)).fitted()}
                                 changed(current.copy(layers=current.layers.map{moved[it.id]?:it}))
                             }
                         }
@@ -160,6 +161,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
             TextButton(enabled=selection.isNotEmpty(),onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id in selection&&!it.locked}));selection=emptySet();selected=null;selection=emptySet()}){Text("Delete")}
             TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val x=items.minOf{it.x};updateSelection{it.copy(x=x)}}){Text("Align left")}
             TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val y=items.minOf{it.y};updateSelection{it.copy(y=y)}}){Text("Align top")}
+            TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(x=(1f-it.width)/2)}}){Text("Center X")}
+            TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(y=(1f-it.height)/2)}}){Text("Center Y")}
         }
     p.layers.asReversed().forEach{l->
         Row(Modifier.fillMaxWidth().background(if(l.id in selection)Color(0xFF303747)else Color(0xFF202024),RoundedCornerShape(10.dp)).clickable{choose(l);if(!multi)tab="Properties"}.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
@@ -198,7 +201,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         OutlinedTextField(hex,{hex=it.take(7);if(hex.matches(Regex("#[0-9a-fA-F]{6}")))replace(active.copy(color=hex))},label={Text("Color · #RRGGBB")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("#FFFFFF","#B0B0B0","#353539","#000000","#8BA9D5","#E4BAA0").forEach{c->Box(Modifier.size(34.dp).background(Color(android.graphics.Color.parseColor(c)),RoundedCornerShape(8.dp)).border(1.dp,Color.Gray,RoundedCornerShape(8.dp)).clickable{edit(active.copy(color=c))})}}
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=active.align==a,onClick={edit(active.copy(align=a))},label={Text(a)})}}
-        if(active.kind!="Clock"&&active.kind!="Date"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Sans","Serif","Mono","Condensed").forEach{f->FilterChip(selected=active.font==f,onClick={edit(active.copy(font=f))},label={Text(f)})}};Row(verticalAlignment=Alignment.CenterVertically){Text("Bold",Modifier.weight(1f));Switch(active.bold,{edit(active.copy(bold=it))})}}
+        if(active.kind!="Clock"&&active.kind!="Date"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Sans","Serif","Mono","Condensed").forEach{f->FilterChip(selected=active.font==f,onClick={edit(active.copy(font=f,fontFile=""))},label={Text(f)})}};Row(verticalAlignment=Alignment.CenterVertically){Text("Bold",Modifier.weight(1f));Switch(active.bold,{edit(active.copy(bold=it))})}}
         if(active.kind!="Clock"&&active.kind!="Date"){OutlinedButton(onClick={assetTarget=active.id;fontPicker.launch(arrayOf("*/*"))}){Text(if(active.fontFile.isEmpty())"Import font (TTF / OTF)" else "Replace imported font")};if(active.fontFile.isNotEmpty())TextButton(onClick={edit(active.copy(fontFile=""))}){Text("Use system font")}}
         if(active.kind in listOf("Icon","App shortcut")){OutlinedButton(onClick={assetTarget=active.id;iconPicker.launch(arrayOf("image/*"))}){Text("Import custom icon")};if(active.iconFile.isNotEmpty())TextButton(onClick={edit(active.copy(iconFile=""))}){Text("Remove imported icon")}}
         }
@@ -223,6 +226,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
     }
     if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("Add element")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){CanvasLayer.kinds.forEach{k->TextButton(onClick={checkpoint();val l=CanvasLayer.create(k);changed(current.copy(layers=current.layers+l));selected=l.id;selection=setOf(l.id);tab="Properties";adding=false},modifier=Modifier.fillMaxWidth()){Text(k)}}}},confirmButton={TextButton(onClick={adding=false}){Text("Cancel")}})
     if(choosingApp&&active!=null){val apps=remember{val i=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);context.packageManager.queryIntentActivities(i,0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(context.packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={choosingApp=false},title={Text("Choose app")},text={Column{OutlinedTextField(search,{search=it},singleLine=true,label={Text("Search")});Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(context.packageManager).toString().contains(search,true)}.forEach{a->TextButton(onClick={edit(active.copy(app=a.activityInfo.packageName,action="Open app"));choosingApp=false}){Text(a.loadLabel(context.packageManager).toString())}}}}},confirmButton={TextButton(onClick={choosingApp=false}){Text("Cancel")}})}
+}
+private fun snapAxis(delta:Float,start:Float,end:Float):Float {
+    val candidates=listOf(-start,1f-end,.5f-(start+end)/2)
+    val nearest=candidates.minByOrNull{kotlin.math.abs(it-delta)}
+    return if(nearest!=null&&kotlin.math.abs(nearest-delta)<.025f)nearest else (delta*50).roundToInt()/50f
 }
 @Composable private fun LayerSlider(label:String,value:Int,range:IntRange,enabled:Boolean,onChange:(Int)->Unit,onStart:()->Unit) {
     var editing by remember{mutableStateOf(false)}
