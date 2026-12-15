@@ -21,12 +21,12 @@ object AdvancedElements {
     val weatherFields=listOf("Temperature","Feels like","Condition","Humidity","Wind","Today high / low","Rain chance")
     val haActions=listOf("Toggle light","Toggle switch","Run script","Activate scene")
     fun battery(ctx:Context):Int?=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf{it in 0..100}
-    private fun memory(ctx:Context):Pair<Long,Long>?=runCatching{val m=ActivityManager.MemoryInfo();ctx.getSystemService(ActivityManager::class.java).getMemoryInfo(m);(m.totalMem-m.availMem).coerceAtLeast(0) to m.totalMem}.getOrNull()
+    private fun memory(ctx:Context):Pair<Long,Long>?=runCatching{val m=ActivityManager.MemoryInfo();requireNotNull(ctx.getSystemService(ActivityManager::class.java)).getMemoryInfo(m);(m.totalMem-m.availMem).coerceAtLeast(0) to m.totalMem}.getOrNull()
     private fun storage(ctx:Context):Pair<Long,Long>?=runCatching{val s=StatFs(ctx.filesDir.path);(s.totalBytes-s.availableBytes).coerceAtLeast(0) to s.totalBytes}.getOrNull()
     private fun ratio(p:Pair<Long,Long>?):Float?=p?.takeIf{it.second>0}?.let{(it.first.toDouble()/it.second).toFloat().coerceIn(0f,1f)}
     fun fraction(ctx:Context,source:String,music:Float?):Float?=when(source){"Music"->music;"RAM used"->ratio(memory(ctx));"Storage used"->ratio(storage(ctx));else->battery(ctx)?.div(100f)}
     fun system(ctx:Context,source:String):String {
-        fun gb(n:Long)=String.format(Locale.ROOT,"%.1f GB",n/1073741824.0)
+        fun gb(n:Long)=String.format(Locale.ROOT,"%.1f GiB",n/1073741824.0)
         fun used(p:Pair<Long,Long>?)=p?.let{gb(it.first)+" / "+gb(it.second)}?:"Unavailable"
         val batteryIntent by lazy{ctx.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))}
         return when(source){
@@ -47,7 +47,7 @@ object AdvancedElements {
         paint.textSize=min(cellH*.55f,cellW*.52f)
         listOf("S","M","T","W","T","F","S").forEachIndexed{i,s->c.drawText(s,r.left+(i+.5f)*cellW,r.top+header+cellH*.68f,paint)}
         for(day in 1..today.lengthOfMonth()){val i=offset+day-1;val x=r.left+(i%7+.5f)*cellW;val y=r.top+header+(i/7+1.5f)*cellH
-            if(day==today.dayOfMonth){val prev=paint.color;paint.alpha=55;c.drawCircle(x,y,min(cellW,cellH)*.44f,paint);paint.color=prev}
+            if(day==today.dayOfMonth){val prev=paint.color;paint.alpha=l.opacity*55/100;c.drawCircle(x,y,min(cellW,cellH)*.44f,paint);paint.color=prev}
             c.drawText(day.toString(),x,y-(paint.ascent()+paint.descent())/2,paint)
         }
     }
