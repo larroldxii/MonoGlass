@@ -8,11 +8,11 @@ import org.json.JSONArray
 import java.io.File
 import java.util.UUID
 
-data class Preset(val id: String = UUID.randomUUID().toString(), val name: String = "My widget", val type: String = "Clock", val opacity: Int = 85, val radius: Int = 18, val border: Int = 12, val padding: Int = 16, val font: Int = 100, val color: String = "#FFFFFF", val title: String = "Hello", val subtitle: String = "Make it yours", val photo: String = "", val apps: List<String> = emptyList()) {
-    fun json() = JSONObject().apply { put("id",id); put("name",name); put("type",type); put("opacity",opacity); put("radius",radius); put("border",border); put("padding",padding); put("font",font); put("color",color); put("title",title); put("subtitle",subtitle); put("photo",photo); put("apps",JSONArray(apps)) }
+data class Preset(val id: String = UUID.randomUUID().toString(), val name: String = "My widget", val type: String = "Clock", val opacity: Int = 85, val radius: Int = 18, val border: Int = 12, val padding: Int = 16, val font: Int = 100, val color: String = "#FFFFFF", val title: String = "Hello", val subtitle: String = "Make it yours", val photo: String = "", val apps: List<String> = emptyList(), val columns: Int = 3, val labels: Boolean = false, val monochrome: Boolean = true, val showArt: Boolean = true, val showProgress: Boolean = true, val showHeader: Boolean = false, val alignment: String = "Left", val borderWidth: Int = 1, val glassStyle: String = "Glass") {
+    fun json() = JSONObject().apply { put("id",id); put("name",name); put("type",type); put("opacity",opacity); put("radius",radius); put("border",border); put("padding",padding); put("font",font); put("color",color); put("title",title); put("subtitle",subtitle); put("photo",photo); put("apps",JSONArray(apps)); put("columns",columns); put("labels",labels); put("monochrome",monochrome); put("showArt",showArt); put("showProgress",showProgress); put("showHeader",showHeader); put("alignment",alignment); put("borderWidth",borderWidth); put("glassStyle",glassStyle) }
     companion object {
-        val types = listOf("Clock", "Photo", "Apps", "Music", "Text", "Battery", "Weather")
-        fun parse(j: JSONObject): Preset = Preset(j.optString("id",UUID.randomUUID().toString()), j.optString("name","My widget").take(80), j.optString("type","Clock").takeIf{it in types} ?: "Clock", j.optInt("opacity",85).coerceIn(0,100), j.optInt("radius",18).coerceIn(0,40), j.optInt("border",12).coerceIn(0,100), j.optInt("padding",16).coerceIn(4,32), j.optInt("font",100).coerceIn(70,140), j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))} ?: "#FFFFFF", j.optString("title","Hello").take(160), j.optString("subtitle","Make it yours").take(200), j.optString("photo", "").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))} ?: "", j.optJSONArray("apps")?.let { a -> (0 until minOf(a.length(),4)).map{a.optString(it)} } ?: emptyList())
+        val types = listOf("Clock", "Photo", "Apps", "App grid", "Music", "Text", "Battery", "Weather")
+        fun parse(j: JSONObject): Preset = Preset(j.optString("id",UUID.randomUUID().toString()), j.optString("name","My widget").take(80), j.optString("type","Clock").takeIf{it in types} ?: "Clock", j.optInt("opacity",85).coerceIn(0,100), j.optInt("radius",18).coerceIn(0,40), j.optInt("border",12).coerceIn(0,100), j.optInt("padding",16).coerceIn(4,32), j.optInt("font",100).coerceIn(70,140), j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))} ?: "#FFFFFF", j.optString("title","Hello").take(160), j.optString("subtitle","Make it yours").take(200), j.optString("photo", "").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))} ?: "", j.optJSONArray("apps")?.let { a -> (0 until minOf(a.length(),12)).map{a.optString(it)} } ?: emptyList(), j.optInt("columns",3).coerceIn(2,4), j.optBoolean("labels",false), j.optBoolean("monochrome",true), j.optBoolean("showArt",true), j.optBoolean("showProgress",true), j.optBoolean("showHeader",false), j.optString("alignment","Left").takeIf{it in listOf("Left","Center","Right")} ?: "Left", j.optInt("borderWidth",1).coerceIn(0,5), j.optString("glassStyle","Glass").takeIf{it in listOf("Glass","Solid","Clear")} ?: "Glass")
     }
 }
 class Store(private val ctx: Context) {
@@ -32,15 +32,15 @@ class Store(private val ctx: Context) {
 }
 object GlassArt {
     fun background(w:Int,h:Int,density:Float,p:Preset): Bitmap {
-        val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888); val c=Canvas(b); val paint=Paint(Paint.ANTI_ALIAS_FLAG); val r=p.radius*density; val a=p.opacity*255/100
+        val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888); val c=Canvas(b); val paint=Paint(Paint.ANTI_ALIAS_FLAG); val r=p.radius*density; val a=if(p.glassStyle=="Clear")0 else p.opacity*255/100
         val rect=RectF(1f,1f,w-1f,h-1f)
-        paint.shader=LinearGradient(0f,0f,w*.7f,h.toFloat(),intArrayOf(Color.argb(a,28,28,30),Color.argb(a,7,7,9)),null,Shader.TileMode.CLAMP); c.drawRoundRect(rect,r,r,paint)
-        paint.shader=null; paint.style=Paint.Style.STROKE; paint.strokeWidth=density.coerceAtLeast(1f); paint.color=Color.argb(p.border*255/100,255,255,255); c.drawRoundRect(rect,r,r,paint); return b
+        paint.shader=LinearGradient(0f,0f,w*.7f,h.toFloat(),intArrayOf(Color.argb(a,if(p.glassStyle=="Solid")7 else 28,if(p.glassStyle=="Solid")7 else 28,if(p.glassStyle=="Solid")9 else 30),Color.argb(a,7,7,9)),null,Shader.TileMode.CLAMP); c.drawRoundRect(rect,r,r,paint)
+        paint.shader=null; paint.style=Paint.Style.STROKE; paint.strokeWidth=(density*p.borderWidth).coerceAtLeast(1f); paint.color=Color.argb(p.border*255/100,255,255,255); if(p.borderWidth>0)c.drawRoundRect(rect,r,r,paint); return b
     }
     fun photo(ctx:Context,p:Preset,w:Int,h:Int,density:Float): Bitmap? {
         if(p.photo.isEmpty())return null; val src=BitmapFactory.decodeFile(File(ctx.filesDir,p.photo).path)?:return null
         val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888); val c=Canvas(b); val r=p.radius*density; val path=Path().apply{addRoundRect(RectF(0f,0f,w.toFloat(),h.toFloat()),r,r,Path.Direction.CW)}; c.clipPath(path)
         val s=maxOf(w.toFloat()/src.width,h.toFloat()/src.height); val dw=src.width*s; val dh=src.height*s; c.drawBitmap(src,null,RectF((w-dw)/2,(h-dh)/2,(w+dw)/2,(h+dh)/2),Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)); return b
     }
-    fun icon(drawable: android.graphics.drawable.Drawable): Bitmap { val b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888); drawable.setBounds(0,0,96,96); drawable.draw(Canvas(b)); val out=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888); Canvas(out).drawBitmap(b,0f,0f,Paint().apply{colorFilter=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(0f)})}); return out }
+    fun icon(drawable: android.graphics.drawable.Drawable, monochrome:Boolean=true): Bitmap { val b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888); drawable.setBounds(0,0,96,96); drawable.draw(Canvas(b)); if(!monochrome)return b; val out=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888); Canvas(out).drawBitmap(b,0f,0f,Paint().apply{colorFilter=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(0f)})}); return out }
 }
