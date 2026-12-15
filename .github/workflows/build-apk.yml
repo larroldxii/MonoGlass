@@ -12,6 +12,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      signing_mode: ${{ steps.sign.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -30,27 +32,38 @@ jobs:
       - name: Compile debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug -PmonoglassVersionCode="$GITHUB_RUN_NUMBER" -PmonoglassVersionName="0.1.$GITHUB_RUN_NUMBER"
       - name: Prepare and verify APK
+        id: sign
         env:
           KEYSTORE_BASE64: ${{ secrets.MONOGLASS_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.MONOGLASS_KEYSTORE_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ secrets.MONOGLASS_CERT_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
           input=app/build/outputs/apk/debug/app-debug.apk
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$EXPECTED_CERT_SHA256" ]]; then
             umask 077
             ks="$(mktemp "$RUNNER_TEMP/monoglass.XXXXXX")"
             trap 'rm -f "$ks"' EXIT
             printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ks"
             "$signer" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias monoglass --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out MonoGlass.apk "$input"
+            actual="$("$signer" verify --print-certs MonoGlass.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+            expected="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr '[:upper:]' '[:lower:]')"
+            if [[ ! "$expected" =~ ^[0-9a-f]{64}$ || "$actual" != "$expected" ]]; then
+              echo 'Signing certificate does not match the expected permanent key. Refusing to publish.' >&2
+              exit 1
+            fi
+            printf '%s\n' "$actual" > signing-certificate-sha256.txt
             echo 'stable' > signing-mode.txt
-          elif [[ -z "$KEYSTORE_BASE64" && -z "$KEYSTORE_PASSWORD" ]]; then
+            echo 'mode=stable' >> "$GITHUB_OUTPUT"
+          elif [[ -z "$KEYSTORE_BASE64" && -z "$KEYSTORE_PASSWORD" && -z "$EXPECTED_CERT_SHA256" ]]; then
             cp "$input" MonoGlass.apk
             echo 'debug' > signing-mode.txt
-            echo '::warning::No persistent signing key is configured. Debug APK updates may require reinstalling.'
+            echo 'mode=debug' >> "$GITHUB_OUTPUT"
+            echo '::warning::Permanent signing is not configured. Debug APK is a CI artifact only; public release skipped.'
           else
-            echo 'Both signing secrets must be configured together.' >&2
+            echo 'All three signing secrets must be configured together.' >&2
             exit 1
           fi
           "$signer" verify --verbose MonoGlass.apk
@@ -61,10 +74,11 @@ jobs:
           path: |
             MonoGlass.apk
             signing-mode.txt
+            signing-certificate-sha256.txt
           if-no-files-found: error
   release:
     needs: build
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    if: needs.build.outputs.signing_mode == 'stable' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -81,13 +95,19 @@ jobs:
           set -euo pipefail
           tag="v0.1.$GITHUB_RUN_NUMBER"
           notes="Automated development build. Android 8.0 or newer. Download MonoGlass.apk directly. Not yet device-tested or intended for Play Store distribution."
-          if [[ "$(cat signing-mode.txt)" == debug ]]; then
-            notes="$notes Debug signing is not persistent; updates may require uninstalling the previous build."
-          else
-            notes="$notes Signed with the configured persistent key."
+          test "$(cat signing-mode.txt)" = stable
+          test -s signing-certificate-sha256.txt
+          # Compare against the last public stable release if it has a fingerprint.
+          previous="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          if [[ -n "$previous" ]]; then
+            if gh release view "$previous" --json assets --jq '.assets[].name' | grep -Fxq signing-certificate-sha256.txt; then
+              gh release download "$previous" --pattern signing-certificate-sha256.txt --output previous-cert.txt
+              cmp -s previous-cert.txt signing-certificate-sha256.txt || { echo 'Previous release used a different signing key.' >&2; exit 1; }
+            fi
           fi
+          notes="$notes Signed with the permanent key. Future builds using this key install as updates."
           if gh release view "$tag" >/dev/null 2>&1; then
             echo 'This version is already published; leaving its original APK intact.'
           else
-            gh release create "$tag" MonoGlass.apk --target "$GITHUB_SHA" --title "MonoGlass $tag" --notes "$notes" --latest
+            gh release create "$tag" MonoGlass.apk signing-certificate-sha256.txt --target "$GITHUB_SHA" --title "MonoGlass $tag" --notes "$notes" --latest
           fi
