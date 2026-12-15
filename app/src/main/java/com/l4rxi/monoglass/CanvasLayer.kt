@@ -60,18 +60,27 @@ object CanvasArt {
     }
     fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false):Bitmap {
         val bitmap=GlassArt.background(w,h,scale,p);val c=Canvas(bitmap)
-        val ctrl=if(p.layers.any{it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause")})Music.controller(ctx)else null
+        val ctrl=if(p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause")||(it.kind=="Ring"&&it.option=="Music"))})Music.controller(ctx)else null
         val meta=ctrl?.metadata;val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
-        val now=java.util.Date()
-        p.layers.filterNot{it.hidden}.forEach{l->
+        val now=java.util.Date();val art=Music.art(ctrl);val accent=if(p.layers.any{it.accent})AdvancedElements.artworkColor(art)else null;val musicFraction=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
+        p.layers.filterNot{it.hidden}.forEach{layer->
+            val l=if(layer.accent&&accent!=null)layer.copy(color=accent)else layer
             val r=rect(l,w.toFloat(),h.toFloat());val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l)}
             c.save();c.clipRect(r)
             when(l.kind) {
                 "Shape"->c.drawRoundRect(r,l.radius*scale,l.radius*scale,paint)
                 "Photo"->{val b=if(l.photo.isNotEmpty())BitmapFactory.decodeFile(File(ctx.filesDir,l.photo).path)else null;if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Photo")}
-                "Album art"->{val b=Music.art(ctrl);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"♫")}
+                "Album art"->{val b=art;if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"♫")}
                 "Icon","App shortcut"->{val b=if(l.iconFile.isNotBlank())BitmapFactory.decodeFile(File(ctx.filesDir,l.iconFile).path)else if(l.kind=="App shortcut")runCatching{GlassArt.icon(ctx.packageManager.getApplicationIcon(l.app),p.monochrome)}.getOrNull()else null;if(b!=null){val side=min(r.width(),r.height());image(c,RectF(r.centerX()-side/2,r.centerY()-side/2,r.centerX()+side/2,r.centerY()+side/2),l,scale,b)}else text(ctx,c,r,l,scale,if(l.kind=="Icon")"Icon" else "App")}
                 "Progress"->{val part=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else 0f;val bar=RectF(r.left,r.centerY()-min(r.height()/2,4*scale),r.right,r.centerY()+min(r.height()/2,4*scale));paint.alpha=l.opacity*65/100;c.drawRoundRect(bar,bar.height()/2,bar.height()/2,paint);paint.alpha=l.opacity*255/100;if(part>0)c.drawRoundRect(RectF(bar.left,bar.top,bar.left+bar.width()*part,bar.bottom),bar.height()/2,bar.height()/2,paint)}
+                "Analog clock"->if(!nativeClock)AdvancedElements.analog(c,r,tint(l))
+                "Calendar"->AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
+                "Countdown"->text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
+                "Ring"->AdvancedElements.ring(c,r,l,scale,tint(l),AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
+                "System info"->text(ctx,c,r,l,scale,AdvancedElements.system(ctx,l.option))
+                "Weather"->text(ctx,c,r,l,scale,Weather.field(ctx,l))
+                "Slideshow"->{val b=AdvancedElements.slide(ctx,l);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Add photos")}
+                "HA control"->{c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);alpha=l.opacity*35/100});text(ctx,c,r,l,scale,l.label)}
                 "Clock"->if(!nativeClock)text(ctx,c,r,l,scale,android.text.format.DateFormat.getTimeFormat(ctx).format(now))
                 "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
                 "Battery"->{val n=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1;text(ctx,c,r,l,scale,if(n in 0..100)"$n%" else "—")}
@@ -93,16 +102,19 @@ object CanvasArt {
         v.removeAllViews(R.id.custom_layers)
         val wp=wdp*density;val hp=hdp*density
         p.layers.filterNot{it.hidden}.forEach{l->
-            val r=rect(l,wp,hp);val clock=l.kind=="Clock"||l.kind=="Date"
-            val child=RemoteViews(ctx.packageName,if(clock)R.layout.custom_clock else R.layout.custom_hit)
-            val bounds=if(clock)R.id.clock_bounds else R.id.layer_bounds;val target=if(clock)R.id.layer_clock else R.id.layer_hit
+            val r=rect(l,wp,hp);val clock=l.kind=="Clock"||l.kind=="Date";val analog=l.kind=="Analog clock"
+            val child=RemoteViews(ctx.packageName,when{clock->R.layout.custom_clock;analog->R.layout.custom_analog;else->R.layout.custom_hit})
+            val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
             child.setViewPadding(bounds,r.left.roundToInt(),r.top.roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
             if(clock){
                 child.setTextColor(target,tint(l));child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_SP,l.size.toFloat())
                 child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
                 if(l.kind=="Date"){child.setCharSequence(target,"setFormat12Hour","EEE, MMM d");child.setCharSequence(target,"setFormat24Hour","EEE, MMM d")}
             }
+            if(analog&&android.os.Build.VERSION.SDK_INT>=31){val color=android.content.res.ColorStateList.valueOf(tint(l));child.setColorStateList(target,"setDialTintList",color);child.setColorStateList(target,"setHourHandTintList",color);child.setColorStateList(target,"setMinuteHandTintList",color)}
             val pending=when(l.action){
+                "Refresh"->WidgetActions.pending(ctx,id,"weather")
+                "Home Assistant"->HomeAssistant.pending(ctx,id,l.id)
                 "Edit widget"->editPending
                 "Previous"->WidgetActions.pending(ctx,id,"previous")
                 "Next"->WidgetActions.pending(ctx,id,"next")
@@ -112,7 +124,7 @@ object CanvasArt {
                 else->null
             }
             if(pending!=null)child.setOnClickPendingIntent(target,pending)
-            if(clock||pending!=null)v.addView(R.id.custom_layers,child)
+            if(clock||analog||pending!=null)v.addView(R.id.custom_layers,child)
         }
         return v
     }
