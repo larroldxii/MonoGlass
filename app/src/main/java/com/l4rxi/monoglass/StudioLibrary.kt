@@ -1,0 +1,55 @@
+package com.l4rxi.monoglass
+
+import androidx.compose.material3.*
+import androidx.compose.ui.graphics.Color
+import java.util.UUID
+
+object StudioThemes {
+    val names=listOf("Obsidian","Graphite","Midnight","Warm glass")
+    fun accent(name:String)=when(name){"Graphite"->"#BFC5CD";"Midnight"->"#A9C7F3";"Warm glass"->"#E6C8AB";else->"#F0F0F2"}
+    fun scheme(name:String)=darkColorScheme(
+        primary=Color(android.graphics.Color.parseColor(accent(name))),onPrimary=Color(0xFF101012),
+        background=when(name){"Midnight"->Color(0xFF10141D);"Warm glass"->Color(0xFF191411);"Graphite"->Color(0xFF1B1B1E);else->Color(0xFF101012)},
+        surface=when(name){"Midnight"->Color(0xFF1B2331);"Warm glass"->Color(0xFF29211D);else->Color(0xFF202024)},
+        onBackground=Color(0xFFF0F0F2),onSurface=Color(0xFFF0F0F2),secondary=Color(0xFFAAAAAF),outline=Color(0xFF66666C))
+    fun apply(p:Preset,name:String):Preset {
+        val c=accent(name)
+        return p.copy(color=c,layers=p.layers.map{if(it.kind in listOf("Photo","Album art","Slideshow","Icon","App shortcut","Shape"))it else it.copy(color=c)})
+    }
+}
+
+object StudioLibrary {
+    data class Design(val title:String,val description:String,val category:String,val wide:Boolean,val build:()->Preset)
+    private fun layer(k:String,x:Float,y:Float,w:Float,h:Float,size:Int=24,value:String="",color:String="#FFFFFF",option:String="",align:String="Left",bold:Boolean=false):CanvasLayer =
+        CanvasLayer.create(k).copy(x=x,y=y,width=w,height=h,size=size,value=value,color=color,option=option,align=align,bold=bold).fitted()
+    private fun design(name:String,layers:List<CanvasLayer>)=Preset(name=name,type="Custom",radius=24,border=15,opacity=90,layers=layers,folder="Gallery")
+    val designs=listOf(
+        Design("Time / mono","Oversized digital clock and date","Clock",true){
+            design("Time / mono",listOf(layer("Date",.06f,.10f,.88f,.23f,14,color="#BBBBBB"),layer("Clock",.06f,.33f,.88f,.57f,48,bold=true)))
+        },
+        Design("Orbit","Analog clock and battery ring","Clock",false){
+            design("Orbit",listOf(layer("Analog clock",.12f,.05f,.76f,.66f),layer("Battery",.14f,.74f,.72f,.20f,20,align="Center")))
+        },
+        Design("Now playing","Artwork, track and playback controls","Music",true){
+            design("Now playing",listOf(layer("Album art",.04f,.11f,.30f,.78f),layer("Track title",.39f,.09f,.56f,.22f,19,bold=true),layer("Artist",.39f,.31f,.56f,.18f,13,color="#BBBBBB"),layer("Progress",.39f,.52f,.56f,.12f),layer("Previous",.40f,.68f,.16f,.24f,20,align="Center"),layer("Play / pause",.59f,.68f,.16f,.24f,20,align="Center"),layer("Next",.78f,.68f,.16f,.24f,20,align="Center")))
+        },
+        Design("System monitor","Three independent system indicators","System",true){
+            design("System monitor",listOf(layer("Ring",.04f,.08f,.28f,.65f,17,option="Battery",align="Center"),layer("Ring",.36f,.08f,.28f,.65f,17,option="RAM used",align="Center"),layer("Ring",.68f,.08f,.28f,.65f,17,option="Storage used",align="Center"),layer("Text",.04f,.78f,.28f,.14f,12,"Battery",align="Center"),layer("Text",.36f,.78f,.28f,.14f,12,"RAM",align="Center"),layer("Text",.68f,.78f,.28f,.14f,12,"Storage",align="Center")))
+        },
+        Design("Month at a glance","Minimal monthly calendar","Calendar",false){
+            design("Month at a glance",listOf(layer("Calendar",.05f,.05f,.90f,.90f)))
+        },
+        Design("Until then","A countdown to a date of your choice","Calendar",true){
+            design("Until then",listOf(layer("Text",.06f,.12f,.88f,.22f,14,"COUNTDOWN",color="#BBBBBB"),layer("Countdown",.06f,.35f,.88f,.52f,36,java.time.LocalDate.now().plusDays(7).toString(),bold=true)))
+        },
+        Design("Weather station","Configure your location in Properties","Weather",true){
+            design("Weather station",listOf(layer("Weather",.05f,.08f,.57f,.50f,36,option="Temperature",bold=true),layer("Weather",.05f,.61f,.57f,.30f,15,option="Condition"),layer("Weather",.65f,.13f,.30f,.30f,14,option="Humidity",align="Center"),layer("Weather",.65f,.55f,.30f,.30f,14,option="Wind",align="Center")))
+        },
+        Design("Photo frame","Full-bleed photo with rounded corners","Photo",false){
+            design("Photo frame",listOf(layer("Photo",.03f,.03f,.94f,.94f,20,align="Center")))
+        },
+        Design("Home controls","Two configurable smart-home actions","Home",true){
+            design("Home controls",listOf(layer("HA control",.04f,.12f,.44f,.76f,16,"light.example",option="Toggle light",align="Center").copy(label="Lights"),layer("HA control",.52f,.12f,.44f,.76f,16,"switch.example",option="Toggle switch",align="Center").copy(label="Switch")))
+        }
+    )
+}
