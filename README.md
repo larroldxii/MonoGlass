@@ -7,6 +7,15 @@ Download MonoGlass.apk from [Releases](https://github.com/larroldxii/MonoGlass/r
 ## Editor
 Templates for clocks, photos, battery, weather, music, app lists and grids. Custom canvas with up to 24 movable/resizable layers, undo/redo, zoom, pan, snapping, alignment, grouping, independent properties and local font/icon imports. Save, duplicate, import/export and manage installed widgets. If direct adding fails, long-press your launcher home screen, choose Widgets → MonoGlass and select a saved preset.
 
+## Phase 7: advanced visuals
+- Canvas Studio → Widget → Glass effects: reflection highlight, simulated frost grain, inner shadow, adjustable colored edge glow. This does not read or blur the live wallpaper.
+- Shape layers: six geometries, gradient fills, outlines, shadows and glow. Text layers support shadows, glow and outlines. Photo, artwork, GIF and icon layers support masks, crop zoom/offset and outlines.
+- Icon layers: 24 built-in monochrome icons, tint and tile backgrounds, individual PNG/SVG imports and reusable local icon sets (up to 128 icons). Supported self-contained SVGs are rasterized to PNG; scripts, external resources and unsupported SVG structures are rejected. Installed third-party Android icon-pack APKs are not supported.
+- GIF layers: import animated GIFs up to 512×512, 8 MB and 120 seconds. The editor animates at up to 8 preview frames per second; the launcher uses the first frame. GIF files referenced by designs are included in archive backups/shares.
+- Album art: optional circular mask and spinning editor preview. Music bars provide a decorative playback-state animation, not audio-reactive measurements. Home-screen animation is static.
+- New Glass reflections and Vinyl player templates. The regression suite covers new visual setting persistence and GIF validation.
+- Backups contain referenced imported assets, not the unused local icon library. True wallpaper blur, live audio spectrum and continuous home-screen animation remain outside this implementation.
+
 ## Phase 5: library and portability
 - Create, Gallery, Library and Settings tabs. Nine editable templates covering clocks, music, calendar, system metrics, weather, photo and smart-home controls.
 - Filter by folder; move designs from Library or set a folder in the editor. Four studio themes and optional widget palettes.
