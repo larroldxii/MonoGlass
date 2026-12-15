@@ -86,7 +86,7 @@ class HomeAssistantActivity:Activity(){
         fun title(t:String){form.addView(TextView(this).apply{text=t;textSize=16f;setPadding(0,8,0,8)})}
         title("Home Assistant connection")
         title("Use your HTTPS server address and a long-lived access token from your Home Assistant profile. The token stays encrypted on this device and is never included in widget exports.")
-        val address=EditText(this).apply{hint="https://your-ha.example.com";setText(HomeAssistant.server(this));inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI;setSingleLine(true)}
+        val address=EditText(this).apply{hint="https://your-ha.example.com";setText(HomeAssistant.server(this@HomeAssistantActivity));inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI;setSingleLine(true)}
         val token=EditText(this).apply{hint=if(HomeAssistant.configured(this@HomeAssistantActivity))"Token saved · blank to keep" else "Long-lived access token";inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD;setSingleLine(true)}
         form.addView(address);form.addView(token)
         form.addView(Button(this).apply{text="Save connection";setOnClickListener{runCatching{HomeAssistant.save(this@HomeAssistantActivity,address.text.toString(),token.text.toString())}.onSuccess{Toast.makeText(this@HomeAssistantActivity,"Connection saved (not tested)",Toast.LENGTH_SHORT).show();finish()}.onFailure{Toast.makeText(this@HomeAssistantActivity,"Enter a valid HTTPS origin and token.",Toast.LENGTH_LONG).show()}}})
