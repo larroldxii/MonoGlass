@@ -16,7 +16,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 class GlassWidget: AppWidgetProvider() {
-    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){ids.forEach{render(c,it)}; val result=goAsync(); Weather.refreshAll(c){result.finish()}}
+    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){val store=Store(c);val unbound=ids.filter{store.widget(it)==null&&store.pendingForNew(it)!=null};if(unbound.size==1){val id=unbound.first();store.pendingForNew(id)?.let{store.bind(id,it);store.clearPending()}};ids.forEach{runCatching{render(c,it)}}; val result=goAsync(); Weather.refreshAll(c){result.finish()}}
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){render(c,id)}
     override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Store(c).remove(it)}}
     companion object {
