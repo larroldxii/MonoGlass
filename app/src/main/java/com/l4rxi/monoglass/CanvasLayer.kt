@@ -78,10 +78,10 @@ object CanvasArt {
             c.save()
             if(!native(l)&&l.rotation!=0)c.rotate(l.rotation.toFloat(),r.centerX(),r.centerY())
             if(l.kind=="Shape"&&l.shadow>0){val shadow=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(l.opacity*130/100,0,0,0);maskFilter=BlurMaskFilter((l.shadow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.NORMAL)};val bounds=RectF(r).apply{offset(0f,l.shadow*scale*.3f)};c.drawPath(GlassEffects.shape(bounds,l.shapeStyle,l.radius*scale),shadow)}
+            if(l.kind=="Shape"&&l.glow>0)c.drawPath(GlassEffects.shape(r,l.shapeStyle,l.radius*scale),Paint(paint).apply{maskFilter=BlurMaskFilter((l.glow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.OUTER)})
             c.clipRect(r)
             when(l.kind) {
                 "Shape"->{val path=GlassEffects.shape(r,l.shapeStyle,l.radius*scale)
-                    if(l.glow>0)c.drawPath(path,Paint(paint).apply{maskFilter=BlurMaskFilter(l.glow*scale,BlurMaskFilter.Blur.OUTER)})
                     if(l.fillEnd.isNotEmpty())paint.shader=LinearGradient(r.left,r.top,r.right,r.bottom,intArrayOf(tint(l),tint(l.copy(color=l.fillEnd))),null,Shader.TileMode.CLAMP)
                     c.drawPath(path,paint);paint.shader=null
                     if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
