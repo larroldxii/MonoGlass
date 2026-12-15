@@ -22,9 +22,10 @@ class Store(private val ctx: Context) {
     fun delete(id: String) { prefs.edit().putString("presets",JSONArray(presets().filterNot{it.id==id}.map{it.json()}).toString()).apply() }
     fun bind(widget: Int, p: Preset) { prefs.edit().putString("widget:$widget",p.json().toString()).apply() }
     fun widget(id: Int): Preset? = prefs.getString("widget:$id",null)?.let{runCatching{Preset.parse(JSONObject(it))}.getOrNull()}
-    fun setPending(p:Preset){prefs.edit().putString("pendingPin",p.json().toString()).putLong("pendingTime",System.currentTimeMillis()).apply()}
+    fun setPending(p:Preset){prefs.edit().putString("pendingPin",p.json().toString()).putLong("pendingTime",System.currentTimeMillis()).putStringSet("pendingExisting",GlassWidget.ids(ctx).map{it.toString()}.toSet()).apply()}
     fun pending():Preset? = if(System.currentTimeMillis()-prefs.getLong("pendingTime",0L) in 0..300000L) prefs.getString("pendingPin",null)?.let{runCatching{Preset.parse(JSONObject(it))}.getOrNull()} else null
-    fun clearPending(){prefs.edit().remove("pendingPin").remove("pendingTime").apply()}
+    fun pendingForNew(id:Int):Preset? = if(id.toString() !in (prefs.getStringSet("pendingExisting",emptySet())?:emptySet()))pending() else null
+    fun clearPending(){prefs.edit().remove("pendingPin").remove("pendingTime").remove("pendingExisting").apply()}
     fun remove(id: Int) { prefs.edit().remove("widget:$id").apply() }
     fun copyPhoto(uri: Uri): String {
         val image = if(android.os.Build.VERSION.SDK_INT>=28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver,uri)) { decoder, info, _ -> val scale=minOf(1f,1000f/maxOf(info.size.width,info.size.height)); decoder.setTargetSize((info.size.width*scale).toInt().coerceAtLeast(1),(info.size.height*scale).toInt().coerceAtLeast(1)); decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE } else {
