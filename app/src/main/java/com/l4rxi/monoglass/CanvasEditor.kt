@@ -108,7 +108,10 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
     BoxWithConstraints(modifier.clipToBounds().background(Color(0xFF242428),RoundedCornerShape(12.dp)).pointerInput(panMode){if(panMode)detectDragGestures{change,delta->change.consume();panX=(panX+delta.x).coerceIn(-1000f,1000f);panY=(panY+delta.y).coerceIn(-1000f,1000f)}}) {
         val viewportWidth=maxWidth
         val viewportHeight=maxHeight
-        BoxWithConstraints(Modifier.align(Alignment.Center).size(if(previewSize=="Small")viewportWidth*.7f else viewportWidth,viewportHeight).graphicsLayer{scaleX=zoom;scaleY=zoom;translationX=panX;translationY=panY}.clipToBounds()) {
+        val aspect=when(previewSize){"Small"->1f;"Wide"->2.2f;"Large"->1f;else->1.5f}
+        val fittedWidth=minOf(viewportWidth,viewportHeight*aspect)
+        val fittedHeight=fittedWidth/aspect
+        BoxWithConstraints(Modifier.align(Alignment.Center).size(fittedWidth,fittedHeight).graphicsLayer{scaleX=zoom;scaleY=zoom;translationX=panX;translationY=panY}.clipToBounds()) {
         val cw=maxWidth;val ch=maxHeight;val d=LocalDensity.current
         val w=with(d){cw.toPx()}.coerceAtLeast(1f);val h=with(d){ch.toPx()}.coerceAtLeast(1f)
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
@@ -271,6 +274,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         OutlinedButton(onClick=onExport,modifier=Modifier.fillMaxWidth()){Text("Export layout JSON")}
         if(!installed)TextButton(onClick=onManual){Text("Add manually using widget picker")}
         Text("Share includes local images and fonts, but removes weather coordinates, URL actions and Home Assistant entity IDs. JSON exports contain settings only.",fontSize=12.sp,color=Color.Gray)
+    }
     }
     }
     }
