@@ -61,7 +61,7 @@ class MainActivity:ComponentActivity(){
             val callback=PendingIntent.getBroadcast(this,0,i,PendingIntent.FLAG_UPDATE_CURRENT or (if(android.os.Build.VERSION.SDK_INT>=31)PendingIntent.FLAG_MUTABLE else 0))
             val result=runCatching{m.requestPinAppWidget(ComponentName(this,GlassWidget::class.java),null,callback)}
             StudioDiagnostics.record(this,if(result.getOrDefault(false))"Pin request accepted by launcher" else "Pin request declined",result.exceptionOrNull())
-            notice=if(result.getOrDefault(false))"Confirm Add in the home-screen prompt." else "Your design is saved. Use the home-screen widget picker.";helpAdd=true
+            notice=if(result.getOrDefault(false))"Confirm Add in the home-screen prompt." else "Your design is saved. Use the home-screen widget picker.";helpAdd=!result.getOrDefault(false)
         }
         val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)runCatching{store.copyPhoto(uri)}.onSuccess{draft=draft.copy(photo=it)}.onFailure{notice="Could not load photo"}}
         val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)runCatching{contentResolver.openOutputStream(uri)?.use{it.write(draft.json().toString(2).toByteArray())}?:error("No output")}.onSuccess{notice="Preset exported (local images and fonts not included)"}.onFailure{notice="Export failed"}}
@@ -75,7 +75,7 @@ class MainActivity:ComponentActivity(){
         if(choosePreset){
             AlertDialog(onDismissRequest={choosePreset=false},title={Text("Choose widget design")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){saved.forEach{p->TextButton(onClick={draft=p;choosePreset=false},modifier=Modifier.fillMaxWidth()){Text(p.name)}}}},confirmButton={TextButton(onClick={choosePreset=false}){Text("Create new")}})
         }
-        fun manual(){store.save(draft);saved=store.presets();store.setPending(draft);notice="Design saved for manual placement.";helpAdd=true}
+        fun manual(){store.save(draft);store.clearUnfinished(draft.id);unfinished=store.unfinished();saved=store.presets();store.setPending(draft);notice="Design saved for manual placement.";helpAdd=true}
         if(helpAdd)AlertDialog(onDismissRequest={helpAdd=false},title={Text("Add to your home screen")},text={Text("If Android shows an Add widget prompt, confirm it.\n\nIf there is no prompt: return to your home screen, press and hold an empty area, choose Widgets, then MonoGlass. Select your saved design and tap Apply.")},confirmButton={TextButton(onClick={helpAdd=false}){Text("Got it")}},dismissButton={TextButton(onClick={helpAdd=false;store.setPending(draft);startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}){Text("Go to home screen")}})
         if(screen=="editor"&&draft.type=="Custom"&&!advancedMode){
             QuickEditor(p=draft,previewSize=previewSize,onChange={draft=it},onBack={if(widgetId>=0)finish()else{if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft};screen="home"}},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>=0,notice=notice)
@@ -86,16 +86,18 @@ class MainActivity:ComponentActivity(){
             return
         }
         val scroll=rememberScrollState()
-        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(scroll).padding(horizontal=20.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){
-                if(screen=="editor"&&widgetId<0)TextButton(onClick={store.saveUnfinished(draft);unfinished=draft;screen="home"}){Text("‹ Home")}
+                if(screen=="editor"&&widgetId<0)TextButton(onClick={if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft};screen="home"}){Text("‹ Home")}
                 Column(Modifier.weight(1f)){Text("MonoGlass",fontSize=28.sp,fontWeight=FontWeight.SemiBold);Text(if(screen=="editor")"WIDGET STUDIO" else "YOUR HOME, YOUR STYLE",fontSize=10.sp,letterSpacing=2.sp,color=Soft)}
-                Text("Studio",color=Soft,fontSize=12.sp)
             }
             if(screen=="home"){
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     listOf("Gallery","Create","Library","Settings").forEach{t->FilterChip(selected=libraryTab==t,onClick={libraryTab=t},label={Text(when(t){"Gallery"->"Explore";"Create"->"New";"Library"->"My widgets";else->t})})}
                 }
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            if(screen=="home"){
                 if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(libraryTab=="Create"){
                     Text("Start with a widget",fontSize=23.sp,fontWeight=FontWeight.SemiBold)
@@ -108,6 +110,7 @@ class MainActivity:ComponentActivity(){
                     Text("Make it yours",fontSize=25.sp,fontWeight=FontWeight.SemiBold)
                     Text("Choose a ready-made widget, personalize it, then add it to your home screen.",fontSize=14.sp,color=Soft)
                     Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
+                    unfinished?.let{p->OutlinedButton(onClick={draft=p;screen="editor"},modifier=Modifier.fillMaxWidth()){Text("Continue editing · "+p.name)}}
                     OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){(listOf("All")+StudioLibrary.designs.map{it.category}.distinct()).forEach{category->FilterChip(selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
                     StudioLibrary.designs.filter{(galleryCategory=="All"||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch,true)}.chunked(columns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
@@ -149,13 +152,9 @@ class MainActivity:ComponentActivity(){
             }else{
                 if(configuring&&saved.isNotEmpty()){Text("Use a saved preset",color=Soft);Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){saved.forEach{p->AssistChip(onClick={draft=p},label={Text(p.name)})}}}
                 Text("Customize "+draft.type.lowercase(),fontSize=23.sp,fontWeight=FontWeight.SemiBold)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Button(onClick={pin()},modifier=Modifier.weight(1f)){Text(if(widgetId>=0)"Apply widget" else "Add to home screen")}
-                    if(widgetId<0)OutlinedButton(onClick={save()}){Text("Save")}
-                }
-                if(notice.isNotEmpty())Text(notice,color=White,fontSize=13.sp)
+                if(configuring){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){Preset.types.forEach{t->FilterChip(selected=draft.type==t,onClick={draft=newPreset(t)},label={Text(t)})}}}
                 Text("LIVE PREVIEW",fontSize=11.sp,letterSpacing=2.sp,color=Soft)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={previewSize=sz},label={Text(sz)})}}
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={previewSize=sz},label={Text(sz)})}}
                 Preview(draft,previewSize)
                 OutlinedTextField(draft.name,{draft=draft.copy(name=it.take(80))},label={Text("Preset name")},singleLine=true,modifier=Modifier.fillMaxWidth())
 
@@ -192,10 +191,17 @@ class MainActivity:ComponentActivity(){
                 OutlinedButton(onClick={export.launch("MonoGlass-"+draft.type+".json")},modifier=Modifier.fillMaxWidth()){Text("Export preset")}
                 }
                 if(widgetId<0)TextButton(onClick={manual()}){Text("Need help adding?")}
-                Button(onClick={pin()},modifier=Modifier.fillMaxWidth()){Text(if(widgetId>=0)"Apply changes" else "Add to home screen")}
             }
             if(notice.isNotEmpty())Text(notice,color=White,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(12.dp)).padding(12.dp))
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
+            }
+            if(screen=="editor"){
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    if(widgetId<0)OutlinedButton(onClick={save()}){Text("Save")}
+                    Button(onClick={pin()},modifier=Modifier.weight(1f)){Text(if(widgetId>=0)"Apply changes" else "Add to home screen")}
+                }
+            }
         }
         if(tutorial)AlertDialog(onDismissRequest={tutorial=false;store.seenTutorial()},title={Text("Welcome to MonoGlass")},text={Text("1. Explore a ready-made design.\n\n2. Choose a look, color and content.\n\n3. Tap Add to home screen and confirm.\n\nUse Advanced only when you want to edit individual layers.")},confirmButton={TextButton(onClick={tutorial=false;store.seenTutorial()}){Text("Get started")}})
         if(diagnostics){val report=remember{StudioDiagnostics.report(this@MainActivity)};AlertDialog(onDismissRequest={diagnostics=false},title={Text("Local diagnostics")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())){Text("Only local event names and error types. Review before sharing.",fontSize=12.sp,color=Soft);Text(report,fontSize=12.sp)}},confirmButton={TextButton(onClick={val clipboard=getSystemService(android.content.ClipboardManager::class.java);clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("MonoGlass diagnostics",report));diagnostics=false;notice="Diagnostics copied"}){Text("Copy")}},dismissButton={TextButton(onClick={StudioDiagnostics.clear(this@MainActivity);diagnostics=false}){Text("Clear log")}})}
