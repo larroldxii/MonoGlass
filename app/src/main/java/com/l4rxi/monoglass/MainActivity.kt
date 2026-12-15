@@ -35,6 +35,10 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.platform.LocalConfiguration
 
 private val Ink=Color(0xFF101012)
 private val Panel=Color(0xFF1C1C20)
@@ -43,9 +47,9 @@ private val White=Color(0xFFF0F0F2)
 private val palette=darkColorScheme(primary=White,onPrimary=Ink,background=Ink,onBackground=White,surface=Panel,onSurface=White,secondary=Soft,outline=Color(0xFF55555C))
 
 class MainActivity:ComponentActivity(){
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val requestedId=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId>=0&&AppWidgetManager.getInstance(this).getAppWidgetInfo(requestedId)?.provider==ComponentName(this,GlassWidget::class.java))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{MaterialTheme(colorScheme=palette){Surface(color=Ink,modifier=Modifier.fillMaxSize()){Studio(id,configuring)}}}}
-    @Composable private fun Studio(widgetId:Int,configuring:Boolean){
-        val store=remember{Store(this)}; var saved by remember{mutableStateOf(store.presets())}; var draft by androidx.compose.runtime.saveable.rememberSaveable(stateSaver=androidx.compose.runtime.saveable.Saver<Preset,String>(save={it.json().toString()},restore={Preset.parse(JSONObject(it))})){mutableStateOf(if(widgetId>=0)store.widget(widgetId)?: (if(configuring)store.pending() else null)?:Preset() else Preset())}; var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>=0)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by remember{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val requestedId=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId>=0&&AppWidgetManager.getInstance(this).getAppWidgetInfo(requestedId)?.provider==ComponentName(this,GlassWidget::class.java))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{val store=remember{Store(this)};var theme by remember{mutableStateOf(store.theme())};MaterialTheme(colorScheme=StudioThemes.scheme(theme)){Surface(color=MaterialTheme.colorScheme.background,modifier=Modifier.fillMaxSize()){Studio(id,configuring,theme){theme=it;store.setTheme(it)}}}}}
+    @Composable private fun Studio(widgetId:Int,configuring:Boolean,theme:String,onTheme:(String)->Unit){
+        val store=remember{Store(this)}; var saved by remember{mutableStateOf(store.presets())}; var draft by androidx.compose.runtime.saveable.rememberSaveable(stateSaver=androidx.compose.runtime.saveable.Saver<Preset,String>(save={it.json().toString()},restore={Preset.parse(JSONObject(it))})){mutableStateOf(if(widgetId>=0)store.widget(widgetId)?: (if(configuring)store.pending() else null)?:Preset() else Preset())}; var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>=0)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by remember{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")};val scope=rememberCoroutineScope();var busy by remember{mutableStateOf(false)};var folderFilter by remember{mutableStateOf<String?>(null)};var folderTarget by remember{mutableStateOf<Preset?>(null)};var folderName by remember{mutableStateOf("")};var galleryCategory by remember{mutableStateOf("All")};var libraryTab by remember{mutableStateOf("Create")};val columns=if(LocalConfiguration.current.screenWidthDp>=600)3 else 2
         fun save(){store.save(draft); saved=store.presets(); if(widgetId>=0){store.bind(widgetId,draft);if(runCatching{GlassWidget.render(this,widgetId)}.isFailure){notice="Could not update this widget. Remove it from the launcher and add it again.";Toast.makeText(this,notice,Toast.LENGTH_LONG).show();return};store.clearPending();Weather.refreshAll(this);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
         fun pin(){
             if(configuring||widgetId>=0){save();return}
@@ -60,8 +64,14 @@ class MainActivity:ComponentActivity(){
         val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)runCatching{store.copyPhoto(uri)}.onSuccess{draft=draft.copy(photo=it)}.onFailure{notice="Could not load photo"}}
         val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)runCatching{contentResolver.openOutputStream(uri)?.use{it.write(draft.json().toString(2).toByteArray())}?:error("No output")}.onSuccess{notice="Preset exported (local images and fonts not included)"}.onFailure{notice="Export failed"}}
         val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)runCatching{val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("No input");require(raw.length<100000);Preset.parse(JSONObject(raw)).let{p->p.copy(id=UUID.randomUUID().toString(),photo="",layers=p.layers.map{it.copy(photo="",fontFile="",iconFile="",photos=emptyList())})}}.onSuccess{draft=it;screen="editor";notice="Imported; select local images and fonts again"}.onFailure{notice="Invalid preset JSON"}}
+        val archiveExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->if(uri!=null&&!busy){busy=true;scope.launch{val result=runCatching{withContext(Dispatchers.IO){StudioArchive.write(this@MainActivity,uri,StudioArchive.all(this@MainActivity),theme)}};busy=false;notice=if(result.isSuccess)"Backup saved with imported assets" else "Backup failed: "+(result.exceptionOrNull()?.message?:"unknown error")}}}
+        val archiveImport=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&!busy){busy=true;scope.launch{val result=runCatching{withContext(Dispatchers.IO){StudioArchive.read(this@MainActivity,uri)}};busy=false;result.onSuccess{restored->store.merge(restored.presets);saved=store.presets();restored.theme?.let(onTheme);notice="Imported "+restored.presets.size+" designs. Add them to your home screen manually.";folderFilter=null;libraryTab="Library"}.onFailure{notice="Import failed: "+(it.message?:"invalid archive")}}}}
+        fun shareDesign(p:Preset){if(busy)return;busy=true;scope.launch{
+            val result=runCatching{withContext(Dispatchers.IO){val dir=File(cacheDir,"shared-designs").apply{mkdirs()};dir.listFiles()?.filter{System.currentTimeMillis()-it.lastModified()>86400000L}?.forEach{it.delete()};val file=File(dir,"MonoGlass-"+UUID.randomUUID()+".zip");file.outputStream().use{StudioArchive.write(this@MainActivity,it,listOf(StudioArchive.shareCopy(p)))};androidx.core.content.FileProvider.getUriForFile(this@MainActivity,packageName+".designs",file)}}
+            busy=false;result.onSuccess{uri->val send=Intent(Intent.ACTION_SEND).apply{type="application/zip";putExtra(Intent.EXTRA_STREAM,uri);clipData=android.content.ClipData.newRawUri("MonoGlass design",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};startActivity(Intent.createChooser(send,"Share widget design"))}.onFailure{notice="Share failed: "+(it.message?:"unknown error")}
+        }}
         if(screen=="editor"&&draft.type=="Custom"){
-            CanvasEditor(p=draft,previewSize=previewSize,onChange={draft=it},onBack={if(widgetId>=0)finish()else screen="home"},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onManual={store.save(draft);saved=store.presets();store.setPending(draft);notice="Long-press the home screen → Widgets → MonoGlass. Place it and select your saved preset.";Toast.makeText(this@MainActivity,notice,Toast.LENGTH_LONG).show()},onSize={previewSize=it},installed=widgetId>=0,notice=notice)
+            CanvasEditor(p=draft,previewSize=previewSize,onChange={draft=it},onBack={if(widgetId>=0)finish()else screen="home"},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={store.save(draft);saved=store.presets();store.setPending(draft);notice="Long-press the home screen → Widgets → MonoGlass. Place it and select your saved preset.";Toast.makeText(this@MainActivity,notice,Toast.LENGTH_LONG).show()},onSize={previewSize=it},installed=widgetId>=0,notice=if(busy)"Working with design archive…" else notice)
             return
         }
         val scroll=rememberScrollState()
@@ -72,16 +82,52 @@ class MainActivity:ComponentActivity(){
                 Text("Studio",color=Soft,fontSize=12.sp)
             }
             if(screen=="home"){
-                Text("Create",fontSize=21.sp,fontWeight=FontWeight.Medium)
-                Preset.types.chunked(2).forEach{ row->Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.fillMaxWidth()){row.forEach{type->Card(onClick={draft=newPreset(type);screen="editor"},modifier=Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(symbol(type),fontSize=26.sp);Text(type,fontWeight=FontWeight.Medium);Text("Customize",fontSize=12.sp,color=Soft)}}};if(row.size==1)Spacer(Modifier.weight(1f))}}
-                HorizontalDivider(color=Color(0xFF303034));Row(verticalAlignment=Alignment.CenterVertically){Text("My presets",fontSize=21.sp,modifier=Modifier.weight(1f));TextButton(onClick={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Text("Import")}}
-                if(saved.isEmpty())Text("Your saved widgets will appear here.",color=Soft)
-                saved.forEach{p->Card(colors=CardDefaults.cardColors(containerColor=Panel)){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f).clickable{draft=p;screen="editor"}){Text(p.name,fontWeight=FontWeight.Medium);Text(p.type,color=Soft,fontSize=12.sp)};TextButton(onClick={draft=p;screen="editor"}){Text("Edit")};TextButton(onClick={draft=p.copy(id=UUID.randomUUID().toString(),name=p.name.take(70)+" copy");screen="editor"}){Text("Copy")};TextButton(onClick={store.delete(p.id);saved=store.presets()}){Text("Delete")}}}}
-                HorizontalDivider(color=Color(0xFF303034))
-                Text("Home screen widgets",fontSize=21.sp,fontWeight=FontWeight.Medium)
-                val installed=GlassWidget.ids(this@MainActivity)
-                if(installed.isEmpty())Text("No MonoGlass widgets added yet.",color=Soft)
-                installed.forEach{wid->val p=store.widget(wid)?:Preset(name="Widget "+wid);Card(onClick={startActivity(Intent(this@MainActivity,MainActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,wid).putExtra("editing",true))},colors=CardDefaults.cardColors(containerColor=Panel)){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name);Text(p.type,color=Soft,fontSize=12.sp)};Text("Edit ›",color=Soft)}}}
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    listOf("Create","Gallery","Library","Settings").forEach{t->FilterChip(selected=libraryTab==t,onClick={libraryTab=t},label={Text(t)})}
+                }
+                if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(libraryTab=="Create"){
+                    Text("Create a widget",fontSize=21.sp,fontWeight=FontWeight.Medium)
+                    Preset.types.chunked(columns).forEach{ row->Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.fillMaxWidth()){row.forEach{type->Card(onClick={draft=StudioThemes.apply(newPreset(type),theme);screen="editor"},modifier=Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(symbol(type),fontSize=26.sp);Text(type,fontWeight=FontWeight.Medium);Text("Customize",fontSize=12.sp,color=Soft)}}};repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
+                }
+                if(libraryTab=="Gallery"){
+                    Text("Designed to make yours",fontSize=21.sp,fontWeight=FontWeight.Medium)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){(listOf("All")+StudioLibrary.designs.map{it.category}.distinct()).forEach{category->FilterChip(selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
+                    StudioLibrary.designs.filter{galleryCategory=="All"||it.category==galleryCategory}.chunked(columns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
+                        val template=remember(design.title,theme){StudioThemes.apply(design.build(),theme)}
+                        val image=remember(template){CanvasArt.render(this@MainActivity,template,320,if(design.wide)180 else 260,1f)}
+                        Card(onClick={draft=StudioThemes.apply(design.build(),theme);previewSize=if(design.wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxWidth().height(120.dp));Text(design.title,fontWeight=FontWeight.SemiBold);Text(design.description,fontSize=11.sp,color=Soft,maxLines=3)}
+                        }
+                    };repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
+                }
+                if(libraryTab=="Library"){
+                    Row(verticalAlignment=Alignment.CenterVertically){Text("My widgets",fontSize=21.sp,modifier=Modifier.weight(1f));TextButton(onClick={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Text("JSON")};TextButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))}){Text("Import")}}
+                    val folders=saved.map{it.folder}.distinct().sorted()
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=folderFilter==null,onClick={folderFilter=null},label={Text("All")});folders.forEach{f->FilterChip(selected=folderFilter==f,onClick={folderFilter=f},label={Text(f.ifBlank{"Unfiled"})})}}
+                    val visible=saved.filter{folderFilter==null||it.folder==folderFilter}
+                    if(visible.isEmpty())Text("No saved widgets in this folder.",color=Soft)
+                    visible.forEach{p->Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.fillMaxWidth().padding(12.dp)){
+                        Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f).clickable{draft=p;screen="editor"}){Text(p.name,fontWeight=FontWeight.Medium);Text(p.type+" · "+p.folder.ifBlank{"Unfiled"},color=Soft,fontSize=12.sp)};TextButton(onClick={draft=p;screen="editor"}){Text("Edit")}}
+                        Row(Modifier.horizontalScroll(rememberScrollState())){TextButton(onClick={folderTarget=p;folderName=p.folder}){Text("Move")};TextButton(enabled=!busy,onClick={shareDesign(p)}){Text("Share")};TextButton(onClick={draft=p.copy(id=UUID.randomUUID().toString(),name=p.name.take(70)+" copy");screen="editor"}){Text("Copy")};TextButton(onClick={store.delete(p.id);saved=store.presets()}){Text("Delete")}}
+                    }}}
+                    HorizontalDivider(color=Color(0xFF303034))
+                    Text("Home screen widgets",fontSize=21.sp,fontWeight=FontWeight.Medium)
+                    val installed=GlassWidget.ids(this@MainActivity)
+                    if(installed.isEmpty())Text("No MonoGlass widgets added yet.",color=Soft)
+                    installed.forEach{wid->val p=store.widget(wid)?:Preset(name="Widget "+wid);Card(onClick={startActivity(Intent(this@MainActivity,MainActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,wid).putExtra("editing",true))},colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name);Text(p.type,color=Soft,fontSize=12.sp)};Text("Edit ›",color=Soft)}}}
+                }
+                if(libraryTab=="Settings"){
+                    Text("Studio theme",fontSize=21.sp,fontWeight=FontWeight.Medium)
+                    StudioThemes.names.forEach{t->Row(Modifier.fillMaxWidth().clickable{onTheme(t)}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(32.dp).background(Color(android.graphics.Color.parseColor(StudioThemes.accent(t))),RoundedCornerShape(9.dp)));Text(t,Modifier.weight(1f).padding(start=12.dp));RadioButton(selected=t==theme,onClick={onTheme(t)})}}
+                    Text("Themes change the studio accent and defaults for new designs. Existing widget colors stay unchanged.",fontSize=12.sp,color=Soft)
+                    HorizontalDivider()
+                    Text("Backup and restore",fontSize=21.sp,fontWeight=FontWeight.Medium)
+                    Text("Save designs, folders, theme and imported images/fonts. Restoring adds copies; launcher placement and Home Assistant credentials are not included.",fontSize=13.sp,color=Soft)
+                    Button(enabled=!busy,onClick={archiveExport.launch("MonoGlass-backup.zip")},modifier=Modifier.fillMaxWidth()){Text("Create backup")}
+                    OutlinedButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))},modifier=Modifier.fillMaxWidth()){Text("Restore / import archive")}
+                    OutlinedButton(onClick={startActivity(Intent(this@MainActivity,HomeAssistantActivity::class.java).putExtra("settings",true))},modifier=Modifier.fillMaxWidth()){Text("Home Assistant connection")}
+                }
             }else{
                 if(configuring&&saved.isNotEmpty()){Text("Use a saved preset",color=Soft);Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){saved.forEach{p->AssistChip(onClick={draft=p},label={Text(p.name)})}}}
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){Preset.types.forEach{t->FilterChip(selected=draft.type==t,onClick={draft=if(t=="Weather")draft.copy(type=t,title="41.8781",subtitle="-87.6298")else draft.copy(type=t)},label={Text(t)})}}
@@ -94,6 +140,9 @@ class MainActivity:ComponentActivity(){
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={previewSize=sz},label={Text(sz)})}}
                 Preview(draft,previewSize)
                 OutlinedTextField(draft.name,{draft=draft.copy(name=it.take(80))},label={Text("Preset name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(draft.folder,{draft=draft.copy(folder=it.take(60))},label={Text("Folder (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                OutlinedButton(onClick={draft=StudioThemes.apply(draft,theme)}){Text("Apply current palette")}
+                OutlinedButton(enabled=!busy,onClick={shareDesign(draft)},modifier=Modifier.fillMaxWidth()){Text("Share design with assets")}
                 when(draft.type){
                     "Photo"->OutlinedButton(onClick={photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photo")}
                     "Apps","App grid"->{
@@ -126,6 +175,7 @@ class MainActivity:ComponentActivity(){
             if(notice.isNotEmpty())Text(notice,color=White,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(12.dp)).padding(12.dp))
             Spacer(Modifier.height(14.dp))
         }
+        if(folderTarget!=null)AlertDialog(onDismissRequest={folderTarget=null},title={Text("Move to folder")},text={Column{OutlinedTextField(folderName,{folderName=it.take(60)},label={Text("Folder name")},singleLine=true);saved.map{it.folder}.distinct().forEach{f->TextButton(onClick={folderName=f}){Text(f.ifBlank{"Unfiled"})}}}},confirmButton={TextButton(onClick={folderTarget?.let{store.save(it.copy(folder=folderName.trim()));saved=store.presets()};folderTarget=null;folderFilter=null}){Text("Move")}},dismissButton={TextButton(onClick={folderTarget=null}){Text("Cancel")}})
         if(chooseApps){val apps=remember{val i=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);packageManager.queryIntentActivities(i,0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={chooseApps=false},title={Text(if(draft.type=="App grid")"Choose up to 12 apps" else "Choose up to 4 apps")},text={Column{OutlinedTextField(appSearch,{appSearch=it},label={Text("Search apps")},singleLine=true,modifier=Modifier.fillMaxWidth());Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(packageManager).toString().contains(appSearch,true)}.forEach{a->val pkg=a.activityInfo.packageName;Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=pkg in draft.apps,onCheckedChange={checked->if(!checked)draft=draft.copy(apps=draft.apps-pkg)else if(draft.apps.size<(if(draft.type=="App grid")12 else 4))draft=draft.copy(apps=draft.apps+pkg)});Text(a.loadLabel(packageManager).toString())}}}}},confirmButton={TextButton(onClick={chooseApps=false}){Text("Done")}})}
     }
 }
