@@ -44,7 +44,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
     var guides by remember{mutableStateOf(true)}
     var assetNotice by remember{mutableStateOf("")}
     var geometryOpen by remember{mutableStateOf(true)}
-    var styleOpen by remember{mutableStateOf(false)}
+    var styleOpen by remember{mutableStateOf(false)};var animate by remember{mutableStateOf(true)};var iconLibrary by remember{mutableStateOf(false)};var glyphSearch by remember{mutableStateOf("")}
     var actionOpen by remember{mutableStateOf(false)}
     var assetTarget by rememberSaveable{mutableStateOf<String?>(null)}
     var adding by remember{mutableStateOf(false)};var elementSearch by remember{mutableStateOf("")};var recent by remember{mutableStateOf<List<String>>(emptyList())}
@@ -69,7 +69,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         checkpoint();changed(current.copy(layers=current.layers.map{if(it.id in selection&&!it.locked)transform(it).fitted()else it}))
     }
     val fontPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.font(context,uri)}.onSuccess{edit(layer.copy(fontFile=it));assetNotice="Font imported"}.onFailure{assetNotice="Could not import font. Select a valid TTF or OTF file."}}}
-    val iconPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.icon(context,uri)}.onSuccess{edit(layer.copy(iconFile=it));assetNotice="Icon imported"}.onFailure{assetNotice="Could not import image."}}}
+    val iconPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.icon(context,uri)}.onSuccess{edit(layer.copy(iconFile=it,glyph=""));assetNotice="Icon imported"}.onFailure{assetNotice="Could not import image."}}}
     val slidePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->
         val layer=current.layers.find{it.id==assetTarget}
         if(layer!=null&&uris.isNotEmpty()){
@@ -77,11 +77,13 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
             if(copied.isNotEmpty()){edit(layer.copy(photos=(layer.photos+copied).take(20)));assetNotice="Added "+copied.size+" photos"}else assetNotice="No photos added"
         }
     }
+    val gifPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{AnimatedAssets.importGif(context,uri)}.onSuccess{edit(layer.copy(gifFile=it));assetNotice="GIF imported"}.onFailure{assetNotice="Use an animated GIF up to 512×512, 8 MB and 120 seconds."}}}
     val active=p.layers.find{it.id==selected}
     LaunchedEffect(p.layers){selection=selection.intersect(p.layers.map{it.id}.toSet());if(selected==null||!selection.contains(selected.orEmpty()))selected=selection.firstOrNull()}
     var clock by remember{mutableIntStateOf(0)}
     val live=p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow"))}
-    LaunchedEffect(live){if(live)while(true){delay(2000);clock++}}
+    val animated=p.layers.any{!it.hidden&&(it.kind=="GIF"||it.kind=="Music bars"||it.kind=="Album art"&&it.spin)}
+    LaunchedEffect(live,animated,animate){if(live||animated)while(true){delay(if(animated&&animate)125L else 2000L);clock++}}
     val height=when(previewSize){"Small"->140;"Wide"->150;"Large"->300;else->220}
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().background(MaterialTheme.colorScheme.background).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -103,6 +105,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         TextButton(onClick={zoom=(zoom-.25f).coerceAtLeast(.5f)}){Text("−")}
         TextButton(onClick={zoom=1f;panX=0f;panY=0f}){Text("${(zoom*100).roundToInt()}%")}
         TextButton(onClick={zoom=(zoom+.25f).coerceAtMost(3f)}){Text("+")}
+        if(animated)FilterChip(selected=animate,onClick={animate=!animate},label={Text(if(animate)"Preview playing" else "Preview paused")})
         listOf("Small","Medium","Wide","Large","Custom").forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(sz)})}
     }
     val canvasContent: @Composable (Modifier)->Unit = { modifier ->
@@ -116,7 +119,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         val cw=maxWidth;val ch=maxHeight;val d=LocalDensity.current
         val w=with(d){cw.toPx()}.coerceAtLeast(1f);val h=with(d){ch.toPx()}.coerceAtLeast(1f)
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
-        val b=remember(p,clock,w,h){CanvasArt.render(context,p,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale)}
+        val b=remember(p,clock,w,h,animate){CanvasArt.render(context,p,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(p.layers.isEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Add a layer to start",color=Color.LightGray)}
         p.layers.filterNot{it.hidden}.forEach{l->
@@ -199,6 +202,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         }
         if(active.kind=="Text")OutlinedTextField(active.value,{replace(active.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
         if(active.kind=="Photo")OutlinedButton(onClick={photoTarget=active.id;photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose image")}
+        if(active.kind=="GIF"){OutlinedButton(onClick={assetTarget=active.id;gifPicker.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text("Import animated GIF")};Text("Animated editor preview only. Home screen displays the first frame.",fontSize=12.sp,color=Color.Gray)}
+        if(active.kind=="Music bars")Text("Decorative playback animation, not a measured audio waveform. Home screen displays static bars.",fontSize=12.sp,color=Color.Gray)
         if(active.kind=="Countdown"){
             OutlinedTextField(active.value,{replace(active.copy(value=it.take(10)))},label={Text("Target date · YYYY-MM-DD")},singleLine=true,modifier=Modifier.fillMaxWidth())
             Text(AdvancedElements.countdown(active.value),color=Color.LightGray,fontSize=13.sp)
@@ -232,7 +237,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
             Text("Use your HTTPS server and long-lived token. Tap the installed widget and confirm to run the selected action.",fontSize=12.sp,color=Color.Gray)
         }
 
-        if(active.accent||(active.kind=="Ring"&&active.option=="Music")||active.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Previous","Next"))TextButton(onClick={context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Enable music access")}
+        if(active.accent||(active.kind=="Ring"&&active.option=="Music")||active.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Previous","Next","Music bars"))TextButton(onClick={context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Enable music access")}
         TextButton(onClick={geometryOpen=!geometryOpen}){Text(if(geometryOpen)"▾ Position and size" else "› Position and size")}
         if(geometryOpen){
         LayerSlider("X",(active.x*100).roundToInt(),0..100, !active.locked,{replace(active.copy(x=it/100f))},{checkpoint()})
@@ -244,7 +249,26 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         if(styleOpen){
         if(active.kind!="Analog clock"&&active.kind!="Clock"&&active.kind!="Date"){Row(verticalAlignment=Alignment.CenterVertically){Text("Color from album artwork",Modifier.weight(1f));Switch(active.accent,{edit(active.copy(accent=it))})}}
         if(active.kind !in listOf("Clock","Date","Analog clock")){LayerSlider("Rotation · degrees",active.rotation,-180..180,!active.locked,{replace(active.copy(rotation=it))},{checkpoint()});if(active.action!="None"&&active.rotation!=0)Text("Tap area remains rectangular and unrotated.",fontSize=11.sp,color=Color.Gray)}
-        if(active.kind=="Shape")LayerSlider("Shadow",active.shadow,0..24,true,{replace(active.copy(shadow=it))},{checkpoint()})
+        if(active.kind !in listOf("Clock","Date","Analog clock")){
+            LayerSlider("Shadow",active.shadow,0..24,true,{replace(active.copy(shadow=it))},{checkpoint()})
+            LayerSlider("Glow",active.glow,0..24,true,{replace(active.copy(glow=it))},{checkpoint()})
+            LayerSlider("Outline",active.outline,0..12,true,{replace(active.copy(outline=it))},{checkpoint()})
+            if(active.outline>0)HexInput("Outline color",active.outlineColor){replace(active.copy(outlineColor=it))}
+        }
+        if(active.kind=="Shape"){
+            Text("Shape",fontWeight=FontWeight.Medium)
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle").forEach{t->FilterChip(selected=active.shapeStyle==t,onClick={edit(active.copy(shapeStyle=t))},label={Text(t)})}}
+            Row(verticalAlignment=Alignment.CenterVertically){Text("Gradient fill",Modifier.weight(1f));Switch(active.fillEnd.isNotEmpty(),{edit(active.copy(fillEnd=if(it)"#55555A" else ""))})}
+            if(active.fillEnd.isNotEmpty())HexInput("Gradient end",active.fillEnd){replace(active.copy(fillEnd=it))}
+        }
+        if(active.kind in listOf("Photo","Album art","Slideshow","Icon","App shortcut","GIF")){
+            Text("Image mask",fontWeight=FontWeight.Medium)
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle").forEach{t->FilterChip(selected=active.mask==t,onClick={edit(active.copy(mask=t))},label={Text(t)})}}
+            LayerSlider("Crop zoom",active.cropZoom,100..250,true,{replace(active.copy(cropZoom=it))},{checkpoint()})
+            LayerSlider("Crop horizontal",active.cropX,-100..100,true,{replace(active.copy(cropX=it))},{checkpoint()})
+            LayerSlider("Crop vertical",active.cropY,-100..100,true,{replace(active.copy(cropY=it))},{checkpoint()})
+        }
+        if(active.kind=="Album art"){Row(verticalAlignment=Alignment.CenterVertically){Text("Spin artwork in editor",Modifier.weight(1f));Switch(active.spin,{edit(active.copy(spin=it))})}}
         if(active.kind=="Progress"){
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Rounded","Square","Segments","Dot").forEach{t->FilterChip(selected=active.progressStyle==t,onClick={edit(active.copy(progressStyle=t))},label={Text(t)})}}
             LayerSlider("Bar thickness",active.stroke,1..30,true,{replace(active.copy(stroke=it))},{checkpoint()})
@@ -258,7 +282,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=active.align==a,onClick={edit(active.copy(align=a))},label={Text(a)})}}
         if(active.kind!="Clock"&&active.kind!="Date"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Sans","Serif","Mono","Condensed").forEach{f->FilterChip(selected=active.font==f,onClick={edit(active.copy(font=f,fontFile=""))},label={Text(f)})}};Row(verticalAlignment=Alignment.CenterVertically){Text("Bold",Modifier.weight(1f));Switch(active.bold,{edit(active.copy(bold=it))})}}
         if(active.kind!="Clock"&&active.kind!="Date"){OutlinedButton(onClick={assetTarget=active.id;fontPicker.launch(arrayOf("*/*"))}){Text(if(active.fontFile.isEmpty())"Import font (TTF / OTF)" else "Replace imported font")};if(active.fontFile.isNotEmpty())TextButton(onClick={edit(active.copy(fontFile=""))}){Text("Use system font")}}
-        if(active.kind in listOf("Icon","App shortcut")){OutlinedButton(onClick={assetTarget=active.id;iconPicker.launch(arrayOf("image/*"))}){Text("Import custom icon")};if(active.iconFile.isNotEmpty())TextButton(onClick={edit(active.copy(iconFile=""))}){Text("Remove imported icon")}}
+        if(active.kind in listOf("Icon","App shortcut")){OutlinedButton(onClick={assetTarget=active.id;iconPicker.launch(arrayOf("image/*","image/svg+xml","application/octet-stream","text/xml"))}){Text("Import PNG / SVG icon")};if(active.iconFile.isNotEmpty())TextButton(onClick={edit(active.copy(iconFile=""))}){Text("Remove imported icon")};OutlinedButton(onClick={glyphSearch="";iconLibrary=true}){Text("Built-in icons")};Row(verticalAlignment=Alignment.CenterVertically){Text("Tint icon",Modifier.weight(1f));Switch(active.iconTint,{edit(active.copy(iconTint=it))})};Row(verticalAlignment=Alignment.CenterVertically){Text("Icon tile background",Modifier.weight(1f));Switch(active.iconBackground,{edit(active.copy(iconBackground=it))})}}
         }
         TextButton(onClick={actionOpen=!actionOpen}){Text(if(actionOpen)"▾ Tap action" else "› Tap action")}
         if(actionOpen){
@@ -279,6 +303,13 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         LayerSlider("Width · dp",p.canvasWidth,80..800,true,{changed(current.copy(canvasWidth=it));onSize("Custom")},{})
         LayerSlider("Height · dp",p.canvasHeight,80..800,true,{changed(current.copy(canvasHeight=it));onSize("Custom")},{})
         Text("The launcher determines actual home-screen size.",fontSize=11.sp,color=Color.Gray)
+        Text("Glass effects",fontWeight=FontWeight.Medium)
+        LayerSlider("Reflection highlight",p.highlight,0..100,true,{changed(current.copy(highlight=it))},{})
+        LayerSlider("Frost texture",p.frost,0..100,true,{changed(current.copy(frost=it))},{})
+        LayerSlider("Inner shadow",p.innerShade,0..100,true,{changed(current.copy(innerShade=it))},{})
+        LayerSlider("Edge glow",p.edgeGlow,0..100,true,{changed(current.copy(edgeGlow=it))},{})
+        if(p.edgeGlow>0)HexInput("Glow color",p.glowColor){changed(current.copy(glowColor=it))}
+        Text("Frost is a simulated texture, not live wallpaper blur.",fontSize=11.sp,color=Color.Gray)
         LayerSlider("Background opacity",p.opacity,0..100,true,{changed(current.copy(opacity=it))},{})
         LayerSlider("Corner radius",p.radius,0..40,true,{changed(current.copy(radius=it))},{})
         LayerSlider("Border thickness",p.borderWidth,0..5,true,{changed(current.copy(borderWidth=it))},{})
@@ -305,6 +336,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:(
         inspector(Modifier.fillMaxWidth().weight(1f))
     }
     }
+    if(iconLibrary&&active!=null)AlertDialog(onDismissRequest={iconLibrary=false},title={Text("Built-in icons")},text={Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState())){OutlinedTextField(glyphSearch,{glyphSearch=it},label={Text("Search icons")},singleLine=true);StudioIcons.names.filter{it.contains(glyphSearch,true)}.chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{name->Column(Modifier.weight(1f).clickable{edit(active.copy(glyph=name,iconFile=""));iconLibrary=false}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){StudioIcons.bitmap(name)?.let{Image(it.asImageBitmap(),name,modifier=Modifier.size(30.dp))};Text(name,fontSize=11.sp)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}}},confirmButton={TextButton(onClick={iconLibrary=false}){Text("Cancel")}})
     if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("Add element")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){OutlinedTextField(elementSearch,{elementSearch=it},label={Text("Search elements")},singleLine=true,modifier=Modifier.fillMaxWidth());(recent+CanvasLayer.kinds).distinct().filter{it.contains(elementSearch,true)}.forEach{k->TextButton(onClick={checkpoint();val l=CanvasLayer.create(k);changed(current.copy(layers=current.layers+l));selected=l.id;selection=setOf(l.id);tab="Properties";recent=(listOf(k)+recent).distinct().take(5);adding=false},modifier=Modifier.fillMaxWidth()){Text(k)}}}},confirmButton={TextButton(onClick={adding=false}){Text("Cancel")}})
     if(choosingApp&&active!=null){val apps=remember{val i=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);context.packageManager.queryIntentActivities(i,0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(context.packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={choosingApp=false},title={Text("Choose app")},text={Column{OutlinedTextField(search,{search=it},singleLine=true,label={Text("Search")});Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(context.packageManager).toString().contains(search,true)}.forEach{a->TextButton(onClick={edit(active.copy(app=a.activityInfo.packageName,action="Open app"));choosingApp=false}){Text(a.loadLabel(context.packageManager).toString())}}}}},confirmButton={TextButton(onClick={choosingApp=false}){Text("Cancel")}})}
 }
