@@ -24,19 +24,19 @@ data class CanvasLayer(
     val value:String="Your text", val color:String="#FFFFFF", val opacity:Int=100,
     val size:Int=24, val radius:Int=10, val align:String="Center", val font:String="Sans",
     val bold:Boolean=false, val locked:Boolean=false, val hidden:Boolean=false,
-    val photo:String="", val app:String="", val action:String="None", val url:String=""
+    val photo:String="", val app:String="", val action:String="None", val url:String="", val group:String="", val fontFile:String="", val iconFile:String=""
 ) {
     fun fitted():CanvasLayer { val w=width.coerceIn(.06f,1f);val h=height.coerceIn(.06f,1f);return copy(width=w,height=h,x=x.coerceIn(0f,1f-w),y=y.coerceIn(0f,1f-h)) }
     fun json()=JSONObject().apply {
-        put("id",id);put("kind",kind);put("label",label);put("x",x.toDouble());put("y",y.toDouble());put("width",width.toDouble());put("height",height.toDouble());put("value",value);put("color",color);put("opacity",opacity);put("size",size);put("radius",radius);put("align",align);put("font",font);put("bold",bold);put("locked",locked);put("hidden",hidden);put("photo",photo);put("app",app);put("action",action);put("url",url)
+        put("id",id);put("kind",kind);put("label",label);put("x",x.toDouble());put("y",y.toDouble());put("width",width.toDouble());put("height",height.toDouble());put("value",value);put("color",color);put("opacity",opacity);put("size",size);put("radius",radius);put("align",align);put("font",font);put("bold",bold);put("locked",locked);put("hidden",hidden);put("photo",photo);put("app",app);put("action",action);put("url",url);put("group",group);put("fontFile",fontFile);put("iconFile",iconFile)
     }
     companion object {
-        val kinds=listOf("Text","Shape","Photo","Clock","Date","Battery","Track title","Artist","Album art","Progress","Previous","Play / pause","Next","App shortcut")
+        val kinds=listOf("Text","Shape","Photo","Clock","Date","Battery","Track title","Artist","Album art","Progress","Previous","Play / pause","Next","App shortcut","Icon")
         val actions=listOf("None","Edit widget","Open app","Open URL","Previous","Play / pause","Next")
-        fun create(kind:String)=CanvasLayer(kind=kind,label=kind,value=if(kind=="Text")"Your text" else "",width=if(kind in listOf("Previous","Next","Play / pause","Album art","App shortcut")) .25f else .65f,height=if(kind in listOf("Photo","Shape","Album art","App shortcut")) .35f else .20f,color=if(kind=="Shape")"#353539" else "#FFFFFF",action=when(kind){"Previous","Next","Play / pause"->kind;"App shortcut"->"Open app";else->"None"})
+        fun create(kind:String)=CanvasLayer(kind=kind,label=kind,value=if(kind=="Text")"Your text" else "",width=if(kind in listOf("Previous","Next","Play / pause","Album art","App shortcut")) .25f else .65f,height=if(kind in listOf("Photo","Shape","Album art","App shortcut","Icon")) .35f else .20f,color=if(kind=="Shape")"#353539" else "#FFFFFF",action=when(kind){"Previous","Next","Play / pause"->kind;"App shortcut"->"Open app";else->"None"})
         fun parse(j:JSONObject):CanvasLayer {
             fun f(key:String,default:Double)=j.optDouble(key,default).let{if(it.isFinite())it.toFloat()else default.toFloat()}
-            return CanvasLayer(id=j.optString("id",UUID.randomUUID().toString()),kind=j.optString("kind").takeIf{it in kinds}?:"Text",label=j.optString("label","Layer").take(80),x=f("x",.1),y=f("y",.1),width=f("width",.55),height=f("height",.2),value=j.optString("value","").take(250),color=j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",opacity=j.optInt("opacity",100).coerceIn(0,100),size=j.optInt("size",24).coerceIn(8,100),radius=j.optInt("radius",10).coerceIn(0,50),align=j.optString("align","Center").takeIf{it in listOf("Left","Center","Right")}?:"Center",font=j.optString("font","Sans").takeIf{it in listOf("Sans","Serif","Mono","Condensed")}?:"Sans",bold=j.optBoolean("bold"),locked=j.optBoolean("locked"),hidden=j.optBoolean("hidden"),photo=j.optString("photo").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))}?:"",app=j.optString("app").take(200),action=j.optString("action").takeIf{it in actions}?:"None",url=j.optString("url").take(1000)).fitted()
+            return CanvasLayer(id=j.optString("id",UUID.randomUUID().toString()),kind=j.optString("kind").takeIf{it in kinds}?:"Text",label=j.optString("label","Layer").take(80),x=f("x",.1),y=f("y",.1),width=f("width",.55),height=f("height",.2),value=j.optString("value","").take(250),color=j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",opacity=j.optInt("opacity",100).coerceIn(0,100),size=j.optInt("size",24).coerceIn(8,100),radius=j.optInt("radius",10).coerceIn(0,50),align=j.optString("align","Center").takeIf{it in listOf("Left","Center","Right")}?:"Center",font=j.optString("font","Sans").takeIf{it in listOf("Sans","Serif","Mono","Condensed")}?:"Sans",bold=j.optBoolean("bold"),locked=j.optBoolean("locked"),hidden=j.optBoolean("hidden"),photo=j.optString("photo").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))}?:"",app=j.optString("app").take(200),action=j.optString("action").takeIf{it in actions}?:"None",url=j.optString("url").take(1000),group=j.optString("group").take(80),fontFile=j.optString("fontFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.font"))}?:"",iconFile=j.optString("iconFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.png"))}?:"").fitted()
         }
     }
 }
@@ -44,9 +44,9 @@ data class CanvasLayer(
 object CanvasArt {
     fun rect(l:CanvasLayer,w:Float,h:Float)=RectF(l.x*w,l.y*h,(l.x+l.width)*w,(l.y+l.height)*h)
     private fun tint(l:CanvasLayer):Int {val c=Color.parseColor(l.color);return Color.argb(l.opacity*255/100,Color.red(c),Color.green(c),Color.blue(c))}
-    private fun face(l:CanvasLayer)=Typeface.create(when(l.font){"Serif"->"serif";"Mono"->"monospace";"Condensed"->"sans-serif-condensed";else->"sans-serif"},if(l.bold)Typeface.BOLD else Typeface.NORMAL)
-    private fun text(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String) {
-        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);typeface=face(l);textSize=l.size*scale;textAlign=when(l.align){"Left"->Paint.Align.LEFT;"Right"->Paint.Align.RIGHT;else->Paint.Align.CENTER}}
+    private fun face(ctx:Context,l:CanvasLayer):Typeface { val imported=if(l.fontFile.isNotEmpty())runCatching{Typeface.createFromFile(File(ctx.filesDir,l.fontFile))}.getOrNull()else null; if(imported!=null)return Typeface.create(imported,if(l.bold)Typeface.BOLD else Typeface.NORMAL);return Typeface.create(when(l.font){"Serif"->"serif";"Mono"->"monospace";"Condensed"->"sans-serif-condensed";else->"sans-serif"},if(l.bold)Typeface.BOLD else Typeface.NORMAL) }
+    private fun text(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String) {
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);typeface=face(ctx,l);textSize=l.size*scale;textAlign=when(l.align){"Left"->Paint.Align.LEFT;"Right"->Paint.Align.RIGHT;else->Paint.Align.CENTER}}
         val x=when(l.align){"Left"->r.left+2*scale;"Right"->r.right-2*scale;else->r.centerX()}
         val fm=paint.fontMetrics;val baseline=r.centerY()-(fm.ascent+fm.descent)/2
         val text=android.text.TextUtils.ellipsize(s,android.text.TextPaint(paint),(r.width()-4*scale).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
@@ -68,19 +68,19 @@ object CanvasArt {
             c.save();c.clipRect(r)
             when(l.kind) {
                 "Shape"->c.drawRoundRect(r,l.radius*scale,l.radius*scale,paint)
-                "Photo"->{val b=if(l.photo.isNotEmpty())BitmapFactory.decodeFile(File(ctx.filesDir,l.photo).path)else null;if(b!=null)image(c,r,l,scale,b)else text(c,r,l,scale,"Photo")}
-                "Album art"->{val b=Music.art(ctrl);if(b!=null)image(c,r,l,scale,b)else text(c,r,l,scale,"♫")}
-                "App shortcut"->{val b=runCatching{GlassArt.icon(ctx.packageManager.getApplicationIcon(l.app),p.monochrome)}.getOrNull();if(b!=null){val side=min(r.width(),r.height());image(c,RectF(r.centerX()-side/2,r.centerY()-side/2,r.centerX()+side/2,r.centerY()+side/2),l,scale,b)}else text(c,r,l,scale,"App")}
+                "Photo"->{val b=if(l.photo.isNotEmpty())BitmapFactory.decodeFile(File(ctx.filesDir,l.photo).path)else null;if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Photo")}
+                "Album art"->{val b=Music.art(ctrl);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"♫")}
+                "Icon","App shortcut"->{val b=if(l.iconFile.isNotBlank())BitmapFactory.decodeFile(File(ctx.filesDir,l.iconFile).path)else if(l.kind=="App shortcut")runCatching{GlassArt.icon(ctx.packageManager.getApplicationIcon(l.app),p.monochrome)}.getOrNull()else null;if(b!=null){val side=min(r.width(),r.height());image(c,RectF(r.centerX()-side/2,r.centerY()-side/2,r.centerX()+side/2,r.centerY()+side/2),l,scale,b)}else text(ctx,c,r,l,scale,if(l.kind=="Icon")"Icon" else "App")}
                 "Progress"->{val part=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else 0f;val bar=RectF(r.left,r.centerY()-min(r.height()/2,4*scale),r.right,r.centerY()+min(r.height()/2,4*scale));paint.alpha=l.opacity*65/100;c.drawRoundRect(bar,bar.height()/2,bar.height()/2,paint);paint.alpha=l.opacity*255/100;if(part>0)c.drawRoundRect(RectF(bar.left,bar.top,bar.left+bar.width()*part,bar.bottom),bar.height()/2,bar.height()/2,paint)}
-                "Clock"->if(!nativeClock)text(c,r,l,scale,android.text.format.DateFormat.getTimeFormat(ctx).format(now))
-                "Date"->if(!nativeClock)text(c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
-                "Battery"->{val n=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1;text(c,r,l,scale,if(n in 0..100)"$n%" else "—")}
-                "Track title"->text(c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing")
-                "Artist"->text(c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Artist")
-                "Previous"->text(c,r,l,scale,"|◀")
-                "Play / pause"->text(c,r,l,scale,if(ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING)"Ⅱ" else "▶")
-                "Next"->text(c,r,l,scale,"▶|")
-                else->text(c,r,l,scale,l.value)
+                "Clock"->if(!nativeClock)text(ctx,c,r,l,scale,android.text.format.DateFormat.getTimeFormat(ctx).format(now))
+                "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
+                "Battery"->{val n=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1;text(ctx,c,r,l,scale,if(n in 0..100)"$n%" else "—")}
+                "Track title"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing")
+                "Artist"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Artist")
+                "Previous"->text(ctx,c,r,l,scale,"|◀")
+                "Play / pause"->text(ctx,c,r,l,scale,if(ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING)"Ⅱ" else "▶")
+                "Next"->text(ctx,c,r,l,scale,"▶|")
+                else->text(ctx,c,r,l,scale,l.value)
             };c.restore()
         };return bitmap
     }
