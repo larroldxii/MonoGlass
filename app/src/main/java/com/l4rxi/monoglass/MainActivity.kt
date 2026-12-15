@@ -43,14 +43,23 @@ private val White=Color(0xFFF0F0F2)
 private val palette=darkColorScheme(primary=White,onPrimary=Ink,background=Ink,onBackground=White,surface=Panel,onSurface=White,secondary=Soft,outline=Color(0xFF55555C))
 
 class MainActivity:ComponentActivity(){
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val id=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID); val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{MaterialTheme(colorScheme=palette){Surface(color=Ink,modifier=Modifier.fillMaxSize()){Studio(id,configuring)}}}}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val requestedId=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId in GlassWidget.ids(this))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{MaterialTheme(colorScheme=palette){Surface(color=Ink,modifier=Modifier.fillMaxSize()){Studio(id,configuring)}}}}
     @Composable private fun Studio(widgetId:Int,configuring:Boolean){
-        val store=remember{Store(this)}; var saved by remember{mutableStateOf(store.presets())}; var draft by remember{mutableStateOf(if(widgetId>=0)store.widget(widgetId)?:Preset() else Preset())}; var screen by remember{mutableStateOf(if(widgetId>=0)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by remember{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")}
-        fun save(){store.save(draft); saved=store.presets(); if(widgetId>=0){store.bind(widgetId,draft); GlassWidget.render(this,widgetId); Weather.refreshAll(this);if(configuring){setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));finish()}else notice="Home widget updated"} else notice="Preset saved"}
-        fun pin(){store.save(draft);saved=store.presets(); val m=AppWidgetManager.getInstance(this); if(!m.isRequestPinAppWidgetSupported){notice="Long-press your home screen → Widgets → MonoGlass";return};val i=Intent(this,WidgetActions::class.java).putExtra("action","pin").putExtra("preset",draft.id).setData(Uri.parse("monoglass://pin/${draft.id}")); val callback=PendingIntent.getBroadcast(this,0,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE); val extras=Bundle().apply{putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,GlassWidget.views(this@MainActivity,-1,draft))}; if(!m.requestPinAppWidget(ComponentName(this,GlassWidget::class.java),extras,callback))notice="Launcher declined the request" else notice="Confirm on your launcher"}
+        val store=remember{Store(this)}; var saved by remember{mutableStateOf(store.presets())}; var draft by remember{mutableStateOf(if(widgetId>=0)store.widget(widgetId)?: (if(configuring)store.pending() else null)?:Preset() else Preset())}; var screen by remember{mutableStateOf(if(widgetId>=0)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by remember{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")}
+        fun save(){store.save(draft); saved=store.presets(); if(widgetId>=0){store.bind(widgetId,draft);GlassWidget.render(this,widgetId);store.clearPending();Weather.refreshAll(this);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
+        fun pin(){
+            if(configuring||widgetId>=0){save();return}
+            store.save(draft);saved=store.presets();store.setPending(draft)
+            val m=AppWidgetManager.getInstance(this)
+            if(!m.isRequestPinAppWidgetSupported){notice="Launcher does not support direct adding. Long-press home screen → Widgets → MonoGlass → drag it onto your screen → select this preset and Apply.";return}
+            val i=Intent(this,WidgetActions::class.java).putExtra("action","pin").putExtra("preset",draft.id).setData(Uri.parse("monoglass://pin/${draft.id}"))
+            val callback=PendingIntent.getBroadcast(this,0,i,PendingIntent.FLAG_UPDATE_CURRENT or (if(android.os.Build.VERSION.SDK_INT>=31)PendingIntent.FLAG_MUTABLE else 0))
+            val result=runCatching{m.requestPinAppWidget(ComponentName(this,GlassWidget::class.java),null,callback)}
+            notice=if(result.getOrDefault(false))"Confirm the launcher’s Add widget prompt. If nothing appears, use the manual widget picker below." else "Could not start direct adding. Use the manual widget picker below."
+        }
         val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)runCatching{store.copyPhoto(uri)}.onSuccess{draft=draft.copy(photo=it)}.onFailure{notice="Could not load photo"}}
         val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)runCatching{contentResolver.openOutputStream(uri)?.use{it.write(draft.json().toString(2).toByteArray())}?:error("No output")}.onSuccess{notice="Preset exported (photo file not included)"}.onFailure{notice="Export failed"}}
-        val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)runCatching{val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("No input");require(raw.length<100000);Preset.parse(JSONObject(raw)).copy(id=UUID.randomUUID().toString(),photo="")}.onSuccess{draft=it;screen="editor";notice="Imported; select any photo again"}.onFailure{notice="Invalid preset JSON"}}
+        val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)runCatching{val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("No input");require(raw.length<100000);Preset.parse(JSONObject(raw)).let{p->p.copy(id=UUID.randomUUID().toString(),photo="",layers=p.layers.map{it.copy(photo="")})}}.onSuccess{draft=it;screen="editor";notice="Imported; select any photo again"}.onFailure{notice="Invalid preset JSON"}}
         val scroll=rememberScrollState()
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(scroll).padding(horizontal=20.dp,vertical=18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){
@@ -74,7 +83,7 @@ class MainActivity:ComponentActivity(){
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){Preset.types.forEach{t->FilterChip(selected=draft.type==t,onClick={draft=if(t=="Weather")draft.copy(type=t,title="41.8781",subtitle="-87.6298")else draft.copy(type=t)},label={Text(t)})}}
                 Text("LIVE PREVIEW",fontSize=11.sp,letterSpacing=2.sp,color=Soft)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={previewSize=sz},label={Text(sz)})}}
-                Preview(draft,previewSize)
+                if(draft.type=="Custom")CanvasEditor(draft,previewSize){draft=it}else Preview(draft,previewSize)
                 OutlinedTextField(draft.name,{draft=draft.copy(name=it.take(80))},label={Text("Preset name")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 when(draft.type){
                     "Photo"->OutlinedButton(onClick={photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photo")}
@@ -90,28 +99,29 @@ class MainActivity:ComponentActivity(){
                 }
                 Text("Appearance",fontSize=21.sp,fontWeight=FontWeight.Medium)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Glass","Solid","Clear").forEach{style->FilterChip(selected=draft.glassStyle==style,onClick={draft=draft.copy(glassStyle=style)},label={Text(style)})}}
-                Toggle("Show widget type label",draft.showHeader){draft=draft.copy(showHeader=it)}
-                Text("Text alignment",color=Soft)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=draft.alignment==a,onClick={draft=draft.copy(alignment=a)},label={Text(a)})}}
+                if(draft.type!="Custom")Toggle("Show widget type label",draft.showHeader){draft=draft.copy(showHeader=it)}
+                if(draft.type!="Custom"){Text("Text alignment",color=Soft)
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=draft.alignment==a,onClick={draft=draft.copy(alignment=a)},label={Text(a)})}}}
                 Setting("Border thickness",draft.borderWidth,0..5," dp",{draft=draft.copy(borderWidth=it)})
                 Setting("Glass opacity",draft.opacity,0..100,"%",{draft=draft.copy(opacity=it)})
                 Setting("Corner radius",draft.radius,0..40," dp",{draft=draft.copy(radius=it)})
                 Setting("Border opacity",draft.border,0..100,"%",{draft=draft.copy(border=it)})
-                Setting("Padding",draft.padding,4..32," dp",{draft=draft.copy(padding=it)})
+                if(draft.type!="Custom"){Setting("Padding",draft.padding,4..32," dp",{draft=draft.copy(padding=it)})
                 Setting("Text scale",draft.font,70..140,"%",{draft=draft.copy(font=it)})
                 Text("Text color",color=Soft);Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("#FFFFFF","#D0D0D0","#9A9A9A","#FFDCC7","#C6D9FF").forEach{hex->Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(android.graphics.Color.parseColor(hex))).border(if(draft.color==hex)3.dp else 1.dp,if(draft.color==hex)Color(0xFF79A6FF)else Color(0xFF55555C),RoundedCornerShape(12.dp)).clickable{draft=draft.copy(color=hex)})}}
-                Button(onClick={save()},modifier=Modifier.fillMaxWidth()){Text(if(widgetId>=0)"Apply to home screen" else "Save preset")}
-                if(widgetId<0)OutlinedButton(onClick={pin()},modifier=Modifier.fillMaxWidth()){Text("Add to home screen")}
+                }
+                Button(onClick={pin()},modifier=Modifier.fillMaxWidth()){Text(if(widgetId>=0)"Apply to home screen" else "Add to home screen")}
+                if(widgetId<0){OutlinedButton(onClick={save()},modifier=Modifier.fillMaxWidth()){Text("Save preset")};TextButton(onClick={store.save(draft);saved=store.presets();store.setPending(draft);notice="Saved for manual placement. Return to home screen, long-press an empty area, open Widgets, then drag MonoGlass onto the home screen. Select your saved preset and tap Apply.";Toast.makeText(this@MainActivity,"Use your launcher’s widget picker",Toast.LENGTH_LONG).show()}){Text("Add manually using widget picker")}}
                 OutlinedButton(onClick={export.launch("MonoGlass-${draft.type}.json")},modifier=Modifier.fillMaxWidth()){Text("Export preset")}
             }
-            if(notice.isNotEmpty())Text(notice,color=Soft,fontSize=13.sp,modifier=Modifier.clickable{notice=""})
+            if(notice.isNotEmpty())Text(notice,color=White,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(12.dp)).padding(12.dp))
             Spacer(Modifier.height(14.dp))
         }
         if(chooseApps){val apps=remember{val i=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);packageManager.queryIntentActivities(i,0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={chooseApps=false},title={Text(if(draft.type=="App grid")"Choose up to 12 apps" else "Choose up to 4 apps")},text={Column{OutlinedTextField(appSearch,{appSearch=it},label={Text("Search apps")},singleLine=true,modifier=Modifier.fillMaxWidth());Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(packageManager).toString().contains(appSearch,true)}.forEach{a->val pkg=a.activityInfo.packageName;Row(verticalAlignment=Alignment.CenterVertically){Checkbox(checked=pkg in draft.apps,onCheckedChange={checked->if(!checked)draft=draft.copy(apps=draft.apps-pkg)else if(draft.apps.size<(if(draft.type=="App grid")12 else 4))draft=draft.copy(apps=draft.apps+pkg)});Text(a.loadLabel(packageManager).toString())}}}}},confirmButton={TextButton(onClick={chooseApps=false}){Text("Done")}})}
     }
 }
 private fun newPreset(t:String)=if(t=="Weather")Preset(name="Black weather",type=t,title="41.8781",subtitle="-87.6298")else Preset(name="Black ${t.lowercase()}",type=t)
-private fun symbol(t:String)=when(t){"Clock"->"◷";"Photo"->"▧";"Apps","App grid"->"▦";"Music"->"♫";"Weather"->"☁";"Battery"->"▰";else->"Aa"}
+private fun symbol(t:String)=when(t){"Clock"->"◷";"Photo"->"▧";"Apps","App grid"->"▦";"Music"->"♫";"Weather"->"☁";"Battery"->"▰";"Custom"->"⊞";else->"Aa"}
 @Composable private fun Setting(label:String,value:Int,range:IntRange,unit:String,onChange:(Int)->Unit){Column{Row(Modifier.fillMaxWidth()){Text(label,modifier=Modifier.weight(1f));Text("$value$unit",color=Soft,fontSize=13.sp)};Slider(value=value.toFloat(),onValueChange={onChange(it.toInt())},valueRange=range.first.toFloat()..range.last.toFloat())}}
 @Composable private fun Toggle(label:String,checked:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,modifier=Modifier.weight(1f));Switch(checked,onChange)}}
 @Composable private fun Preview(p:Preset,previewSize:String){val c=LocalContext.current;val color=Color(android.graphics.Color.parseColor(p.color));val alpha=if(p.glassStyle=="Clear")0f else p.opacity/100f; val shape=RoundedCornerShape(p.radius.dp);var time by remember{mutableStateOf(java.util.Date())};LaunchedEffect(Unit){while(true){time=java.util.Date();delay(1000)}};val bitmap=remember(p.photo){if(p.photo.isNotBlank())BitmapFactory.decodeFile(File(c.filesDir,p.photo).path)else null}; val ctrl=remember(time,p.type){if(p.type=="Music")Music.controller(c) else null}; val music=ctrl?.metadata;val art=remember(music){Music.art(ctrl)}; val height=when(previewSize){"Small"->112;"Wide"->145;"Large"->300;else->200};val fraction=if(previewSize=="Small"||previewSize=="Medium")0.68f else 1f;val align=when(p.alignment){"Center"->Alignment.CenterHorizontally;"Right"->Alignment.End;else->Alignment.Start}
