@@ -1,0 +1,119 @@
+package com.l4rxi.monoglass
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.*
+import android.media.MediaMetadata
+import android.media.session.PlaybackState
+import android.net.Uri
+import android.os.BatteryManager
+import android.view.Gravity
+import android.widget.RemoteViews
+import android.util.TypedValue
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import kotlin.math.min
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+data class CanvasLayer(
+    val id:String=UUID.randomUUID().toString(), val kind:String="Text", val label:String="Text",
+    val x:Float=.1f, val y:Float=.1f, val width:Float=.55f, val height:Float=.2f,
+    val value:String="Your text", val color:String="#FFFFFF", val opacity:Int=100,
+    val size:Int=24, val radius:Int=10, val align:String="Center", val font:String="Sans",
+    val bold:Boolean=false, val locked:Boolean=false, val hidden:Boolean=false,
+    val photo:String="", val app:String="", val action:String="None", val url:String=""
+) {
+    fun fitted():CanvasLayer { val w=width.coerceIn(.06f,1f);val h=height.coerceIn(.06f,1f);return copy(width=w,height=h,x=x.coerceIn(0f,1f-w),y=y.coerceIn(0f,1f-h)) }
+    fun json()=JSONObject().apply {
+        put("id",id);put("kind",kind);put("label",label);put("x",x.toDouble());put("y",y.toDouble());put("width",width.toDouble());put("height",height.toDouble());put("value",value);put("color",color);put("opacity",opacity);put("size",size);put("radius",radius);put("align",align);put("font",font);put("bold",bold);put("locked",locked);put("hidden",hidden);put("photo",photo);put("app",app);put("action",action);put("url",url)
+    }
+    companion object {
+        val kinds=listOf("Text","Shape","Photo","Clock","Date","Battery","Track title","Artist","Album art","Progress","Previous","Play / pause","Next","App shortcut")
+        val actions=listOf("None","Edit widget","Open app","Open URL","Previous","Play / pause","Next")
+        fun create(kind:String)=CanvasLayer(kind=kind,label=kind,value=if(kind=="Text")"Your text" else "",width=if(kind in listOf("Previous","Next","Play / pause","Album art","App shortcut")) .25f else .65f,height=if(kind in listOf("Photo","Shape","Album art","App shortcut")) .35f else .20f,color=if(kind=="Shape")"#353539" else "#FFFFFF",action=when(kind){"Previous","Next","Play / pause"->kind;"App shortcut"->"Open app";else->"None"})
+        fun parse(j:JSONObject):CanvasLayer {
+            fun f(key:String,default:Double)=j.optDouble(key,default).let{if(it.isFinite())it.toFloat()else default.toFloat()}
+            return CanvasLayer(id=j.optString("id",UUID.randomUUID().toString()),kind=j.optString("kind").takeIf{it in kinds}?:"Text",label=j.optString("label","Layer").take(80),x=f("x",.1),y=f("y",.1),width=f("width",.55),height=f("height",.2),value=j.optString("value","").take(250),color=j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",opacity=j.optInt("opacity",100).coerceIn(0,100),size=j.optInt("size",24).coerceIn(8,100),radius=j.optInt("radius",10).coerceIn(0,50),align=j.optString("align","Center").takeIf{it in listOf("Left","Center","Right")}?:"Center",font=j.optString("font","Sans").takeIf{it in listOf("Sans","Serif","Mono","Condensed")}?:"Sans",bold=j.optBoolean("bold"),locked=j.optBoolean("locked"),hidden=j.optBoolean("hidden"),photo=j.optString("photo").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))}?:"",app=j.optString("app").take(200),action=j.optString("action").takeIf{it in actions}?:"None",url=j.optString("url").take(1000)).fitted()
+        }
+    }
+}
+
+object CanvasArt {
+    fun rect(l:CanvasLayer,w:Float,h:Float)=RectF(l.x*w,l.y*h,(l.x+l.width)*w,(l.y+l.height)*h)
+    private fun tint(l:CanvasLayer):Int {val c=Color.parseColor(l.color);return Color.argb(l.opacity*255/100,Color.red(c),Color.green(c),Color.blue(c))}
+    private fun face(l:CanvasLayer)=Typeface.create(when(l.font){"Serif"->"serif";"Mono"->"monospace";"Condensed"->"sans-serif-condensed";else->"sans-serif"},if(l.bold)Typeface.BOLD else Typeface.NORMAL)
+    private fun text(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String) {
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);typeface=face(l);textSize=l.size*scale;textAlign=when(l.align){"Left"->Paint.Align.LEFT;"Right"->Paint.Align.RIGHT;else->Paint.Align.CENTER}}
+        val x=when(l.align){"Left"->r.left+2*scale;"Right"->r.right-2*scale;else->r.centerX()}
+        val fm=paint.fontMetrics;val baseline=r.centerY()-(fm.ascent+fm.descent)/2
+        val text=android.text.TextUtils.ellipsize(s,android.text.TextPaint(paint),(r.width()-4*scale).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
+        c.drawText(text,x,baseline,paint)
+    }
+    private fun image(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,b:Bitmap) {
+        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=l.opacity*255/100}
+        val z=max(r.width()/b.width,r.height()/b.height);val dw=b.width*z;val dh=b.height*z
+        val path=Path().apply{addRoundRect(r,l.radius*scale,l.radius*scale,Path.Direction.CW)}
+        c.save();c.clipPath(path);c.drawBitmap(b,null,RectF(r.centerX()-dw/2,r.centerY()-dh/2,r.centerX()+dw/2,r.centerY()+dh/2),p);c.restore()
+    }
+    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false):Bitmap {
+        val bitmap=GlassArt.background(w,h,scale,p);val c=Canvas(bitmap)
+        val ctrl=if(p.layers.any{it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause")})Music.controller(ctx)else null
+        val meta=ctrl?.metadata;val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
+        val now=java.util.Date()
+        p.layers.filterNot{it.hidden}.forEach{l->
+            val r=rect(l,w.toFloat(),h.toFloat());val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l)}
+            c.save();c.clipRect(r)
+            when(l.kind) {
+                "Shape"->c.drawRoundRect(r,l.radius*scale,l.radius*scale,paint)
+                "Photo"->{val b=if(l.photo.isNotEmpty())BitmapFactory.decodeFile(File(ctx.filesDir,l.photo).path)else null;if(b!=null)image(c,r,l,scale,b)else text(c,r,l,scale,"Photo")}
+                "Album art"->{val b=Music.art(ctrl);if(b!=null)image(c,r,l,scale,b)else text(c,r,l,scale,"♫")}
+                "App shortcut"->{val b=runCatching{GlassArt.icon(ctx.packageManager.getApplicationIcon(l.app),p.monochrome)}.getOrNull();if(b!=null){val side=min(r.width(),r.height());image(c,RectF(r.centerX()-side/2,r.centerY()-side/2,r.centerX()+side/2,r.centerY()+side/2),l,scale,b)}else text(c,r,l,scale,"App")}
+                "Progress"->{val part=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else 0f;val bar=RectF(r.left,r.centerY()-min(r.height()/2,4*scale),r.right,r.centerY()+min(r.height()/2,4*scale));paint.alpha=l.opacity*65/100;c.drawRoundRect(bar,bar.height()/2,bar.height()/2,paint);paint.alpha=l.opacity*255/100;if(part>0)c.drawRoundRect(RectF(bar.left,bar.top,bar.left+bar.width()*part,bar.bottom),bar.height()/2,bar.height()/2,paint)}
+                "Clock"->if(!nativeClock)text(c,r,l,scale,android.text.format.DateFormat.getTimeFormat(ctx).format(now))
+                "Date"->if(!nativeClock)text(c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
+                "Battery"->{val n=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1;text(c,r,l,scale,if(n in 0..100)"$n%" else "—")}
+                "Track title"->text(c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing")
+                "Artist"->text(c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Artist")
+                "Previous"->text(c,r,l,scale,"|◀")
+                "Play / pause"->text(c,r,l,scale,if(ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING)"Ⅱ" else "▶")
+                "Next"->text(c,r,l,scale,"▶|")
+                else->text(c,r,l,scale,l.value)
+            };c.restore()
+        };return bitmap
+    }
+    fun views(ctx:Context,id:Int,p:Preset,wdp:Int,hdp:Int):RemoteViews {
+        val density=ctx.resources.displayMetrics.density;val scale=min(density,800f/max(wdp,hdp));val w=(wdp*scale).roundToInt().coerceAtLeast(1);val h=(hdp*scale).roundToInt().coerceAtLeast(1)
+        val v=RemoteViews(ctx.packageName,R.layout.custom_widget);v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,w,h,scale,true))
+        val edit=Intent(ctx,MainActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("editing",true).setData(Uri.parse("monoglass://edit/$id"))
+        val editPending=PendingIntent.getActivity(ctx,id,edit,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        v.setOnClickPendingIntent(R.id.custom_root,editPending)
+        v.removeAllViews(R.id.custom_layers)
+        val wp=wdp*density;val hp=hdp*density
+        p.layers.filterNot{it.hidden}.forEach{l->
+            val r=rect(l,wp,hp);val clock=l.kind=="Clock"||l.kind=="Date"
+            val child=RemoteViews(ctx.packageName,if(clock)R.layout.custom_clock else R.layout.custom_hit)
+            val bounds=if(clock)R.id.clock_bounds else R.id.layer_bounds;val target=if(clock)R.id.layer_clock else R.id.layer_hit
+            child.setViewPadding(bounds,r.left.roundToInt(),r.top.roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
+            if(clock){
+                child.setTextColor(target,tint(l));child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_SP,l.size.toFloat())
+                child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
+                if(l.kind=="Date"){child.setCharSequence(target,"setFormat12Hour","EEE, MMM d");child.setCharSequence(target,"setFormat24Hour","EEE, MMM d")}
+            }
+            val pending=when(l.action){
+                "Edit widget"->editPending
+                "Previous"->WidgetActions.pending(ctx,id,"previous")
+                "Next"->WidgetActions.pending(ctx,id,"next")
+                "Play / pause"->WidgetActions.pending(ctx,id,"toggle")
+                "Open app"->ctx.packageManager.getLaunchIntentForPackage(l.app)?.let{PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),it,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}
+                "Open URL"->runCatching{val uri=Uri.parse(l.url);if(uri.scheme !in listOf("https","http"))null else PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),Intent(Intent.ACTION_VIEW,uri),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}.getOrNull()
+                else->null
+            }
+            if(pending!=null)child.setOnClickPendingIntent(target,pending)
+            if(clock||pending!=null)v.addView(R.id.custom_layers,child)
+        }
+        return v
+    }
+}
