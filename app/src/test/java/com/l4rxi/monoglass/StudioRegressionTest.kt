@@ -44,4 +44,13 @@ class StudioRegressionTest {
         val valid=CanvasLayer.create("GIF").copy(gifFile="abc-def.gif")
         assertEquals(valid,CanvasLayer.parse(JSONObject(valid.json().toString())))
     }
+
+    @Test fun quickStylesPreserveDesignContent(){
+        val l=CanvasLayer.create("Text").copy(value="Keep this",rotation=20)
+        val original=Preset(type="Custom",name="My design",folder="Favorites",layers=listOf(l))
+        QuickStyles.names.forEach{style->val styled=QuickStyles.apply(original,style);assertEquals(original.id,styled.id);assertEquals(original.layers,styled.layers);assertEquals(original.folder,styled.folder);assertEquals(original.name,styled.name)}
+        val colored=QuickStyles.color(original,"#A9C7F3")
+        assertEquals(l.copy(color="#A9C7F3"),colored.layers.first())
+        assertEquals(original.id,colored.id)
+    }
 }
