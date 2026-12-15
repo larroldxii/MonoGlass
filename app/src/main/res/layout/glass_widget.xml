@@ -4,13 +4,16 @@
     <LinearLayout android:id="@+id/content" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp">
         <TextView android:id="@+id/eyebrow" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MONOGLASS" android:textSize="11sp" android:textColor="#BBBBBB" android:maxLines="1"/>
         <TextClock android:id="@+id/clock" android:layout_width="match_parent" android:layout_height="wrap_content" android:format12Hour="h:mm" android:format24Hour="HH:mm" android:textSize="40sp" android:textStyle="bold" android:textColor="#FFFFFF" android:visibility="gone"/>
+        <ImageView android:id="@+id/album_art" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="center_horizontal" android:scaleType="centerCrop" android:visibility="gone" android:contentDescription="Album artwork"/>
         <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="2" android:textSize="26sp" android:textStyle="bold" android:textColor="#FFFFFF" android:layout_marginTop="5dp"/>
         <TextClock android:id="@+id/date" android:layout_width="match_parent" android:layout_height="wrap_content" android:format12Hour="EEE, MMM d" android:format24Hour="EEE, MMM d" android:textSize="13sp" android:textColor="#BBBBBB" android:visibility="gone"/>
         <TextView android:id="@+id/subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="13sp" android:textColor="#BBBBBB"/>
-        <LinearLayout android:id="@+id/buttons" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone" android:layout_marginTop="8dp">
-            <TextView android:id="@+id/button1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:gravity="center" android:textSize="22sp" android:textColor="#FFFFFF"/>
-            <TextView android:id="@+id/button2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:gravity="center" android:textSize="22sp" android:textColor="#FFFFFF"/>
-            <TextView android:id="@+id/button3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:gravity="center" android:textSize="22sp" android:textColor="#FFFFFF"/>
+        <ProgressBar android:id="@+id/music_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="8dp" android:max="1000" android:progressTint="#EEEEEE" android:progressBackgroundTint="#555555" android:visibility="gone"/>
+        <TextView android:id="@+id/music_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="#BBBBBB" android:visibility="gone"/>
+        <LinearLayout android:id="@+id/buttons" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone" android:layout_marginTop="3dp">
+            <TextView android:id="@+id/button1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="32dp" android:gravity="center" android:textSize="22sp" android:textColor="#FFFFFF"/>
+            <TextView android:id="@+id/button2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="32dp" android:gravity="center" android:textSize="22sp" android:textColor="#FFFFFF"/>
+            <TextView android:id="@+id/button3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="32dp" android:gravity="center" android:textSize="22sp" android:textColor="#FFFFFF"/>
         </LinearLayout>
         <LinearLayout android:id="@+id/apps" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone"/>
     </LinearLayout>
