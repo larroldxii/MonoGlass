@@ -14,6 +14,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -27,9 +31,22 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 @Composable
-fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit) {
+fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String) {
     val context=LocalContext.current;val store=remember{Store(context)}
     var selected by remember(p.id){mutableStateOf<String?>(null)}
+    var selection by remember(p.id){mutableStateOf<Set<String>>(emptySet())}
+    var multi by remember{mutableStateOf(false)}
+    var tab by rememberSaveable{mutableStateOf("Layers")}
+    var zoom by rememberSaveable{mutableStateOf(1f)}
+    var panX by remember{mutableStateOf(0f)}
+    var panY by remember{mutableStateOf(0f)}
+    var panMode by remember{mutableStateOf(false)}
+    var guides by remember{mutableStateOf(true)}
+    var assetNotice by remember{mutableStateOf("")}
+    var geometryOpen by remember{mutableStateOf(true)}
+    var styleOpen by remember{mutableStateOf(false)}
+    var actionOpen by remember{mutableStateOf(false)}
+    var assetTarget by remember{mutableStateOf<String?>(null)}
     var adding by remember{mutableStateOf(false)}
     var choosingApp by remember{mutableStateOf(false)}
     var search by remember{mutableStateOf("")}
@@ -43,16 +60,46 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit) {
     fun checkpoint(){history=(history+listOf(current.layers)).takeLast(30);redo=emptyList()}
     fun edit(layer:CanvasLayer){checkpoint();replace(layer)}
     val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){val layer=current.layers.find{it.id==photoTarget};if(layer!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(layer.copy(photo=it))}}}
+    fun choose(l:CanvasLayer){
+        val ids=if(l.group.isBlank())setOf(l.id)else current.layers.filter{it.group==l.group}.map{it.id}.toSet()
+        selection=if(multi){if(selection.containsAll(ids))selection-ids else selection+ids}else ids
+        selected=if(l.id in selection)l.id else selection.firstOrNull()
+    }
+    fun updateSelection(transform:(CanvasLayer)->CanvasLayer){
+        checkpoint();changed(current.copy(layers=current.layers.map{if(it.id in selection&&!it.locked)transform(it).fitted()else it}))
+    }
+    val fontPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.font(context,uri)}.onSuccess{edit(layer.copy(fontFile=it));assetNotice="Font imported"}.onFailure{assetNotice="Could not import font. Select a valid TTF or OTF file."}}}
+    val iconPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.icon(context,uri)}.onSuccess{edit(layer.copy(iconFile=it));assetNotice="Icon imported"}.onFailure{assetNotice="Could not import image."}}}
     val active=p.layers.find{it.id==selected}
     var clock by remember{mutableIntStateOf(0)}
     LaunchedEffect(Unit){while(true){delay(1000);clock++}}
     val height=when(previewSize){"Small"->140;"Wide"->150;"Large"->300;else->220}
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().background(Color(0xFF101012)).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        Text("Canvas",fontSize=20.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
-        TextButton(enabled=history.isNotEmpty(),onClick={redo=redo+listOf(current.layers);changed(current.copy(layers=history.last()));history=history.dropLast(1)}){Text("Undo")}
-        TextButton(enabled=redo.isNotEmpty(),onClick={history=history+listOf(current.layers);changed(current.copy(layers=redo.last()));redo=redo.dropLast(1)}){Text("Redo")}
+        TextButton(onClick=onBack){Text("‹")}
+        Column(Modifier.weight(1f)){Text("Canvas Studio",fontSize=19.sp,fontWeight=FontWeight.SemiBold);Text(p.name,fontSize=11.sp,color=Color.Gray,maxLines=1)}
+        if(!installed)TextButton(onClick=onSave){Text("Save")}
+        Button(onClick=onApply){Text(if(installed)"Apply" else "Add")}
     }
-    BoxWithConstraints(Modifier.fillMaxWidth(if(previewSize=="Small") .7f else 1f).height(height.dp).clipToBounds().background(Color(0xFF35353B)).border(1.dp,Color(0xFF777780))) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        FilledTonalButton(enabled=p.layers.size<24,onClick={adding=true}){Text("+ Layer")}
+        TextButton(enabled=history.isNotEmpty(),onClick={redo=redo+listOf(current.layers);changed(current.copy(layers=history.last()));history=history.dropLast(1)}){Text("↶ Undo")}
+        TextButton(enabled=redo.isNotEmpty(),onClick={history=history+listOf(current.layers);changed(current.copy(layers=redo.last()));redo=redo.dropLast(1)}){Text("↷ Redo")}
+        FilterChip(selected=multi,onClick={multi=!multi;if(!multi){selection=selected?.let{setOf(it)}?:emptySet()}},label={Text("Multi")})
+        FilterChip(selected=panMode,onClick={panMode=!panMode},label={Text("Pan")})
+        FilterChip(selected=snap,onClick={snap=!snap},label={Text("Snap")})
+        FilterChip(selected=guides,onClick={guides=!guides},label={Text("Guides")})
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+        TextButton(onClick={zoom=(zoom-.25f).coerceAtLeast(.5f)}){Text("−")}
+        TextButton(onClick={zoom=1f;panX=0f;panY=0f}){Text("${(zoom*100).roundToInt()}%")}
+        TextButton(onClick={zoom=(zoom+.25f).coerceAtMost(3f)}){Text("+")}
+        listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(sz)})}
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=120.dp,max=300.dp).height(height.dp).weight(1f,fill=false).clipToBounds().background(Color(0xFF242428),RoundedCornerShape(12.dp)).pointerInput(panMode){if(panMode)detectDragGestures{change,delta->change.consume();panX=(panX+delta.x).coerceIn(-1000f,1000f);panY=(panY+delta.y).coerceIn(-1000f,1000f)}}) {
+        val viewportWidth=maxWidth
+        val viewportHeight=maxHeight
+        BoxWithConstraints(Modifier.align(Alignment.Center).size(if(previewSize=="Small")viewportWidth*.7f else viewportWidth,viewportHeight).graphicsLayer{scaleX=zoom;scaleY=zoom;translationX=panX;translationY=panY}.clipToBounds()) {
         val cw=maxWidth;val ch=maxHeight;val d=LocalDensity.current
         val w=with(d){cw.toPx()};val h=with(d){ch.toPx()}
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
@@ -60,51 +107,90 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit) {
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(p.layers.isEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Add a layer to start",color=Color.LightGray)}
         p.layers.filterNot{it.hidden}.forEach{l->
-            val isSelected=selected==l.id
+            val isSelected=l.id in selection||selected==l.id
             Box(Modifier.offset(cw*l.x,ch*l.y).size(cw*l.width,ch*l.height)
                 .then(if(isSelected)Modifier.border(1.dp,Color(0xFF80ADFF))else Modifier)
-                .clickable{selected=l.id}
-                .pointerInput(l.id,l.locked,w,h,snap){
-                    var x=0f;var y=0f
-                    detectDragGestures(onDragStart={selected=l.id;if(!l.locked){checkpoint();current.layers.find{it.id==l.id}?.let{x=it.x;y=it.y}}}){change,delta->
-                        change.consume()
-                        if(!l.locked){val layer=current.layers.find{it.id==l.id}?:return@detectDragGestures;x=(x+delta.x/w).coerceIn(0f,1f-layer.width);y=(y+delta.y/h).coerceIn(0f,1f-layer.height);val nx=if(snap)(x*50).roundToInt()/50f else x;val ny=if(snap)(y*50).roundToInt()/50f else y;replace(layer.copy(x=nx,y=ny))}
+                .clickable(enabled=!panMode){choose(l)}
+                .pointerInput(l.id,l.locked,w,h,snap,panMode,multi){
+                    if(!panMode){
+                        var dx=0f;var dy=0f;var origins=emptyList<CanvasLayer>()
+                        detectDragGestures(onDragStart={
+                            if(l.id !in selection)choose(l)
+                            if(!l.locked){checkpoint();origins=current.layers.filter{it.id in selection&&!it.locked};dx=0f;dy=0f}
+                        }){change,delta->
+                            change.consume()
+                            if(origins.isNotEmpty()){
+                                dx+=delta.x/w;dy+=delta.y/h
+                                val ax=dx.coerceIn(-origins.minOf{it.x},1f-origins.maxOf{it.x+it.width})
+                                val ay=dy.coerceIn(-origins.minOf{it.y},1f-origins.maxOf{it.y+it.height})
+                                val mx=if(snap)(ax*50).roundToInt()/50f else ax
+                                val my=if(snap)(ay*50).roundToInt()/50f else ay
+                                val moved=origins.associate{it.id to it.copy(x=it.x+mx,y=it.y+my).fitted()}
+                                changed(current.copy(layers=current.layers.map{moved[it.id]?:it}))
+                            }
+                        }
                     }
                 }) {
-                if(isSelected&&!l.locked)Box(Modifier.align(Alignment.BottomEnd).size(22.dp).background(Color(0xFF80ADFF).copy(alpha=.85f),RoundedCornerShape(4.dp)).pointerInput(l.id,w,h,snap){
+                if(isSelected&&!l.locked&&!panMode&&selection.size<=1)Box(Modifier.align(Alignment.BottomEnd).size(22.dp).background(Color(0xFF80ADFF).copy(alpha=.85f),RoundedCornerShape(4.dp)).pointerInput(l.id,w,h,snap){
                     var width=0f;var height=0f
                     detectDragGestures(onDragStart={checkpoint();current.layers.find{it.id==l.id}?.let{width=it.width;height=it.height}}){change,delta->change.consume();val layer=current.layers.find{it.id==l.id}?:return@detectDragGestures;width=(width+delta.x/w).coerceIn(.06f,1f-layer.x);height=(height+delta.y/h).coerceIn(.06f,1f-layer.y);replace(layer.copy(width=if(snap)(width*50).roundToInt()/50f else width,height=if(snap)(height*50).roundToInt()/50f else height))}
                 })
             }
         }
     }
-    Row(verticalAlignment=Alignment.CenterVertically){Text("Snap to grid",Modifier.weight(1f));Switch(snap,{snap=it})}
-    Button(enabled=p.layers.size<24,onClick={adding=true},modifier=Modifier.fillMaxWidth()){Text("+ Add layer")}
-    Text("Layers · top first",fontWeight=FontWeight.SemiBold)
+    }
+    if(guides)androidx.compose.foundation.Canvas(Modifier.matchParentSize()){
+        val col=Color(0xFF80ADFF).copy(alpha=.32f)
+        drawLine(col,Offset(size.width/2,0f),Offset(size.width/2,size.height),1f)
+        drawLine(col,Offset(0f,size.height/2),Offset(size.width,size.height/2),1f)
+    }
+    }
+    if(notice.isNotBlank())Text(notice,fontSize=12.sp,color=Color.LightGray,maxLines=3)
+    if(assetNotice.isNotBlank())Text(assetNotice,fontSize=12.sp,color=Color.LightGray)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        listOf("Layers","Properties","Widget").forEach{t->FilterChip(selected=tab==t,onClick={tab=t},label={Text(t)})}
+    }
+    HorizontalDivider(color=Color(0xFF343439))
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    if(tab=="Layers"){
+        Row(verticalAlignment=Alignment.CenterVertically){Text("Layers · ${selection.size} selected",fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={selection=emptySet();selected=null}){Text("Clear")}}
+        Row(Modifier.horizontalScroll(rememberScrollState())){
+            TextButton(enabled=selection.size>1,onClick={val g=UUID.randomUUID().toString();updateSelection{it.copy(group=g)}}){Text("Group")}
+            TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(group="")}}){Text("Ungroup")}
+            TextButton(enabled=selection.isNotEmpty(),onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id in selection&&!it.locked}));selection=emptySet();selected=null;selection=emptySet()}){Text("Delete")}
+            TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val x=items.minOf{it.x};updateSelection{it.copy(x=x)}}){Text("Align left")}
+            TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val y=items.minOf{it.y};updateSelection{it.copy(y=y)}}){Text("Align top")}
+        }
     p.layers.asReversed().forEach{l->
-        Row(Modifier.fillMaxWidth().background(if(selected==l.id)Color(0xFF303747)else Color(0xFF202024),RoundedCornerShape(10.dp)).clickable{selected=l.id}.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){Text(l.label,maxLines=1);Text(l.kind,fontSize=11.sp,color=Color.Gray)}
+        Row(Modifier.fillMaxWidth().background(if(l.id in selection)Color(0xFF303747)else Color(0xFF202024),RoundedCornerShape(10.dp)).clickable{choose(l);if(!multi)tab="Properties"}.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){Text(l.label,maxLines=1);Text(l.kind+if(l.group.isNotBlank())" · Grouped" else "",fontSize=11.sp,color=Color.Gray)}
             TextButton(onClick={edit(l.copy(hidden=!l.hidden))}){Text(if(l.hidden)"Show" else "Hide")}
             TextButton(onClick={edit(l.copy(locked=!l.locked))}){Text(if(l.locked)"Unlock" else "Lock")}
         }
     }
-    if(active!=null){
+    }
+    if(tab=="Properties"&&active==null)Text("Select a layer on the canvas or in Layers.",color=Color.Gray)
+    if(tab=="Properties"&&active!=null){
         Text("Layer properties",fontSize=20.sp,fontWeight=FontWeight.SemiBold)
         OutlinedTextField(active.label,{replace(active.copy(label=it.take(80)))},label={Text("Layer name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
             TextButton(onClick={checkpoint();val list=current.layers.toMutableList();val i=list.indexOfFirst{it.id==active.id};if(i>=0&&i<list.lastIndex){java.util.Collections.swap(list,i,i+1);changed(current.copy(layers=list))}}){Text("Forward")}
             TextButton(onClick={checkpoint();val list=current.layers.toMutableList();val i=list.indexOfFirst{it.id==active.id};if(i>0){java.util.Collections.swap(list,i,i-1);changed(current.copy(layers=list))}}){Text("Back")}
-            TextButton(enabled=p.layers.size<24,onClick={checkpoint();val copy=active.copy(id=UUID.randomUUID().toString(),label=active.label.take(70)+" copy",x=active.x+.04f,y=active.y+.04f).fitted();changed(current.copy(layers=current.layers+copy));selected=copy.id}){Text("Copy")}
+            TextButton(enabled=p.layers.size<24,onClick={checkpoint();val copy=active.copy(id=UUID.randomUUID().toString(),label=active.label.take(70)+" copy",x=active.x+.04f,y=active.y+.04f).fitted();changed(current.copy(layers=current.layers+copy));selected=copy.id;selection=setOf(copy.id)}){Text("Copy")}
             TextButton(onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id==active.id}));selected=null}){Text("Delete")}
         }
         if(active.kind=="Text")OutlinedTextField(active.value,{replace(active.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
         if(active.kind=="Photo")OutlinedButton(onClick={photoTarget=active.id;photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose image")}
         if(active.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Previous","Next"))TextButton(onClick={context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Enable music access")}
-        Text("Position and size")
+        TextButton(onClick={geometryOpen=!geometryOpen}){Text(if(geometryOpen)"▾ Position and size" else "› Position and size")}
+        if(geometryOpen){
         LayerSlider("X",(active.x*100).roundToInt(),0..100, !active.locked,{replace(active.copy(x=it/100f))},{checkpoint()})
         LayerSlider("Y",(active.y*100).roundToInt(),0..100,!active.locked,{replace(active.copy(y=it/100f))},{checkpoint()})
         LayerSlider("Width",(active.width*100).roundToInt(),6..100,!active.locked,{replace(active.copy(width=it/100f))},{checkpoint()})
         LayerSlider("Height",(active.height*100).roundToInt(),6..100,!active.locked,{replace(active.copy(height=it/100f))},{checkpoint()})
+        }
+        TextButton(onClick={styleOpen=!styleOpen}){Text(if(styleOpen)"▾ Style" else "› Style")}
+        if(styleOpen){
         LayerSlider("Opacity",active.opacity,0..100,true,{replace(active.copy(opacity=it))},{checkpoint()})
         LayerSlider("Text size",active.size,8..100,true,{replace(active.copy(size=it))},{checkpoint()})
         LayerSlider("Corners",active.radius,0..50,true,{replace(active.copy(radius=it))},{checkpoint()})
@@ -113,12 +199,29 @@ fun CanvasEditor(p:Preset, previewSize:String, onChange:(Preset)->Unit) {
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("#FFFFFF","#B0B0B0","#353539","#000000","#8BA9D5","#E4BAA0").forEach{c->Box(Modifier.size(34.dp).background(Color(android.graphics.Color.parseColor(c)),RoundedCornerShape(8.dp)).border(1.dp,Color.Gray,RoundedCornerShape(8.dp)).clickable{edit(active.copy(color=c))})}}
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=active.align==a,onClick={edit(active.copy(align=a))},label={Text(a)})}}
         if(active.kind!="Clock"&&active.kind!="Date"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Sans","Serif","Mono","Condensed").forEach{f->FilterChip(selected=active.font==f,onClick={edit(active.copy(font=f))},label={Text(f)})}};Row(verticalAlignment=Alignment.CenterVertically){Text("Bold",Modifier.weight(1f));Switch(active.bold,{edit(active.copy(bold=it))})}}
-        Text("Tap action",fontWeight=FontWeight.Medium)
+        if(active.kind!="Clock"&&active.kind!="Date"){OutlinedButton(onClick={assetTarget=active.id;fontPicker.launch(arrayOf("*/*"))}){Text(if(active.fontFile.isEmpty())"Import font (TTF / OTF)" else "Replace imported font")};if(active.fontFile.isNotEmpty())TextButton(onClick={edit(active.copy(fontFile=""))}){Text("Use system font")}}
+        if(active.kind in listOf("Icon","App shortcut")){OutlinedButton(onClick={assetTarget=active.id;iconPicker.launch(arrayOf("image/*"))}){Text("Import custom icon")};if(active.iconFile.isNotEmpty())TextButton(onClick={edit(active.copy(iconFile=""))}){Text("Remove imported icon")}}
+        }
+        TextButton(onClick={actionOpen=!actionOpen}){Text(if(actionOpen)"▾ Tap action" else "› Tap action")}
+        if(actionOpen){
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){CanvasLayer.actions.forEach{a->FilterChip(selected=active.action==a,onClick={edit(active.copy(action=a))},label={Text(a)})}}
         if(active.kind=="App shortcut"||active.action=="Open app")OutlinedButton(onClick={search="";choosingApp=true},modifier=Modifier.fillMaxWidth()){Text(if(active.app.isBlank())"Choose app" else active.app)}
         if(active.action=="Open URL")OutlinedTextField(active.url,{replace(active.copy(url=it.take(1000)))},label={Text("https:// URL")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        }
     }
-    if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("Add element")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){CanvasLayer.kinds.forEach{k->TextButton(onClick={checkpoint();val l=CanvasLayer.create(k);changed(current.copy(layers=current.layers+l));selected=l.id;adding=false},modifier=Modifier.fillMaxWidth()){Text(k)}}}},confirmButton={TextButton(onClick={adding=false}){Text("Cancel")}})
+    if(tab=="Widget"){
+        OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Glass","Solid","Clear").forEach{t->FilterChip(selected=p.glassStyle==t,onClick={changed(current.copy(glassStyle=t))},label={Text(t)})}}
+        LayerSlider("Background opacity",p.opacity,0..100,true,{changed(current.copy(opacity=it))},{})
+        LayerSlider("Corner radius",p.radius,0..40,true,{changed(current.copy(radius=it))},{})
+        LayerSlider("Border thickness",p.borderWidth,0..5,true,{changed(current.copy(borderWidth=it))},{})
+        LayerSlider("Border opacity",p.border,0..100,true,{changed(current.copy(border=it))},{})
+        OutlinedButton(onClick=onExport,modifier=Modifier.fillMaxWidth()){Text("Export preset")}
+        if(!installed)TextButton(onClick=onManual){Text("Add manually using widget picker")}
+    }
+    }
+    }
+    if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("Add element")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){CanvasLayer.kinds.forEach{k->TextButton(onClick={checkpoint();val l=CanvasLayer.create(k);changed(current.copy(layers=current.layers+l));selected=l.id;selection=setOf(l.id);tab="Properties";adding=false},modifier=Modifier.fillMaxWidth()){Text(k)}}}},confirmButton={TextButton(onClick={adding=false}){Text("Cancel")}})
     if(choosingApp&&active!=null){val apps=remember{val i=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);context.packageManager.queryIntentActivities(i,0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(context.packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={choosingApp=false},title={Text("Choose app")},text={Column{OutlinedTextField(search,{search=it},singleLine=true,label={Text("Search")});Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(context.packageManager).toString().contains(search,true)}.forEach{a->TextButton(onClick={edit(active.copy(app=a.activityInfo.packageName,action="Open app"));choosingApp=false}){Text(a.loadLabel(context.packageManager).toString())}}}}},confirmButton={TextButton(onClick={choosingApp=false}){Text("Cancel")}})}
 }
 @Composable private fun LayerSlider(label:String,value:Int,range:IntRange,enabled:Boolean,onChange:(Int)->Unit,onStart:()->Unit) {
