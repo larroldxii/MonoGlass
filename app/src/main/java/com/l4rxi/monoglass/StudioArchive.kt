@@ -1,0 +1,85 @@
+package com.l4rxi.monoglass
+
+import android.content.Context
+import android.net.Uri
+import android.graphics.BitmapFactory
+import android.graphics.Typeface
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.*
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+object StudioArchive {
+    private const val LIMIT=128L*1024*1024
+    private val safeName=Regex("[a-f0-9-]{1,80}\\.(jpg|png|font)")
+    data class Restored(val presets:List<Preset>,val theme:String?)
+    private fun assets(p:Preset)=buildList {
+        add(p.photo);p.layers.forEach{l->add(l.photo);add(l.iconFile);add(l.fontFile);addAll(l.photos)}
+    }.filter{it.matches(safeName)}.distinct()
+    fun shareCopy(p:Preset)=p.copy(folder="",layers=p.layers.map{l->l.copy(latitude="",longitude="",url="",value=if(l.kind=="HA control")"" else l.value,action=if(l.action in listOf("Home Assistant","Open URL"))"None" else l.action)}).let{if(it.type=="Weather")it.copy(title="",subtitle="")else it}
+    fun all(c:Context):List<Preset> {
+        val store=Store(c)
+        val saved=store.presets()
+        val installed=GlassWidget.ids(c).mapNotNull{store.widget(it)}
+        return saved+installed.filter{p->saved.none{it.json().toString()==p.json().toString()}}.map{it.copy(id=UUID.randomUUID().toString(),name=(it.name+" (installed)").take(80))}
+    }
+    fun write(c:Context,out:OutputStream,presets:List<Preset>,theme:String?=null){
+        require(presets.size in 1..250){"Archive must contain 1–250 designs"}
+        val files=presets.flatMap{assets(it)}.distinct().map{File(c.filesDir,it)}.filter{it.isFile}
+        require(files.size<=1000&&files.sumOf{it.length()}<=LIMIT){"Backup exceeds 128 MB"}
+        val header=JSONObject().put("format","MonoGlass").put("version",1).put("presets",JSONArray(presets.map{it.json()}))
+        if(theme!=null)header.put("theme",theme)
+        val bytes=header.toString().toByteArray(Charsets.UTF_8);require(bytes.size<=4*1024*1024)
+        ZipOutputStream(BufferedOutputStream(out)).use{zip->
+            zip.putNextEntry(ZipEntry("manifest.json"));zip.write(bytes);zip.closeEntry()
+            files.forEach{f->zip.putNextEntry(ZipEntry("assets/"+f.name));f.inputStream().use{it.copyTo(zip)};zip.closeEntry()}
+        }
+    }
+    fun write(c:Context,uri:Uri,presets:List<Preset>,theme:String?=null){
+        val out=c.contentResolver.openOutputStream(uri,"wt")?:error("Cannot open destination")
+        out.use{write(c,it,presets,theme)}
+    }
+    fun read(c:Context,uri:Uri):Restored {
+        val temp=File(c.cacheDir,"restore-"+UUID.randomUUID()).apply{mkdirs()}
+        val moved=mutableListOf<File>()
+        try{
+            var manifest:JSONObject?=null;var total=0L;var count=0
+            val source=c.contentResolver.openInputStream(uri)?:error("Cannot open archive")
+            ZipInputStream(BufferedInputStream(source)).use{zip->
+                while(true){
+                    val e=zip.nextEntry?:break;count++;require(count<=1001&&!e.isDirectory){"Invalid archive"}
+                    val name=e.name
+                    require(name=="manifest.json"||(name.startsWith("assets/")&&name.removePrefix("assets/").matches(safeName))){"Unexpected archive entry"}
+                    val file=File(temp,if(name=="manifest.json")name else name.removePrefix("assets/"))
+                    require(!file.exists()){"Duplicate archive entry"}
+                    val cap=if(name=="manifest.json")4L*1024*1024 else 15L*1024*1024
+                    var size=0L
+                    file.outputStream().use{out->val buffer=ByteArray(8192);while(true){val n=zip.read(buffer);if(n<0)break;size+=n;total+=n;require(size<=cap&&total<=LIMIT+4L*1024*1024){"Archive too large"};out.write(buffer,0,n)}}
+                    if(name=="manifest.json")manifest=JSONObject(file.readText(Charsets.UTF_8))
+                    zip.closeEntry()
+                }
+            }
+            val header=manifest?:error("Missing manifest");require(header.optString("format")=="MonoGlass"&&header.optInt("version")==1){"Unsupported archive"}
+            val arr=header.getJSONArray("presets");require(arr.length() in 1..250)
+            val designs=(0 until arr.length()).map{Preset.parse(arr.getJSONObject(it))}
+            val remap=HashMap<String,String>()
+            designs.flatMap{assets(it)}.distinct().forEach{name->
+                val old=File(temp,name)
+                if(old.isFile){
+                    val ext=name.substringAfterLast('.')
+                    if(ext=="font")Typeface.createFromFile(old) else {
+                        val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeFile(old.path,opts)
+                        require(opts.outWidth in 1..2048&&opts.outHeight in 1..2048){"Invalid image dimensions"}
+                    }
+                    val new=UUID.randomUUID().toString()+"."+ext;val dest=File(c.filesDir,new);moved.add(dest);old.copyTo(dest);remap[name]=new
+                }
+            }
+            fun asset(name:String)=remap[name].orEmpty()
+            val restored=designs.map{p->p.copy(id=UUID.randomUUID().toString(),photo=asset(p.photo),layers=p.layers.map{l->l.copy(photo=asset(l.photo),fontFile=asset(l.fontFile),iconFile=asset(l.iconFile),photos=l.photos.mapNotNull{remap[it]})})}
+            return Restored(restored,header.optString("theme").takeIf{it in StudioThemes.names})
+        }catch(e:Exception){moved.forEach{it.delete()};throw e}finally{temp.deleteRecursively()}
+    }
+}
