@@ -5,6 +5,9 @@ on:
     branches: [main, master]
 permissions:
   contents: read
+concurrency:
+  group: monoglass-apk-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,12 +26,66 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Compile debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
-      - name: Prepare APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk MonoGlass-v0.1-debug.apk
+        run: gradle --no-daemon --stacktrace :app:assembleDebug -PmonoglassVersionCode="$GITHUB_RUN_NUMBER" -PmonoglassVersionName="0.1.$GITHUB_RUN_NUMBER"
+      - name: Prepare and verify APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONOGLASS_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MONOGLASS_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          input=app/build/outputs/apk/debug/app-debug.apk
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            umask 077
+            ks="$(mktemp "$RUNNER_TEMP/monoglass.XXXXXX")"
+            trap 'rm -f "$ks"' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ks"
+            "$signer" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias monoglass --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out MonoGlass.apk "$input"
+            echo 'stable' > signing-mode.txt
+          elif [[ -z "$KEYSTORE_BASE64" && -z "$KEYSTORE_PASSWORD" ]]; then
+            cp "$input" MonoGlass.apk
+            echo 'debug' > signing-mode.txt
+            echo '::warning::No persistent signing key is configured. Debug APK updates may require reinstalling.'
+          else
+            echo 'Both signing secrets must be configured together.' >&2
+            exit 1
+          fi
+          "$signer" verify --verbose MonoGlass.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MonoGlass-v0.1-debug
-          path: MonoGlass-v0.1-debug.apk
+          name: MonoGlass-v0.1-${{ github.run_number }}
+          path: |
+            MonoGlass.apk
+            signing-mode.txt
           if-no-files-found: error
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MonoGlass-v0.1-${{ github.run_number }}
+      - name: Publish direct APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v0.1.$GITHUB_RUN_NUMBER"
+          notes="Automated development build. Android 8.0 or newer. Download MonoGlass.apk directly. Not yet device-tested or intended for Play Store distribution."
+          if [[ "$(cat signing-mode.txt)" == debug ]]; then
+            notes="$notes Debug signing is not persistent; updates may require uninstalling the previous build."
+          else
+            notes="$notes Signed with the configured persistent key."
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'This version is already published; leaving its original APK intact.'
+          else
+            gh release create "$tag" MonoGlass.apk --target "$GITHUB_SHA" --title "MonoGlass $tag" --notes "$notes" --latest
+          fi
