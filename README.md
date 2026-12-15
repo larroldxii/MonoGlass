@@ -7,6 +7,14 @@ Download MonoGlass.apk from [Releases](https://github.com/larroldxii/MonoGlass/r
 ## Editor
 Templates for clocks, photos, battery, weather, music, app lists and grids. Custom canvas with up to 24 movable/resizable layers, undo/redo, zoom, pan, snapping, alignment, grouping, independent properties and local font/icon imports. Save, duplicate, import/export and manage installed widgets. If direct adding fails, long-press your launcher home screen, choose Widgets → MonoGlass and select a saved preset.
 
+## Phase 5: library and portability
+- Create, Gallery, Library and Settings tabs. Nine editable templates covering clocks, music, calendar, system metrics, weather, photo and smart-home controls.
+- Filter by folder; move designs from Library or set a folder in the editor. Four studio themes and optional widget palettes.
+- Share a design as a ZIP archive with referenced images, slideshow photos, fonts and icons. Shared copies remove weather coordinates, URL actions and HA entity IDs; inspect text and images before sharing.
+- Settings → Create backup saves the library, separate installed designs, referenced assets and theme. Restore merges designs as new copies; it does not recreate launcher positions or restore HA tokens. Import shared archives via Library → Import. Maximum 250 designs and 128 MB of assets per archive.
+- Screens at least 600 dp wide use a side-by-side canvas and properties layout plus a three-column gallery. Narrow displays retain stacked layout. This is width-responsive, not hinge-aware.
+- [Persistent APK signing setup](SIGNING.md) requires repository owner to set the two Actions secrets once.
+
 ## Phase 4: advanced elements
 In Custom → Add layer:
 - Analog clock: native hour/minute hands; custom tint on Android 12 or newer.
