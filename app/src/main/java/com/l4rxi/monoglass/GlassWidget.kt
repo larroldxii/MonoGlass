@@ -18,10 +18,11 @@ import android.service.notification.StatusBarNotification
 class GlassWidget: AppWidgetProvider() {
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){val store=Store(c);val unbound=ids.filter{store.widget(it)==null&&store.pendingForNew(it)!=null};if(unbound.size==1){val id=unbound.first();store.pendingForNew(id)?.let{store.bind(id,it);store.clearPending()}};ids.forEach{runCatching{render(c,it)}}; val result=goAsync(); Weather.refreshAll(c){result.finish()}}
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){render(c,id)}
-    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Store(c).remove(it)}}
+    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Store(c).remove(it)};Weather.schedule(c)}
+    override fun onDisabled(c:Context){Weather.schedule(c)}
     companion object {
         fun ids(c:Context)=AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,GlassWidget::class.java))
-        fun renderAll(c:Context){ids(c).forEach{render(c,it)}}
+        fun renderAll(c:Context){ids(c).forEach{runCatching{render(c,it)}}}
         fun render(c:Context,id:Int){ val m=AppWidgetManager.getInstance(c); val p=Store(c).widget(id)?:Preset(); m.updateAppWidget(id,views(c,id,p)) }
         fun views(c:Context,id:Int,p:Preset):RemoteViews {
             val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val density=c.resources.displayMetrics.density; val wdp=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200).coerceIn(100,650); val hdp=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140).coerceIn(70,650)
@@ -79,7 +80,7 @@ object Music {
 class MusicListener: NotificationListenerService(){
     private var controllers=emptyList<MediaController>();private val handler=android.os.Handler(android.os.Looper.getMainLooper());private val callback=object:MediaController.Callback(){override fun onMetadataChanged(metadata:MediaMetadata?){GlassWidget.renderAll(this@MusicListener)};override fun onPlaybackStateChanged(state:PlaybackState?){GlassWidget.renderAll(this@MusicListener)}}
     private val listener=MediaSessionManager.OnActiveSessionsChangedListener{connect()}
-    private val tick=object:Runnable{override fun run(){if(Music.controller(this@MusicListener)?.playbackState?.state==PlaybackState.STATE_PLAYING){val store=Store(this@MusicListener);GlassWidget.ids(this@MusicListener).filter{store.widget(it)?.let{p->(p.type=="Music"&&p.showProgress)||(p.type=="Custom"&&p.layers.any{it.kind=="Progress"&&!it.hidden})}==true}.forEach{GlassWidget.render(this@MusicListener,it)}};handler.postDelayed(this,15000)}}
+    private val tick=object:Runnable{override fun run(){if(Music.controller(this@MusicListener)?.playbackState?.state==PlaybackState.STATE_PLAYING){val store=Store(this@MusicListener);GlassWidget.ids(this@MusicListener).filter{store.widget(it)?.let{p->(p.type=="Music"&&p.showProgress)||(p.type=="Custom"&&p.layers.any{!it.hidden&&(it.kind=="Progress"||(it.kind=="Ring"&&it.option=="Music"))})}==true}.forEach{GlassWidget.render(this@MusicListener,it)}};handler.postDelayed(this,15000)}}
     private fun connect(){controllers.forEach{it.unregisterCallback(callback)};controllers=Music.sessions(this);controllers.forEach{it.registerCallback(callback,handler)};GlassWidget.renderAll(this)}
     override fun onListenerConnected(){runCatching{Music.manager(this).addOnActiveSessionsChangedListener(listener,ComponentName(this,MusicListener::class.java),handler)};connect();handler.removeCallbacks(tick);handler.postDelayed(tick,15000)}
     override fun onListenerDisconnected(){handler.removeCallbacks(tick);runCatching{Music.manager(this).removeOnActiveSessionsChangedListener(listener)};controllers.forEach{it.unregisterCallback(callback)};controllers=emptyList()}
