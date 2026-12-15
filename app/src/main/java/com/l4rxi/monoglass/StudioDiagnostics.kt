@@ -10,6 +10,7 @@ import java.util.Locale
 
 // Local, opt-in-to-share diagnostics. Never record tokens, URLs, preset contents or stack messages.
 object StudioDiagnostics {
+    private val installed=java.util.concurrent.atomic.AtomicBoolean(false)
     private fun prefs(c:Context)=c.getSharedPreferences("studio_diagnostics",Context.MODE_PRIVATE)
     @Synchronized fun record(c:Context,event:String,error:Throwable?=null){
         val stamp=SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.ROOT).format(Date())
@@ -25,6 +26,7 @@ object StudioDiagnostics {
     }
     fun clear(c:Context){prefs(c).edit().clear().apply()}
     fun install(c:Context){
+        if(!installed.compareAndSet(false,true))return
         val app=c.applicationContext;val previous=Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler{thread,error->
             runCatching{record(app,"Uncaught application error",error)}
