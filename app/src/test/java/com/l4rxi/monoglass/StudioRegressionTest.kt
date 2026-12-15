@@ -32,4 +32,16 @@ class StudioRegressionTest {
     @Test fun templatesFitAndHaveUniqueLayers(){
         StudioLibrary.designs.forEach{design->val p=design.build();assertEquals("Custom",p.type);assertTrue(p.layers.size in 1..24);assertEquals(p.layers.size,p.layers.map{it.id}.distinct().size);p.layers.forEach{l->assertTrue(l.x>=0f&&l.y>=0f&&l.x+l.width<=1.00001f&&l.y+l.height<=1.00001f)}}
     }
+
+    @Test fun advancedVisualSettingsRoundTrip(){
+        val l=CanvasLayer.create("Shape").copy(shapeStyle="Diamond",mask="Circle",cropZoom=175,cropX=-22,cropY=30,fillEnd="#557799",outline=4,outlineColor="#123456",glow=9,iconTint=true,iconBackground=true,glyph="Music",spin=true)
+        val p=Preset(type="Custom",highlight=40,frost=18,innerShade=30,edgeGlow=65,glowColor="#6F9ACC",layers=listOf(l))
+        assertEquals(p,Preset.parse(JSONObject(p.json().toString())))
+    }
+    @Test fun animatedAssetPathsAndCropValuesAreValidated(){
+        val l=CanvasLayer.parse(JSONObject("""{"kind":"GIF","gifFile":"../private.gif","cropZoom":700,"cropX":-400,"mask":"unknown","outline":99}"""))
+        assertEquals("GIF",l.kind);assertEquals("",l.gifFile);assertEquals(250,l.cropZoom);assertEquals(-100,l.cropX);assertEquals("Rounded",l.mask);assertEquals(12,l.outline)
+        val valid=CanvasLayer.create("GIF").copy(gifFile="abc-def.gif")
+        assertEquals(valid,CanvasLayer.parse(JSONObject(valid.json().toString())))
+    }
 }
