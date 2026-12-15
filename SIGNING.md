@@ -1,24 +1,28 @@
-# Persistent APK signing (one-time owner setup)
+# One-time permanent APK signing setup
 
-MonoGlass's existing CI workflow accepts two GitHub Actions repository secrets:
-- MONOGLASS_KEYSTORE_BASE64
-- MONOGLASS_KEYSTORE_PASSWORD
+Android only accepts updates with a compatible signing certificate, the same package name and a non-decreasing version code. Older MonoGlass builds were signed with temporary CI debug keys. Their private keys were not retained; switching to the permanent key requires a one-time uninstall/reinstall if signatures differ. Back up designs in Settings first. Launcher placements and Home Assistant credentials are not restored by design backups.
 
-The keystore must be PKCS12, with alias monoglass and the same store/key password. Keep a secure offline backup. Never commit the keystore, password or Base64 content to the public repository. Base64 is not encryption.
+## Windows (recommended)
+1. Install JDK 17 or newer and GitHub CLI. In PowerShell, verify that keytool and gh are available and run gh auth login.
+2. Download scripts/setup-signing.ps1 from this repository. Review it, then run it in PowerShell.
+3. Choose a strong keystore password when prompted. Enter that same password when GitHub CLI asks for the password secret. The script creates a PKCS12 key at %USERPROFILE%\MonoGlass-signing\monoglass.p12, uploads the three Actions secrets, and triggers a build. It reuses the same file on subsequent runs. Keep a secure offline backup and never commit the private key or password.
+4. In Actions, verify the build and release passed. Download the APK from Releases. Back up the old app before the one-time migration, then restore the backup inside the new app.
 
-On a trusted computer with JDK 17, GitHub CLI and Python installed, sign in to GitHub CLI and create a private directory outside your clone. In that directory run:
+## Manual setup (any OS)
+Create a PKCS12 key with alias monoglass in a private folder outside the source repository:
+    keytool -genkeypair -keystore monoglass.p12 -storetype PKCS12 -alias monoglass -keyalg RSA -keysize 3072 -validity 10000
 
-```sh
-keytool -genkeypair -v -keystore monoglass.p12 -storetype PKCS12 -alias monoglass -keyalg RSA -keysize 3072 -validity 10000
-```
+Export its public certificate (not the private key):
+    keytool -exportcert -alias monoglass -storetype PKCS12 -keystore monoglass.p12 -file monoglass-public.cer
 
-Choose a strong unique password when prompted. Use the same password for the private key. Keep this file in a secure backup location.
+Set three repository Actions secrets through GitHub CLI or Settings → Secrets and variables → Actions:
+- MONOGLASS_KEYSTORE_BASE64: Base64 of the PKCS12 file (Base64 is not encryption).
+- MONOGLASS_KEYSTORE_PASSWORD: the same keystore/key password.
+- MONOGLASS_CERT_SHA256: SHA-256 hash of the DER public certificate file, 64 hex digits without colons.
 
-To set the keystore secret directly (without printing it):
-```sh
-python -c "import base64; from pathlib import Path; print(base64.b64encode(Path('monoglass.p12').read_bytes()).decode())" | gh secret set MONOGLASS_KEYSTORE_BASE64 --repo larroldxii/MonoGlass
-gh secret set MONOGLASS_KEYSTORE_PASSWORD --repo larroldxii/MonoGlass
-```
-Enter the keystore password when prompted by gh. Alternatively use Settings → Secrets and variables → Actions → New repository secret, keeping the encoded key and password out of source files and chat.
+Use the same private key for every future release. Never send secrets through chat or commit them. Run Build MonoGlass APK from Actions.
 
-Run Build MonoGlass APK from the Actions tab. Check that the release notes say it was signed with the configured persistent key. Save a backup of your designs before installing. Switching from a previous debug signature to the new key may require uninstalling the old app once. Future APKs signed by the same key can update in place, provided their version codes do not decrease. Do not rotate or replace the key casually. This setup is not yet a Play Store signing configuration.
+## Release safeguards
+CI builds and tests can run without the secrets, but temporary debug APKs are not published as public releases. A partially configured key fails signing. The workflow verifies the APK and checks its signer against the expected fingerprint and the previous public stable release's certificate fingerprint, when present. Public releases contain the APK and the public certificate fingerprint. A changed certificate blocks publication.
+
+Keep your private key backed up. Losing it can prevent updates. This is persistent sideload signing, not yet Play Store release signing.
