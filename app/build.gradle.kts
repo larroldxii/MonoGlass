@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "com.l4rxi.monoglass"
     compileSdk = 35
-    defaultConfig { applicationId = "com.l4rxi.monoglass"; minSdk = 26; targetSdk = 35; versionCode = 1; versionName = "0.1.0" }
+    defaultConfig { applicationId = "com.l4rxi.monoglass"; minSdk = 26; targetSdk = 35; versionCode = providers.gradleProperty("monoglassVersionCode").orNull?.toInt() ?: 1; versionName = providers.gradleProperty("monoglassVersionName").orNull ?: "0.1.0" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
