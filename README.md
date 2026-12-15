@@ -1,10 +1,18 @@
-# MonoGlass 0.1
-Native Kotlin + Compose editor with RemoteViews home-screen widgets. Initial source prototype; not yet device-tested.
+# MonoGlass
+Native Kotlin + Compose editor with RemoteViews home-screen widgets.
 
-## Build
-GitHub Actions builds a debug APK on pushes to main or master. Open Actions, select Build MonoGlass APK, and download the artifact from a successful run. Extract the ZIP before installing the APK.
+## Install
+Download MonoGlass.apk from [Releases](https://github.com/larroldxii/MonoGlass/releases/latest). GitHub Actions builds and publishes the APK automatically on successful builds from main or master. Android 8.0+. Development builds are not intended for Play Store distribution. Persistent signing requires private repository secrets; without them, updates may require uninstalling the previous app (which removes local presets).
 
-For local builds use Android SDK 35, JDK 17, Gradle 8.11.1 and Android Studio.
+## Features
+- Clock/date, text, photo, battery, weather, music, app list and app grid widgets.
+- App grid: up to 12 apps, 2–4 columns, optional labels, monochrome or original icons, searchable picker and ordering.
+- Music: album artwork and progress/duration if supplied by the active Android media session, play/pause, previous/next. Notification access required. Home screen progress is periodically refreshed while playing, subject to system/launcher limits.
+- Glass, solid or transparent background; opacity, radius, border thickness/opacity, text scale, alignment and optional widget heading.
+- Four preview size presets; preview approximates launcher layout.
+- Save, rename, duplicate, import/export presets; manage individual installed widgets in the app.
 
-## Features and limitations
-Clock, photo, app list, music controls, text, battery and weather widgets; saved presets and JSON import/export. Music requires notification access and a compatible media session. Weather sends manually entered coordinates to Open-Meteo (default Chicago); review its terms before commercial use. Photos are stored locally. Glass uses transparency and gradients rather than live wallpaper blur. Fixed template layouts; no advanced layer editor or album artwork yet. Build and device testing are required. Debug APKs are for testing, not Play Store distribution.
+## Limitations
+No freeform layer editor, custom fonts/icon packs or true live wallpaper blur yet. Images are stored locally and excluded from preset exports. Weather sends manually entered coordinates to Open-Meteo; review its terms before commercial use. Actual device and launcher testing is still required.
+
+For local builds use Android SDK 35, JDK 17 and Gradle 8.11.1.
