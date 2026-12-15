@@ -25,6 +25,8 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Run regression tests
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
       - name: Compile debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug -PmonoglassVersionCode="$GITHUB_RUN_NUMBER" -PmonoglassVersionName="0.1.$GITHUB_RUN_NUMBER"
       - name: Prepare and verify APK
