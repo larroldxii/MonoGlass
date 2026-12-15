@@ -14,10 +14,10 @@ import java.util.zip.ZipOutputStream
 
 object StudioArchive {
     private const val LIMIT=128L*1024*1024
-    private val safeName=Regex("[a-f0-9-]{1,80}\\.(jpg|png|font)")
+    private val safeName=Regex("[a-f0-9-]{1,80}\\.(jpg|png|font|gif)")
     data class Restored(val presets:List<Preset>,val theme:String?)
     private fun assets(p:Preset)=buildList {
-        add(p.photo);p.layers.forEach{l->add(l.photo);add(l.iconFile);add(l.fontFile);addAll(l.photos)}
+        add(p.photo);p.layers.forEach{l->add(l.photo);add(l.iconFile);add(l.fontFile);add(l.gifFile);addAll(l.photos)}
     }.filter{it.matches(safeName)}.distinct()
     fun shareCopy(p:Preset)=p.copy(folder="",layers=p.layers.map{l->l.copy(latitude="",longitude="",url="",value=if(l.kind=="HA control")"" else l.value,action=if(l.action in listOf("Home Assistant","Open URL"))"None" else l.action)}).let{if(it.type=="Weather")it.copy(title="",subtitle="")else it}
     fun all(c:Context):List<Preset> {
@@ -70,7 +70,7 @@ object StudioArchive {
                 val old=File(temp,name)
                 if(old.isFile){
                     val ext=name.substringAfterLast('.')
-                    if(ext=="font")Typeface.createFromFile(old) else {
+                    if(ext=="font")Typeface.createFromFile(old) else if(ext=="gif")require(AnimatedAssets.valid(old)){"Invalid GIF"} else {
                         val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeFile(old.path,opts)
                         require(opts.outWidth in 1..2048&&opts.outHeight in 1..2048){"Invalid image dimensions"}
                     }
@@ -78,7 +78,7 @@ object StudioArchive {
                 }
             }
             fun asset(name:String)=remap[name].orEmpty()
-            val restored=designs.map{p->p.copy(id=UUID.randomUUID().toString(),photo=asset(p.photo),layers=p.layers.map{l->l.copy(photo=asset(l.photo),fontFile=asset(l.fontFile),iconFile=asset(l.iconFile),photos=l.photos.mapNotNull{remap[it]})})}
+            val restored=designs.map{p->p.copy(id=UUID.randomUUID().toString(),photo=asset(p.photo),layers=p.layers.map{l->l.copy(photo=asset(l.photo),fontFile=asset(l.fontFile),iconFile=asset(l.iconFile),gifFile=asset(l.gifFile),photos=l.photos.mapNotNull{remap[it]})})}
             return Restored(restored,header.optString("theme").takeIf{it in StudioThemes.names})
         }catch(e:Exception){moved.forEach{it.delete()};throw e}finally{temp.deleteRecursively()}
     }
