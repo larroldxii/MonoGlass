@@ -45,23 +45,23 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val context=LocalContext.current;val store=remember{Store(context)};val haptic=LocalHapticFeedback.current
     var fullPreview by remember{mutableStateOf(false)};var copiedStyle by remember{mutableStateOf<CanvasLayer?>(null)};var gestureTransform by remember{mutableStateOf(false)}
     var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
-    var selection by remember(p.id){mutableStateOf<Set<String>>(selected?.let{setOf(it)}?:emptySet())}
-    var multi by remember{mutableStateOf(false)}
+    var selection by rememberSaveable(p.id,stateSaver=androidx.compose.runtime.saveable.Saver<Set<String>,ArrayList<String>>(save={ArrayList(it)},restore={it.toSet()})){mutableStateOf<Set<String>>(selected?.let{setOf(it)}?:emptySet())}
+    var multi by rememberSaveable{mutableStateOf(false)}
     var tab by rememberSaveable{mutableStateOf("Layers")}
     var zoom by rememberSaveable{mutableStateOf(1f)}
-    var panX by remember{mutableStateOf(0f)}
-    var panY by remember{mutableStateOf(0f)}
-    var panMode by remember{mutableStateOf(false)}
-    var guides by remember{mutableStateOf(false)}
+    var panX by rememberSaveable{mutableStateOf(0f)}
+    var panY by rememberSaveable{mutableStateOf(0f)}
+    var panMode by rememberSaveable{mutableStateOf(false)}
+    var guides by rememberSaveable{mutableStateOf(false)}
     var assetNotice by remember{mutableStateOf("")}
-    var geometryOpen by remember{mutableStateOf(false)};var toolbarMore by rememberSaveable{mutableStateOf(false)};var layerMore by rememberSaveable{mutableStateOf(false)};var effectsMore by rememberSaveable{mutableStateOf(false)}
-    var styleOpen by remember{mutableStateOf(false)};var animate by remember{mutableStateOf(true)};var iconLibrary by remember{mutableStateOf(false)};var glyphSearch by remember{mutableStateOf("")};var importedIcons by remember{mutableStateOf(ImportedAssets.library(context))}
-    var actionOpen by remember{mutableStateOf(false)}
+    var geometryOpen by rememberSaveable{mutableStateOf(false)};var toolbarMore by rememberSaveable{mutableStateOf(false)};var layerMore by rememberSaveable{mutableStateOf(false)};var effectsMore by rememberSaveable{mutableStateOf(false)}
+    var styleOpen by rememberSaveable{mutableStateOf(false)};var animate by rememberSaveable{mutableStateOf(true)};var iconLibrary by remember{mutableStateOf(false)};var glyphSearch by remember{mutableStateOf("")};var importedIcons by remember{mutableStateOf(ImportedAssets.library(context))}
+    var actionOpen by rememberSaveable{mutableStateOf(false)}
     var assetTarget by rememberSaveable{mutableStateOf<String?>(null)}
-    var adding by remember{mutableStateOf(false)};var elementSearch by remember{mutableStateOf("")};var recent by remember{mutableStateOf<List<String>>(emptyList())}
-    var choosingApp by remember{mutableStateOf(false)}
-    var search by remember{mutableStateOf("")}
-    var snap by remember{mutableStateOf(true)}
+    var adding by rememberSaveable{mutableStateOf(false)};var elementSearch by rememberSaveable{mutableStateOf("")};var recent by remember{mutableStateOf<List<String>>(emptyList())}
+    var choosingApp by rememberSaveable{mutableStateOf(false)}
+    var search by rememberSaveable{mutableStateOf("")}
+    var snap by rememberSaveable{mutableStateOf(true)}
     var history by remember(p.id){mutableStateOf<List<Preset>>(emptyList())}
     var redo by remember(p.id){mutableStateOf<List<Preset>>(emptyList())}
     var photoTarget by rememberSaveable{mutableStateOf<String?>(null)}
@@ -100,9 +100,10 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     var clock by remember{mutableIntStateOf(0)}
     val live=p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
     val animated=p.layers.any{!it.hidden&&(it.kind=="GIF"||it.kind=="Music bars"||it.kind=="Album art"&&it.spin)}
-    LaunchedEffect(live,animated,animate){if(live||animated)while(true){delay(if(animated&&animate)125L else 2000L);clock++}}
+    val foreground=foregroundPreview()
+    LaunchedEffect(foreground,live,animated,animate){if(foreground&&(live||animated&&animate))while(true){delay(if(animated&&animate)125L else 2000L);clock++}}
     val height=when(previewSize){"Small"->140;"Wide"->150;"Large"->300;else->220}
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().background(MaterialTheme.colorScheme.background).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick=onBack){Text("‹ Studio")}
         Spacer(Modifier.weight(1f))
@@ -130,6 +131,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(animated)FilterChip(selected=animate,onClick={animate=!animate},label={Text(if(animate)"Preview playing" else "Preview paused")})
         listOf("Small","Medium","Wide","Large","Custom").forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(when(sz){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";"Large"->"4×4";else->sz})})}
     }
+    val inspectorScroll=rememberScrollState()
     val canvasContent: @Composable (Modifier)->Unit = { modifier ->
     BoxWithConstraints(modifier.clipToBounds().background(Color(0xFF242428),RoundedCornerShape(12.dp)).pointerInput(panMode){awaitEachGesture{
         awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
@@ -207,7 +209,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         listOf("Layers","Properties","Widget").forEach{t->FilterChip(selected=tab==t,onClick={tab=t},label={Text(when(t){"Properties"->"Edit element";"Widget"->"Background";else->t})})}
     }
     HorizontalDivider(color=Color(0xFF343439))
-    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(inspectorScroll).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     if(tab=="Layers"){
         Row(verticalAlignment=Alignment.CenterVertically){Text("Elements · ${p.layers.size}",fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={layerMore=!layerMore}){Text(if(layerMore)"Less" else "Organize")}}
         if(layerMore){Row(Modifier.horizontalScroll(rememberScrollState())){
@@ -379,13 +381,13 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }
     }
     val config=androidx.compose.ui.platform.LocalConfiguration.current
-    if(config.screenWidthDp>=600){
-        Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    if(StudioLayout.split(config.screenWidthDp,config.screenHeightDp)) {
+        Row(Modifier.fillMaxWidth().weight(1f).testTag("canvas_split"),horizontalArrangement=Arrangement.spacedBy(12.dp)){
             canvasContent(Modifier.weight(1.25f).fillMaxHeight().clipToBounds())
             inspector(Modifier.weight(1f).fillMaxHeight())
         }
     }else{
-        canvasContent(Modifier.fillMaxWidth().heightIn(min=90.dp,max=300.dp).height(height.dp).weight(1f,fill=false))
+        canvasContent(Modifier.fillMaxWidth().testTag("canvas_compact").weight(1f).heightIn(min=90.dp,max=height.dp))
         inspector(Modifier.fillMaxWidth().weight(1f))
     }
     HorizontalDivider()
