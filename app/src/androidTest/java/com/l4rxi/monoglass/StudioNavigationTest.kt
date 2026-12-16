@@ -64,6 +64,18 @@ class StudioNavigationTest {
         compose.onNodeWithText("Make it yours").assertIsDisplayed()
     }
 
+    @Test fun draftNameSurvivesActivityRecreation(){
+        navigate("Create")
+        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        compose.onNodeWithText("Preset name",useUnmergedTree=true).performScrollTo()
+        val name=compose.onNode(hasSetTextAction() and hasText("Preset name"),useUnmergedTree=false)
+        name.performTextReplacement("Fold test draft")
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        compose.onNodeWithText("Fold test draft",substring=false,useUnmergedTree=true).assertExists()
+        compose.onNodeWithTag("nav_Settings",useUnmergedTree=true).assertIsDisplayed()
+    }
+
     @Test fun customEditorsShareNavigationAndSettings() {
         navigate("Gallery")
         compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
