@@ -20,39 +20,42 @@ class StudioNavigationTest {
     }
 
     private fun navigate(page: String) {
-        compose.onNodeWithTag("nav_"+page).assertIsDisplayed().performClick()
+        compose.onNodeWithTag("nav_"+page,useUnmergedTree=true).assertIsDisplayed().performTouchInput{click()}
+        val expected=when(page){"Gallery"->"gallery_page";"Library"->"library_page";"Create"->"create_page";else->"settings_page"}
+        compose.waitUntil(timeoutMillis=8000){compose.onAllNodesWithTag(expected,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
         compose.waitForIdle()
     }
 
     private fun assertSettings() {
         compose.onNodeWithTag("settings_page").assertIsDisplayed()
-        compose.onNodeWithText("Software update").assertIsDisplayed()
+        compose.onNodeWithText("Software update",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("nav_Settings").assertIsDisplayed()
         compose.onNodeWithTag("nav_Explore").assertDoesNotExist()
         compose.onNodeWithTag("nav_Gallery").assertIsDisplayed()
     }
 
     @Test fun settingsOpensFromGalleryAndBottomNavigationRemainsVisible() {
-        compose.onNodeWithTag("header_settings").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("header_settings",useUnmergedTree=true).assertIsDisplayed().performTouchInput{click()}
         assertSettings()
         navigate("Create")
         compose.onNodeWithText("Start with a widget").assertIsDisplayed()
         navigate("Library")
-        compose.onNodeWithText("My widgets").assertIsDisplayed()
+        compose.onNodeWithTag("library_page",useUnmergedTree=true).assertIsDisplayed()
         navigate("Gallery")
         compose.onNodeWithText("Make it yours").assertIsDisplayed()
     }
 
     @Test fun settingsOpensFromClockEditorAndSurvivesRecreation() {
         navigate("Create")
-        compose.onNodeWithText("Clock",substring=false).performScrollTo().performClick()
-        compose.onNodeWithText("Customize clock").assertIsDisplayed()
+        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertIsDisplayed()
+        compose.onNodeWithTag(if(compose.activity.resources.configuration.screenWidthDp>=600)"editor_split" else "editor_compact",useUnmergedTree=true).assertIsDisplayed()
         compose.onNodeWithTag("header_settings").assertIsDisplayed().performClick()
         assertSettings()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
         assertSettings()
-        compose.onNodeWithText("Return to widget editor").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Return to widget editor").performScrollTo().performClick()
         compose.onNodeWithText("Customize clock").assertIsDisplayed()
         compose.onNodeWithTag("nav_Settings").assertIsDisplayed()
         navigate("Settings")
@@ -63,10 +66,10 @@ class StudioNavigationTest {
 
     @Test fun customEditorsShareNavigationAndSettings() {
         navigate("Gallery")
-        compose.onNodeWithText("Time / mono",substring=false).performScrollTo().performClick()
+        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
         compose.onNodeWithTag("header_settings").assertIsDisplayed().performClick()
         assertSettings()
-        compose.onNodeWithText("Return to widget editor").performClick()
+        compose.onNodeWithText("Return to widget editor").performScrollTo().performClick()
         compose.onNodeWithText("Advanced",substring=false).assertIsDisplayed().performClick()
         compose.onNodeWithTag("header_settings").assertIsDisplayed().performClick()
         assertSettings()
