@@ -39,6 +39,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.alpha
+import androidx.activity.compose.BackHandler
 
 private val Ink=Color(0xFF101012)
 private val Panel=Color(0xFF1C1C20)
@@ -85,18 +89,17 @@ class MainActivity:ComponentActivity(){
             CanvasEditor(p=draft,previewSize=previewSize,onSimple={advancedMode=false},onChange={draft=it},onBack={if(widgetId>=0)finish()else{if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft};screen="home"}},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={manual()},onSize={previewSize=it},installed=widgetId>=0,notice=if(busy)"Working with design archive…" else notice)
             return
         }
+        BackHandler(screen=="editor"&&widgetId<0){if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft};screen="home"}
         val scroll=rememberScrollState()
+        var reveal by remember{mutableStateOf(false)}
+        LaunchedEffect(libraryTab,screen){scroll.scrollTo(0);reveal=false;delay(40);reveal=true}
+        val contentAlpha by animateFloatAsState(if(reveal)1f else .75f,animationSpec=tween(180),label="page fade")
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){
                 if(screen=="editor"&&widgetId<0)TextButton(onClick={if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft};screen="home"}){Text("‹ Home")}
-                Column(Modifier.weight(1f)){Text("MonoGlass",fontSize=28.sp,fontWeight=FontWeight.SemiBold);Text(if(screen=="editor")"WIDGET STUDIO" else "YOUR HOME, YOUR STYLE",fontSize=10.sp,letterSpacing=2.sp,color=Soft)}
+                Column(Modifier.weight(1f).padding(vertical=8.dp)){Text(if(screen=="editor")"Customize" else "MonoGlass",fontSize=28.sp,fontWeight=FontWeight.SemiBold);Text(if(screen=="editor")draft.name else "YOUR HOME, YOUR STYLE",fontSize=11.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.secondary)}
             }
-            if(screen=="home"){
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    listOf("Gallery","Create","Library","Settings").forEach{t->FilterChip(selected=libraryTab==t,onClick={libraryTab=t},label={Text(when(t){"Gallery"->"Explore";"Create"->"New";"Library"->"My widgets";else->t})})}
-                }
-            }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).alpha(contentAlpha),verticalArrangement=Arrangement.spacedBy(12.dp)){
             if(screen=="home"){
                 if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(libraryTab=="Create"){
@@ -116,8 +119,8 @@ class MainActivity:ComponentActivity(){
                     StudioLibrary.designs.filter{(galleryCategory=="All"||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch,true)}.chunked(columns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
                         val template=remember(design.title,theme){StudioThemes.apply(design.build(),theme)}
                         val image=remember(template){CanvasArt.render(this@MainActivity,template,320,if(design.wide)180 else 260,1f)}
-                        Card(onClick={draft=StudioThemes.apply(design.build(),theme);previewSize=if(design.wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxWidth().height(120.dp));Text(design.title,fontWeight=FontWeight.SemiBold);Text(design.description,fontSize=11.sp,color=Soft,maxLines=3)}
+                        Card(onClick={draft=StudioThemes.apply(design.build(),theme);previewSize=if(design.wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height(120.dp).background(Color(0xFF303036),RoundedCornerShape(16.dp)).padding(10.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize())};Text(design.title,fontWeight=FontWeight.SemiBold);Text(design.description,fontSize=11.sp,color=Soft,maxLines=3)}
                         }
                     };repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
                 }
@@ -137,6 +140,7 @@ class MainActivity:ComponentActivity(){
                     installed.forEach{wid->val p=store.widget(wid)?:Preset(name="Widget "+wid);Card(onClick={startActivity(Intent(this@MainActivity,MainActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,wid).putExtra("editing",true))},colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name);Text(p.type,color=Soft,fontSize=12.sp)};Text("Edit ›",color=Soft)}}}
                 }
                 if(libraryTab=="Settings"){
+                    UpdatePanel()
                     Text("Studio theme",fontSize=21.sp,fontWeight=FontWeight.Medium)
                     TextButton(onClick={tutorial=true}){Text("Getting started")}
                     OutlinedButton(onClick={diagnostics=true},modifier=Modifier.fillMaxWidth()){Text("Widget placement diagnostics")}
@@ -192,9 +196,10 @@ class MainActivity:ComponentActivity(){
                 }
                 if(widgetId<0)TextButton(onClick={manual()}){Text("Need help adding?")}
             }
-            if(notice.isNotEmpty())Text(notice,color=White,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(12.dp)).padding(12.dp))
+            if(notice.isNotEmpty())Text(notice,color=MaterialTheme.colorScheme.onSurface,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface,RoundedCornerShape(12.dp)).padding(12.dp))
             Spacer(Modifier.height(8.dp))
             }
+            if(screen=="home"){NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp){listOf(Triple("Gallery","Explore","Search"),Triple("Library","My widgets","Folder"),Triple("Create","Create","Plus"),Triple("Settings","Settings","Settings")).forEach{(key,title,glyph)->NavigationBarItem(selected=libraryTab==key,onClick={libraryTab=key},icon={StudioIcons.bitmap(glyph)?.let{Image(it.asImageBitmap(),null,modifier=Modifier.size(23.dp),colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(if(libraryTab==key)MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant))}},label={Text(title,fontSize=11.sp)})}}}
             if(screen=="editor"){
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
