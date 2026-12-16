@@ -27,7 +27,7 @@ object SmartRules{
                 QuickStyles.color(p,hex)
             }
             "Album artwork"->AdvancedElements.artworkColor(Music.art(Music.controller(c)))?.let{QuickStyles.color(p,it)}?:p
-            "Scheduled design"->if(scheduled&&rule.alternate!=p.id)Store(c).presets().find{it.id==rule.alternate}?.copy(smart=SmartRule())?:p else p
+            "Scheduled design"->if(scheduled&&rule.alternate!=p.id)Store(c).presets().find{it.id==rule.alternate&&it.layers.none{l->l.kind in listOf("Checklist","HA control")}}?.copy(smart=SmartRule())?:p else p
             else->p
         }
     }
