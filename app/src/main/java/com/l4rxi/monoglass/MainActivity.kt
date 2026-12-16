@@ -194,6 +194,7 @@ class MainActivity:ComponentActivity(){
                 OutlinedButton(enabled=!busy,onClick={shareDesign(draft)},modifier=Modifier.fillMaxWidth()){Text("Share design with assets")}
                 OutlinedButton(onClick={export.launch("MonoGlass-"+draft.type+".json")},modifier=Modifier.fillMaxWidth()){Text("Export preset")}
                 }
+                SmartRulePanel(draft){draft=it}
                 if(widgetId<0)TextButton(onClick={manual()}){Text("Need help adding?")}
             }
             if(notice.isNotEmpty())Text(notice,color=MaterialTheme.colorScheme.onSurface,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface,RoundedCornerShape(12.dp)).padding(12.dp))
