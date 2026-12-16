@@ -134,14 +134,14 @@ open class MainActivity:ComponentActivity(){
             if(!editing){Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).alpha(contentAlpha),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(page=="Create"){
-                    Text("Start with a widget",fontSize=23.sp,fontWeight=FontWeight.SemiBold)
+                    Text("Start with a widget",modifier=Modifier.testTag("create_page"),fontSize=23.sp,fontWeight=FontWeight.SemiBold)
                     Text("Choose a widget type. You can change the look without building layers.",color=Soft,fontSize=13.sp)
                     unfinished?.let{p->Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.fillMaxWidth().padding(12.dp)){Text("Continue editing",fontWeight=FontWeight.SemiBold);Text(p.name,color=Soft);Row{TextButton(onClick={draft=p;screen="editor"}){Text("Resume")};TextButton(onClick={store.clearUnfinished(p.id);unfinished=null}){Text("Discard draft")}}}}}
                     Preset.types.filter{it!="Custom"}.chunked(columns).forEach{ row->Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.fillMaxWidth()){row.forEach{type->Card(onClick={draft=StudioThemes.apply(newPreset(type),theme);screen="editor"},modifier=Modifier.weight(1f).testTag("create_"+type),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(symbol(type),fontSize=26.sp);Text(type,fontWeight=FontWeight.Medium);Text("Customize",fontSize=12.sp,color=Soft)}}};repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
                     OutlinedButton(onClick={draft=newPreset("Custom");screen="editor"},modifier=Modifier.fillMaxWidth()){Text("Start from scratch · Advanced canvas")}
                 }
                 if(page=="Gallery"){
-                    Text("Make it yours",fontSize=25.sp,fontWeight=FontWeight.SemiBold)
+                    Text("Make it yours",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
                     Text("Choose a ready-made widget, personalize it, then add it to your home screen.",fontSize=14.sp,color=Soft)
                     Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
                     unfinished?.let{p->OutlinedButton(onClick={draft=p;screen="editor"},modifier=Modifier.fillMaxWidth()){Text("Continue editing · "+p.name)}}
@@ -156,7 +156,7 @@ open class MainActivity:ComponentActivity(){
                     };repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
                 }
                 if(page=="Library"){
-                    Row(verticalAlignment=Alignment.CenterVertically){Text("My widgets",fontSize=21.sp,modifier=Modifier.weight(1f));TextButton(onClick={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Text("JSON")};TextButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))}){Text("Import")}}
+                    Row(verticalAlignment=Alignment.CenterVertically){Text("My widgets",fontSize=21.sp,modifier=Modifier.weight(1f).testTag("library_page"));TextButton(onClick={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Text("JSON")};TextButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))}){Text("Import")}}
                     val folders=saved.map{it.folder}.distinct().sorted()
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=folderFilter==null,onClick={folderFilter=null},label={Text("All")});folders.forEach{f->FilterChip(selected=folderFilter==f,onClick={folderFilter=f},label={Text(f.ifBlank{"Unfiled"})})}}
                     val visible=saved.filter{folderFilter==null||it.folder==folderFilter}
@@ -191,7 +191,7 @@ open class MainActivity:ComponentActivity(){
             }}else{
                 AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
                 if(configuring&&saved.isNotEmpty()){Text("Use a saved preset",color=Soft);Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){saved.forEach{p->AssistChip(onClick={draft=p},label={Text(p.name)})}}}
-                Text("Customize "+draft.type.lowercase(),fontSize=23.sp,fontWeight=FontWeight.SemiBold)
+                Text("Customize "+draft.type.lowercase(),modifier=Modifier.testTag("basic_editor_page"),fontSize=23.sp,fontWeight=FontWeight.SemiBold)
                 if(configuring){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){Preset.types.forEach{t->FilterChip(selected=draft.type==t,onClick={draft=newPreset(t)},label={Text(t)})}}}
                 Text("LIVE PREVIEW",fontSize=11.sp,letterSpacing=2.sp,color=Soft)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={previewSize=sz},label={Text(sz)})}}
