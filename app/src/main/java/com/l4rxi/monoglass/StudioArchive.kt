@@ -19,7 +19,7 @@ object StudioArchive {
     private fun assets(p:Preset)=buildList {
         add(p.photo);p.layers.forEach{l->add(l.photo);add(l.iconFile);add(l.fontFile);add(l.gifFile);addAll(l.photos)}
     }.filter{it.matches(safeName)}.distinct()
-    fun shareCopy(p:Preset)=p.copy(folder="",layers=p.layers.map{l->l.copy(latitude="",longitude="",url="",value=if(l.kind=="HA control")"" else l.value,action=if(l.action in listOf("Home Assistant","Open URL"))"None" else l.action)}).let{if(it.type=="Weather")it.copy(title="",subtitle="")else it}
+    fun shareCopy(p:Preset)=p.copy(folder="",smart=if(p.smart.mode=="Scheduled design")SmartRule()else p.smart,layers=p.layers.map{l->l.copy(latitude="",longitude="",url="",value=if(l.kind=="HA control")"" else l.value,action=if(l.action in listOf("Home Assistant","Open URL"))"None" else l.action)}).let{if(it.type=="Weather")it.copy(title="",subtitle="")else it}
     fun all(c:Context):List<Preset> {
         val store=Store(c)
         val saved=store.presets()
@@ -78,7 +78,8 @@ object StudioArchive {
                 }
             }
             fun asset(name:String)=remap[name].orEmpty()
-            val restored=designs.map{p->p.copy(id=UUID.randomUUID().toString(),photo=asset(p.photo),layers=p.layers.map{l->l.copy(photo=asset(l.photo),fontFile=asset(l.fontFile),iconFile=asset(l.iconFile),gifFile=asset(l.gifFile),photos=l.photos.mapNotNull{remap[it]})})}
+            val ids=designs.associate{it.id to UUID.randomUUID().toString()}
+            val restored=designs.map{p->p.copy(id=ids.getValue(p.id),smart=if(p.smart.mode=="Scheduled design")p.smart.copy(alternate=ids[p.smart.alternate].orEmpty())else p.smart,photo=asset(p.photo),layers=p.layers.map{l->l.copy(photo=asset(l.photo),fontFile=asset(l.fontFile),iconFile=asset(l.iconFile),gifFile=asset(l.gifFile),photos=l.photos.mapNotNull{remap[it]})})}
             return Restored(restored,header.optString("theme").takeIf{it in StudioThemes.names})
         }catch(e:Exception){moved.forEach{it.delete()};throw e}finally{temp.deleteRecursively()}
     }
