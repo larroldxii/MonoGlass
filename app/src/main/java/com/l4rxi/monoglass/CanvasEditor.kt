@@ -103,7 +103,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSimple:()->Unit, onChange:(Pres
     val height=when(previewSize){"Small"->140;"Wide"->150;"Large"->300;else->220}
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().background(MaterialTheme.colorScheme.background).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        TextButton(onClick=onBack){Text("‹ Back")}
+        TextButton(onClick=onBack){Text("‹ Studio")}
         Column(Modifier.weight(1f)){Text("Advanced editor",fontSize=17.sp,fontWeight=FontWeight.SemiBold);Text(p.name,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary,maxLines=1)}
         TextButton(onClick={fullPreview=true}){Text("Preview")}
         TextButton(onClick=onSimple){Text("Simple")}
