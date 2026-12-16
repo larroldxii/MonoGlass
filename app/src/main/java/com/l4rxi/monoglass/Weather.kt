@@ -49,7 +49,7 @@ object Weather {
     }
     fun update(c:Context){
         val store=Store(c);val ids=GlassWidget.ids(c);val locations=mutableSetOf<Pair<String,String>>()
-        ids.forEach{id->store.widget(id)?.let{p->if(p.type=="Weather")locations.add(p.title to p.subtitle);if(p.type=="Custom")p.layers.filter{it.kind=="Weather"&&!it.hidden}.forEach{locations.add(it.latitude to it.longitude)}}}
+        ids.forEach{id->store.widget(id)?.let{SmartRules.effective(c,it)}?.let{p->if(p.type=="Weather")locations.add(p.title to p.subtitle);if(p.type=="Custom")p.layers.filter{it.kind=="Weather"&&!it.hidden}.forEach{locations.add(it.latitude to it.longitude)}}}
         locations.take(24).forEach{(lat,lon)->runCatching{fetch(c,lat,lon)}}
         ids.forEach{runCatching{GlassWidget.render(c,it)}}
     }
