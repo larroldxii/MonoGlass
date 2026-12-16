@@ -98,6 +98,7 @@ class MainActivity:ComponentActivity(){
             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){
                 if(screen=="editor"&&widgetId<0)TextButton(onClick={if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft};screen="home"}){Text("‹ Home")}
                 Column(Modifier.weight(1f).padding(vertical=8.dp)){Text(if(screen=="editor")"Customize" else "MonoGlass",fontSize=28.sp,fontWeight=FontWeight.SemiBold);Text(if(screen=="editor")draft.name else "YOUR HOME, YOUR STYLE",fontSize=11.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.secondary)}
+                if(screen=="home"){OutlinedButton(onClick={libraryTab=if(libraryTab=="Settings")"Gallery" else "Settings"},contentPadding=PaddingValues(horizontal=12.dp,vertical=8.dp)){Text(if(libraryTab=="Settings")"Explore" else "Settings")}}
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).alpha(contentAlpha),verticalArrangement=Arrangement.spacedBy(12.dp)){
             if(screen=="home"){
@@ -200,7 +201,7 @@ class MainActivity:ComponentActivity(){
             if(notice.isNotEmpty())Text(notice,color=MaterialTheme.colorScheme.onSurface,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface,RoundedCornerShape(12.dp)).padding(12.dp))
             Spacer(Modifier.height(8.dp))
             }
-            if(screen=="home"){NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp){listOf(Triple("Gallery","Explore","Search"),Triple("Library","My widgets","Folder"),Triple("Create","Create","Plus"),Triple("Settings","Settings","Settings")).forEach{(key,title,glyph)->NavigationBarItem(selected=libraryTab==key,onClick={libraryTab=key},icon={StudioIcons.bitmap(glyph)?.let{Image(it.asImageBitmap(),null,modifier=Modifier.size(23.dp),colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(if(libraryTab==key)MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant))}},label={Text(title,fontSize=11.sp)})}}}
+            if(screen=="home"){NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0)){listOf(Triple("Gallery","Explore","Search"),Triple("Library","My widgets","Folder"),Triple("Create","Create","Plus"),Triple("Settings","Settings","Settings")).forEach{(key,title,glyph)->NavigationBarItem(selected=libraryTab==key,onClick={libraryTab=key},icon={StudioIcons.bitmap(glyph)?.let{Image(it.asImageBitmap(),null,modifier=Modifier.size(23.dp),colorFilter=androidx.compose.ui.graphics.ColorFilter.tint(if(libraryTab==key)MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant))}},label={Text(title,fontSize=11.sp)})}}}
             if(screen=="editor"){
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
