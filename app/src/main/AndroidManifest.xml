@@ -7,9 +7,13 @@
     <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
     <application android:theme="@style/AppTheme" android:label="MonoGlass" android:icon="@drawable/logo" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
         </activity>
+        <activity android:name=".StudioHomeActivity" android:exported="true" android:taskAffinity="com.l4rxi.monoglass.studio" android:launchMode="singleTask">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/studio_shortcuts"/>
+        </activity>
+        <activity android:name=".StudioSettingsActivity" android:exported="true"/>
         <activity android:name=".WidgetEditorActivity" android:exported="true" android:taskAffinity="com.l4rxi.monoglass.widgetEditor" android:excludeFromRecents="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter></activity>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.designs" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths"/></provider>
         <activity android:name=".HomeAssistantActivity" android:exported="false"/>
