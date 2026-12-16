@@ -77,4 +77,24 @@ class StudioRegressionTest {
         j.put("prerelease",true)
         assertTrue(runCatching{AppUpdater.parse(j)}.isFailure)
     }
+
+    @Test fun smartSchedulesCrossMidnightAndExcludeEnd(){
+        assertTrue(SmartRules.inRange(23,18,7));assertTrue(SmartRules.inRange(3,18,7));assertFalse(SmartRules.inRange(7,18,7));assertFalse(SmartRules.inRange(12,18,7));assertTrue(SmartRules.inRange(10,8,12));assertFalse(SmartRules.inRange(12,8,12));assertFalse(SmartRules.inRange(12,12,12))
+    }
+    @Test fun smartRuleRoundTrip(){
+        val p=Preset(type="Custom",smart=SmartRule(mode="Low battery",threshold=35,style="Soft glow"))
+        assertEquals(p,Preset.parse(JSONObject(p.json().toString())))
+        val r=SmartRule.parse(JSONObject("""{"mode":"Time range","start":99,"end":-1,"threshold":2}"""))
+        assertEquals(23,r.start);assertEquals(0,r.end);assertEquals(5,r.threshold)
+    }
+    @Test fun checklistTogglesOnlySelectedRow(){
+        val tasks="[ ] One\n[ ] Two\n[x] Three"
+        assertEquals("[ ] One\n[x] Two\n[x] Three",UtilityElements.toggle(tasks,1))
+        assertEquals("[ ] One\n[ ] Two\n[ ] Three",UtilityElements.toggle(tasks,2))
+        assertEquals(tasks,UtilityElements.toggle(tasks,99))
+    }
+    @Test fun scheduledShareDoesNotReferenceOtherLocalDesign(){
+        val p=Preset(smart=SmartRule(mode="Scheduled design",alternate="another-local-id"))
+        assertEquals("Off",StudioArchive.shareCopy(p).smart.mode)
+    }
 }
