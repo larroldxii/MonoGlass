@@ -23,7 +23,7 @@ object UtilityElements {
     fun toggle(value:String,index:Int):String {
         val items=tasks(value).toMutableList();if(index !in items.indices)return value
         val row=items[index];items[index]=if(row.startsWith("[x] "))"[ ] "+row.drop(4)else "[x] "+row.removePrefix("[ ] ")
-        return items.joinToString("\n").take(250)
+        val updated=items.joinToString("\n");return if(updated.length<=250)updated else value
     }
     fun agenda(ctx:Context):List<String> {
         if(ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)return listOf("Allow calendar access")
@@ -41,7 +41,7 @@ object UtilityElements {
         return runCatching{val now=System.currentTimeMillis();val start=LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();val manager=requireNotNull(ctx.getSystemService(UsageStatsManager::class.java));val stats=manager.queryAndAggregateUsageStats(start,now);val mins=stats.values.sumOf{it.totalTimeInForeground}/60000; (mins/60).toString()+"h "+(mins%60)+"m"}.getOrDefault("Unavailable")
     }
     fun network(ctx:Context):String=runCatching{
-        val m=requireNotNull(ctx.getSystemService(ConnectivityManager::class.java));val cap=m.getNetworkCapabilities(m.activeNetwork)?:return "Offline"
+        val m=requireNotNull(ctx.getSystemService(ConnectivityManager::class.java));val cap=m.getNetworkCapabilities(m.activeNetwork)?:return@runCatching "Offline"
         val name=when{cap.hasTransport(NetworkCapabilities.TRANSPORT_VPN)->"VPN";cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)->"Wi-Fi";cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)->"Mobile data";cap.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)->"Ethernet";else->"Connected"}
         name+if(cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))" · Online" else " · No internet"
     }.getOrDefault("Unavailable")
