@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -21,10 +22,11 @@ import androidx.compose.ui.unit.sp
 // One navigation strip shared by the gallery, all editor modes and Settings.
 // It is measured outside the scrollable page, with insets handled by the parent.
 @Composable fun StudioNavigation(selected:String,onNavigate:(String)->Unit){
+    val width=LocalConfiguration.current.screenWidthDp
     Surface(color=MaterialTheme.colorScheme.surface,tonalElevation=2.dp,modifier=Modifier.fillMaxWidth().testTag("studio_navigation")){
         Column{
             HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth().height(62.dp).selectableGroup(),horizontalArrangement=Arrangement.SpaceEvenly){
+            Row(Modifier.fillMaxWidth().padding(horizontal=if(width>=1000)120.dp else if(width>=600)44.dp else 0.dp).height(62.dp).selectableGroup(),horizontalArrangement=Arrangement.SpaceEvenly){
                 listOf(Triple("Gallery","Explore","Search"),Triple("Library","Widgets","Folder"),Triple("Create","Create","Plus"),Triple("Settings","Settings","Settings")).forEach{(page,label,glyph)->
                     val active=selected==page
                     val color=if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
