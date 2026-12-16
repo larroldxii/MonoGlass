@@ -5,12 +5,12 @@ import androidx.compose.ui.graphics.Color
 import java.util.UUID
 
 object StudioThemes {
-    val names=listOf("Obsidian","Graphite","Midnight","Warm glass")
+    val names=listOf("Obsidian","Graphite","Midnight","Warm glass","AMOLED","Light")
     fun accent(name:String)=when(name){"Graphite"->"#BFC5CD";"Midnight"->"#A9C7F3";"Warm glass"->"#E6C8AB";else->"#F0F0F2"}
-    fun scheme(name:String)=darkColorScheme(
+    fun scheme(name:String)=if(name=="Light")lightColorScheme(primary=Color(0xFF303039),onPrimary=Color.White,background=Color(0xFFF4F4F6),surface=Color(0xFFFFFFFF),onBackground=Color(0xFF151519),onSurface=Color(0xFF151519),secondary=Color(0xFF55555F),surfaceVariant=Color(0xFFE4E4EA),onSurfaceVariant=Color(0xFF34343E),outline=Color(0xFF77777E)) else darkColorScheme(
         primary=Color(android.graphics.Color.parseColor(accent(name))),onPrimary=Color(0xFF101012),
-        background=when(name){"Midnight"->Color(0xFF10141D);"Warm glass"->Color(0xFF191411);"Graphite"->Color(0xFF1B1B1E);else->Color(0xFF101012)},
-        surface=when(name){"Midnight"->Color(0xFF1B2331);"Warm glass"->Color(0xFF29211D);else->Color(0xFF202024)},
+        background=when(name){"AMOLED"->Color.Black;"Midnight"->Color(0xFF10141D);"Warm glass"->Color(0xFF191411);"Graphite"->Color(0xFF1B1B1E);else->Color(0xFF101012)},
+        surface=when(name){"AMOLED"->Color(0xFF131315);"Midnight"->Color(0xFF1B2331);"Warm glass"->Color(0xFF29211D);else->Color(0xFF202024)},
         onBackground=Color(0xFFF0F0F2),onSurface=Color(0xFFF0F0F2),secondary=Color(0xFFAAAAAF),outline=Color(0xFF66666C))
     fun apply(p:Preset,name:String):Preset {
         val c=accent(name)
