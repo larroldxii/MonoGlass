@@ -83,8 +83,8 @@ object AppUpdater {
             val hash=MessageDigest.getInstance("SHA-256");var total=0L;var last=0L
             connection.inputStream.use{input->temp.outputStream().use{out->val buf=ByteArray(65536);while(true){currentCoroutineContext().ensureActive();val n=input.read(buf);if(n<0)break;total+=n;require(total<=r.size&&total<=MAX){"Download exceeds expected size"};out.write(buf,0,n);hash.update(buf,0,n);if(total-last>=262144){last=total;progress(total.toFloat()/r.size)}}}}
             require(total==r.size){"Incomplete download"};if(r.digest!=null)require(hex(hash.digest())==r.digest){"APK checksum mismatch"}
-            verify(c,temp,r)
-            require(temp.renameTo(dest)){"Cannot save verified APK"}
+            require(temp.renameTo(dest)){"Cannot save downloaded APK"}
+            try{verify(c,dest,r)}catch(e:Exception){dest.delete();throw e}
             progress(1f);dest
         }finally{connection.disconnect();temp.delete()}
     }
