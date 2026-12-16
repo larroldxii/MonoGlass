@@ -54,6 +54,27 @@ object StudioLibrary {
         Design("Vinyl player","Circular album artwork and music controls","Music",true){
             design("Vinyl player",listOf(layer("Album art",.05f,.09f,.35f,.82f).copy(mask="Circle",spin=true,outline=1,outlineColor="#999999"),layer("Track title",.44f,.12f,.51f,.22f,17,bold=true),layer("Artist",.44f,.35f,.51f,.18f,13,color="#BBBBBB"),layer("Progress",.44f,.56f,.51f,.10f).copy(progressStyle="Dot"),layer("Previous",.44f,.71f,.15f,.21f,18,align="Center"),layer("Play / pause",.62f,.71f,.15f,.21f,18,align="Center"),layer("Next",.80f,.71f,.15f,.21f,18,align="Center"))).copy(highlight=20,innerShade=35)
         },
+        Design("Daily dashboard","Battery, temperature, RAM and connection","System",true){
+            design("Daily dashboard",listOf(layer("Battery",.05f,.08f,.42f,.38f,30,bold=true),layer("System info",.52f,.08f,.43f,.38f,19,option="Battery temperature"),layer("System info",.05f,.53f,.90f,.18f,14,option="RAM used"),layer("Network",.05f,.76f,.90f,.17f,14)))
+        },
+        Design("Upcoming agenda","Next events from your Android calendar","Calendar",false){
+            design("Upcoming agenda",listOf(layer("Text",.05f,.04f,.90f,.16f,18,"UP NEXT",bold=true),layer("Agenda",.05f,.23f,.90f,.71f,15,option="Calendar")))
+        },
+        Design("Today's checklist","Tap tasks to mark them complete","Productivity",false){
+            design("Today's checklist",listOf(layer("Text",.06f,.05f,.88f,.17f,20,"TO DO",bold=true),layer("Checklist",.06f,.25f,.88f,.68f,18,"[ ] First task\n[ ] Second task\n[ ] Third task")))
+        },
+        Design("Across the world","Live clocks in three time zones","Clock",true){
+            design("Across the world",listOf(layer("Text",.04f,.12f,.28f,.22f,12,"CHICAGO",align="Center"),layer("Text",.36f,.12f,.28f,.22f,12,"LONDON",align="Center"),layer("Text",.68f,.12f,.28f,.22f,12,"TOKYO",align="Center"),layer("World clock",.04f,.36f,.28f,.50f,25,option="America/Chicago",align="Center"),layer("World clock",.36f,.36f,.28f,.50f,25,option="Europe/London",align="Center"),layer("World clock",.68f,.36f,.28f,.50f,25,option="Asia/Tokyo",align="Center")))
+        },
+        Design("Photo mosaic","A grid of up to six images","Photo",false){
+            design("Photo mosaic",listOf(layer("Photo collage",.03f,.03f,.94f,.94f)))
+        },
+        Design("Usage today","Approximate daily foreground app usage","System",true){
+            design("Usage today",listOf(layer("Text",.06f,.08f,.88f,.22f,13,"APP USAGE TODAY"),layer("Screen time",.06f,.34f,.88f,.52f,32,bold=true)))
+        },
+        Design("Quick controls","Open Wi-Fi, Bluetooth and display settings","System",true){
+            design("Quick controls",listOf(layer("Settings shortcut",.05f,.12f,.28f,.76f,14,option="Wi-Fi",align="Center").copy(label="Wi-Fi"),layer("Settings shortcut",.36f,.12f,.28f,.76f,14,option="Bluetooth",align="Center").copy(label="Bluetooth"),layer("Settings shortcut",.67f,.12f,.28f,.76f,14,option="Display",align="Center").copy(label="Display")))
+        },
         Design("Home controls","Two configurable smart-home actions","Home",true){
             design("Home controls",listOf(layer("HA control",.04f,.12f,.44f,.76f,16,"light.example",option="Toggle light",align="Center").copy(label="Lights"),layer("HA control",.52f,.12f,.44f,.76f,16,"switch.example",option="Toggle switch",align="Center").copy(label="Switch")))
         }
