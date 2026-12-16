@@ -69,6 +69,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSimple:()->Unit, onChange:(Pres
     fun replace(layer:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==layer.id)layer.fitted()else it}))}
     fun checkpoint(){history=(history+current).takeLast(40);redo=emptyList()}
     fun edit(layer:CanvasLayer){checkpoint();replace(layer)}
+    val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->assetNotice=if(granted)"Calendar connected" else "Calendar access denied";Weather.refreshAll(context)}
     val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){val layer=current.layers.find{it.id==photoTarget};if(layer!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(layer.copy(photo=it))}}}
     fun choose(l:CanvasLayer){
         val live=current.layers.find{it.id==l.id}?:return;haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);val ids=if(live.group.isBlank())setOf(live.id)else current.layers.filter{it.group==live.group}.map{it.id}.toSet()
@@ -83,7 +84,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSimple:()->Unit, onChange:(Pres
     val slidePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->
         val layer=current.layers.find{it.id==assetTarget}
         if(layer!=null&&uris.isNotEmpty()){
-            val copied=uris.take(20-layer.photos.size).mapNotNull{uri->runCatching{store.copyPhoto(uri)}.getOrNull()}
+            val copied=uris.take(((if(layer.kind=="Photo collage")6 else 20)-layer.photos.size).coerceAtLeast(0)).mapNotNull{uri->runCatching{store.copyPhoto(uri)}.getOrNull()}
             if(copied.isNotEmpty()){edit(layer.copy(photos=(layer.photos+copied).take(20)));assetNotice="Added "+copied.size+" photos"}else assetNotice="No photos added"
         }
     }
@@ -239,6 +240,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSimple:()->Unit, onChange:(Pres
         if(active.kind=="Photo")OutlinedButton(onClick={photoTarget=active.id;photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose image")}
         if(active.kind=="GIF"){OutlinedButton(onClick={assetTarget=active.id;gifPicker.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text("Import animated GIF")};Text("Animated editor preview only. Home screen displays the first frame.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
         if(active.kind=="Music bars")Text("Decorative playback animation, not a measured audio waveform. Home screen displays static bars.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+        if(active.kind=="World clock"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.zones.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o.substringAfterLast('/').replace('_',' '))})}}}
+        if(active.kind=="Agenda")OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
+        if(active.kind=="Checklist"){OutlinedTextField(active.value,{replace(active.copy(value=it.take(250),rotation=0))},label={Text("Tasks · one per line")},modifier=Modifier.fillMaxWidth());Text("Tap rows on your installed widget to check off tasks.",fontSize=12.sp)}
+        if(active.kind=="Screen time")OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")}
+        if(active.kind=="Settings shortcut")Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.shortcuts.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o)})}}
         if(active.kind=="Countdown"){
             OutlinedTextField(active.value,{replace(active.copy(value=it.take(10)))},label={Text("Target date · YYYY-MM-DD")},singleLine=true,modifier=Modifier.fillMaxWidth())
             Text(AdvancedElements.countdown(active.value),color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
@@ -260,9 +266,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSimple:()->Unit, onChange:(Pres
             OutlinedButton(onClick={assetNotice="Fetching weather…";Weather.request(context,active){ok->assetNotice=if(ok)"Weather updated"else "Weather unavailable. Check coordinates and connection."}},modifier=Modifier.fillMaxWidth()){Text("Fetch weather")}
             Text("US units · coordinates are sent to Open-Meteo. Cached forecasts refresh periodically.",color=MaterialTheme.colorScheme.secondary,fontSize=12.sp)
         }
-        if(active.kind=="Slideshow"){
-            OutlinedButton(enabled=active.photos.size<20,onClick={assetTarget=active.id;slidePicker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Add photos (${active.photos.size}/20)")}
-            LayerSlider("Interval · minutes",active.interval,15..120,true,{replace(active.copy(interval=it))},{checkpoint()})
+        if(active.kind in listOf("Slideshow","Photo collage")){
+            OutlinedButton(enabled=active.photos.size<(if(active.kind=="Photo collage")6 else 20),onClick={assetTarget=active.id;slidePicker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Add photos ("+active.photos.size+"/"+(if(active.kind=="Photo collage")6 else 20)+")")}
+            if(active.kind=="Slideshow")LayerSlider("Interval · minutes",active.interval,15..120,true,{replace(active.copy(interval=it))},{checkpoint()})
             active.photos.forEachIndexed{index,name->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Photo "+(index+1),Modifier.weight(1f));TextButton(enabled=index>0,onClick={val list=active.photos.toMutableList();java.util.Collections.swap(list,index,index-1);edit(active.copy(photos=list))}){Text("↑")};TextButton(enabled=index<active.photos.lastIndex,onClick={val list=active.photos.toMutableList();java.util.Collections.swap(list,index,index+1);edit(active.copy(photos=list))}){Text("↓")};TextButton(onClick={edit(active.copy(photos=active.photos.filterIndexed{i,_->i!=index}))}){Text("Remove")}}}
             Text("Photos are stored locally; home-screen refreshes are approximate because Android schedules background work.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         }
@@ -284,7 +290,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSimple:()->Unit, onChange:(Pres
         TextButton(onClick={styleOpen=!styleOpen}){Text(if(styleOpen)"▾ Colors, text and effects" else "› Colors, text and effects")}
         if(styleOpen){
         if(active.kind!="Analog clock"&&active.kind!="Clock"&&active.kind!="Date"){Row(verticalAlignment=Alignment.CenterVertically){Text("Color from album artwork",Modifier.weight(1f));Switch(active.accent,{edit(active.copy(accent=it))})}}
-        if(active.kind !in listOf("Clock","Date","Analog clock")){LayerSlider("Rotation · degrees",active.rotation,-180..180,!active.locked,{replace(active.copy(rotation=it))},{checkpoint()});if(active.action!="None"&&active.rotation!=0)Text("Tap area remains rectangular and unrotated.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)}
+        if(active.kind !in listOf("Clock","Date","Analog clock","World clock","Checklist")){LayerSlider("Rotation · degrees",active.rotation,-180..180,!active.locked,{replace(active.copy(rotation=it))},{checkpoint()});if(active.action!="None"&&active.rotation!=0)Text("Tap area remains rectangular and unrotated.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)}
         if(active.kind !in listOf("Clock","Date","Analog clock","Calendar","Ring","Progress","Music bars","Photo","Album art","Slideshow","GIF","Icon","App shortcut")){
             LayerSlider("Shadow",active.shadow,0..24,true,{replace(active.copy(shadow=it))},{checkpoint()})
             LayerSlider("Glow",active.glow,0..24,true,{replace(active.copy(glow=it))},{checkpoint()})
@@ -360,6 +366,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSimple:()->Unit, onChange:(Pres
         OutlinedButton(onClick=onShare,modifier=Modifier.fillMaxWidth()){Text("Share design with assets")}
         OutlinedButton(onClick=onExport,modifier=Modifier.fillMaxWidth()){Text("Export layout JSON")}
         }
+        SmartRulePanel(p){checkpoint();changed(it)}
         if(!installed)TextButton(onClick=onManual){Text("Need help adding to home screen?")}
         Text("Share includes local images and fonts, but removes weather coordinates, URL actions and Home Assistant entity IDs. JSON exports contain settings only.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
     }
