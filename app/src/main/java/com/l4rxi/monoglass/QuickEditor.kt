@@ -31,7 +31,7 @@ object QuickStyles {
         else->p.copy(glassStyle="Glass",opacity=85,highlight=15,frost=0,innerShade=15,edgeGlow=0,border=12)
     }
     fun color(p:Preset,hex:String)=p.copy(color=hex,layers=p.layers.map{l->if(l.kind in listOf("Shape","Photo","Album art","Slideshow","GIF","App shortcut","Icon"))l else l.copy(color=hex,accent=false)})
-    fun needsSetup(l:CanvasLayer)=l.kind in listOf("Text","Photo","Countdown","Weather","Slideshow","GIF","App shortcut","HA control")
+    fun needsSetup(l:CanvasLayer)=l.kind in listOf("Text","Photo","Countdown","Weather","Slideshow","GIF","App shortcut","HA control","World clock","Agenda","Checklist","Screen time","Settings shortcut","Photo collage")
 }
 
 @Composable
@@ -49,7 +49,8 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
     fun update(l:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==l.id)l else it}))}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{store.copyPhoto(uri)}.onSuccess{update(l.copy(photo=it));message="Photo updated"}.onFailure{message="Could not open photo"}}}}
     val gif=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{AnimatedAssets.importGif(context,uri)}.onSuccess{update(l.copy(gifFile=it));message="GIF imported"}.onFailure{message="Choose an animated GIF up to 512×512 and 8 MB"}}}}
-    val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
+    val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->message=if(granted)"Calendar connected" else "Calendar access not granted";tick++;Weather.refreshAll(context)}
+    val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(if(l.kind=="Photo collage")6 else 20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
     LaunchedEffect(Unit){while(true){delay(3000);tick++}}
     val image=remember(p,tick,previewSize){val ratio=when(previewSize){"Small","Large"->1f;"Wide"->2.2f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f};val w=360;val h=(w/ratio).toInt().coerceIn(80,600);CanvasArt.render(context,p,w,h,1f)}
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -89,8 +90,13 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
                         "Text","Countdown"->OutlinedTextField(l.value,{update(l.copy(value=it.take(if(l.kind=="Countdown")10 else 250)))},label={Text(if(l.kind=="Countdown")"Date (YYYY-MM-DD)" else "Text")},modifier=Modifier.fillMaxWidth())
                         "Photo"->OutlinedButton(onClick={target=l.id;picker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text(if(l.photo.isEmpty())"Choose photo" else "Change photo")}
                         "GIF"->OutlinedButton(onClick={target=l.id;gif.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(if(l.gifFile.isEmpty())"Choose GIF" else "Change GIF")}
-                        "Slideshow"->OutlinedButton(onClick={target=l.id;slides.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photos ("+l.photos.size+")")}
+                        "Slideshow","Photo collage"->OutlinedButton(onClick={target=l.id;slides.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photos ("+l.photos.size+")")}
                         "App shortcut"->OutlinedButton(onClick={appTarget=l.id;appSearch=""},modifier=Modifier.fillMaxWidth()){Text(if(l.app.isBlank())"Choose app" else runCatching{context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(l.app,0)).toString()}.getOrDefault("Change app"))}
+                        "World clock"->{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.zones.forEach{zone->FilterChip(selected=l.option==zone,onClick={update(l.copy(option=zone))},label={Text(zone.substringAfterLast('/').replace('_',' '))})}}}
+                        "Agenda"->{OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")};Text("Upcoming events stay on this device.",fontSize=12.sp)}
+                        "Checklist"->{OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Tasks · one per line")},modifier=Modifier.fillMaxWidth());Text("Tap a task on the home screen to mark it done.",fontSize=12.sp)}
+                        "Screen time"->{OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")};Text("Approximate app foreground time today.",fontSize=12.sp)}
+                        "Settings shortcut"->{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.shortcuts.forEach{o->FilterChip(selected=l.option==o,onClick={update(l.copy(option=o))},label={Text(o)})}}}
                         "HA control"->{OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Entity ID")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={context.startActivity(Intent(context,HomeAssistantActivity::class.java).putExtra("settings",true))}){Text("Connect Home Assistant")};TextButton(onClick=onAdvanced){Text("Change smart-home action")}}
                         else->OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Configure "+l.kind)}
                     }
@@ -101,6 +107,7 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
                 if(visibilityOpen)p.layers.forEach{l->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(l.label,Modifier.weight(1f));Switch(checked=!l.hidden,onCheckedChange={update(l.copy(hidden=!it))})}}
                 OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Edit layout or add elements")}
             }
+            SmartRulePanel(p,onChange)
             if(message.isNotBlank())Text(message,fontSize=13.sp)
             if(more){OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},modifier=Modifier.fillMaxWidth());if(!installed)OutlinedButton(onClick=onManual,modifier=Modifier.fillMaxWidth()){Text("Add using home-screen widget picker")}}
             TextButton(onClick={more=!more}){Text(if(more)"Less options" else "More options")}
