@@ -40,7 +40,7 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
     val store=remember{Store(context)};val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState(onChange)
-    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()})"Content" else "Style")}
+    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Screen time","Photo collage","Settings shortcut","World clock")})"Content" else "Style")}
     var more by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by remember{mutableStateOf<String?>(null)};var appSearch by remember{mutableStateOf("")}
     var target by rememberSaveable{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
