@@ -55,7 +55,7 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
     val image=remember(p,tick,previewSize){val ratio=when(previewSize){"Small","Large"->1f;"Wide"->2.2f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f};val w=360;val h=(w/ratio).toInt().coerceIn(80,600);CanvasArt.render(context,p,w,h,1f)}
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick=onBack){Text("‹ Back")}
+            TextButton(onClick=onBack){Text("‹ Studio")}
             Column(Modifier.weight(1f)){Text("Customize",fontSize=21.sp,fontWeight=FontWeight.SemiBold);Text(p.name,maxLines=1,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
             TextButton(onClick=onAdvanced){Text("Advanced")}
         }
