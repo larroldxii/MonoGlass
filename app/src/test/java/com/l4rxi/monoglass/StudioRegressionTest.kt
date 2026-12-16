@@ -53,4 +53,28 @@ class StudioRegressionTest {
         assertEquals(l.copy(color="#A9C7F3"),colored.layers.first())
         assertEquals(original.id,colored.id)
     }
+
+    @Test fun resizePreservesOppositeCornerAndClamps(){
+        val l=CanvasLayer.create("Text").copy(x=.2f,y=.2f,width=.4f,height=.4f)
+        val result=CanvasGeometry.resize(l,-.1f,-.1f,true,true,false)
+        assertEquals(.1f,result.x,.001f);assertEquals(.1f,result.y,.001f)
+        assertEquals(.6f,result.x+result.width,.001f);assertEquals(.6f,result.y+result.height,.001f)
+        val clamped=CanvasGeometry.resize(l,2f,2f,false,false,true)
+        assertEquals(1f,clamped.x+clamped.width,.001f);assertEquals(1f,clamped.y+clamped.height,.001f)
+    }
+    @Test fun pasteStylePreservesContentAndGeometry(){
+        val l=CanvasLayer.create("Text").copy(value="Keep me",x=.2f,y=.2f,action="Open URL",url="https://example.com")
+        val source=CanvasLayer.create("Shape").copy(color="#123456",glow=12)
+        val result=CanvasGeometry.pasteStyle(l,source)
+        assertEquals(l.copy(color=source.color,glow=12),result)
+    }
+    @Test fun updaterAcceptsOnlyOfficialStableRelease(){
+        val j=JSONObject("""{"tag_name":"v0.1.100","assets":[{"name":"MonoGlass.apk","browser_download_url":"https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk","size":10000},{"name":"signing-certificate-sha256.txt"}]}""")
+        assertEquals(100L,AppUpdater.parse(j).code)
+        j.getJSONArray("assets").getJSONObject(0).put("browser_download_url","https://example.com/MonoGlass.apk")
+        assertTrue(runCatching{AppUpdater.parse(j)}.isFailure)
+        j.getJSONArray("assets").getJSONObject(0).put("browser_download_url","https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk")
+        j.put("prerelease",true)
+        assertTrue(runCatching{AppUpdater.parse(j)}.isFailure)
+    }
 }
