@@ -40,7 +40,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 @Composable
-fun CanvasEditor(p:Preset, previewSize:String, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String) {
+fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String) {
     val context=LocalContext.current;val store=remember{Store(context)};val haptic=LocalHapticFeedback.current
     var fullPreview by remember{mutableStateOf(false)};var copiedStyle by remember{mutableStateOf<CanvasLayer?>(null)};var gestureTransform by remember{mutableStateOf(false)}
     var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
@@ -104,6 +104,10 @@ fun CanvasEditor(p:Preset, previewSize:String, onSimple:()->Unit, onChange:(Pres
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().background(MaterialTheme.colorScheme.background).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick=onBack){Text("‹ Studio")}
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(onClick=onSettings){Text("Settings")}
+    }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Column(Modifier.weight(1f)){Text("Advanced editor",fontSize=17.sp,fontWeight=FontWeight.SemiBold);Text(p.name,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary,maxLines=1)}
         TextButton(onClick={fullPreview=true}){Text("Preview")}
         TextButton(onClick=onSimple){Text("Simple")}
