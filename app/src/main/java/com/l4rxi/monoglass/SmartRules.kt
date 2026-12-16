@@ -21,7 +21,7 @@ object SmartRules{
             "Time range"->if(scheduled)QuickStyles.apply(p,rule.style)else p
             "Low battery"->if((AdvancedElements.battery(c)?:101)<=rule.threshold)QuickStyles.apply(p,rule.style)else p
             "System theme"->{
-                val dark=c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES
+                val dark=(c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
                 val accent=if(android.os.Build.VERSION.SDK_INT>=31)runCatching{c.getColor(if(dark)android.R.color.system_accent1_200 else android.R.color.system_accent1_700)}.getOrNull()else null
                 val hex=accent?.let{String.format(java.util.Locale.ROOT,"#%06X",it and 0xffffff)}?:if(dark)"#FFFFFF" else "#D0D0D0"
                 QuickStyles.color(p,hex)
