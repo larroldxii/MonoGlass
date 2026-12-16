@@ -133,7 +133,7 @@ object CanvasArt {
     fun views(ctx:Context,id:Int,p:Preset,wdp:Int,hdp:Int):RemoteViews {
         val density=ctx.resources.displayMetrics.density;val scale=min(density,480f/max(wdp,hdp));val w=(wdp*scale).roundToInt().coerceAtLeast(1);val h=(hdp*scale).roundToInt().coerceAtLeast(1)
         val v=RemoteViews(ctx.packageName,R.layout.custom_widget);v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,w,h,scale,true))
-        val edit=Intent(ctx,MainActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("editing",true).setData(Uri.parse("monoglass://edit/$id"))
+        val edit=Intent(ctx,WidgetEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("editing",true).setData(Uri.parse("monoglass://edit/$id"))
         val editPending=PendingIntent.getActivity(ctx,id,edit,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         v.setOnClickPendingIntent(R.id.custom_root,editPending)
         v.removeAllViews(R.id.custom_layers)
