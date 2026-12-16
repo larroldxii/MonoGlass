@@ -42,7 +42,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState(onChange)
     var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Screen time","Photo collage","Settings shortcut","World clock")})"Content" else "Style")}
-    var more by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by remember{mutableStateOf<String?>(null)};var appSearch by remember{mutableStateOf("")}
+    var more by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by rememberSaveable{mutableStateOf<String?>(null)};var appSearch by rememberSaveable{mutableStateOf("")}
     var target by rememberSaveable{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
     val original=remember(p.id){p}
@@ -52,9 +52,10 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val gif=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{AnimatedAssets.importGif(context,uri)}.onSuccess{update(l.copy(gifFile=it));message="GIF imported"}.onFailure{message="Choose an animated GIF up to 512×512 and 8 MB"}}}}
     val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->message=if(granted)"Calendar connected" else "Calendar access not granted";tick++;Weather.refreshAll(context)}
     val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(if(l.kind=="Photo collage")6 else 20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
-    LaunchedEffect(Unit){while(true){delay(3000);tick++}}
-    val image=remember(p,tick,previewSize){val ratio=when(previewSize){"Small","Large"->1f;"Wide"->2.2f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f};val w=360;val h=(w/ratio).toInt().coerceIn(80,600);CanvasArt.render(context,p,w,h,1f)}
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    val foreground=foregroundPreview();val live=p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
+    LaunchedEffect(foreground,live){if(foreground&&live)while(true){delay(3000);tick++}}
+    val image=remember(p,tick,previewSize){val ratio=when(previewSize){"Small","Large"->1f;"Wide"->2.2f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f};val w=480;val h=(w/ratio).toInt().coerceIn(80,700);CanvasArt.render(context,p,w,h,1.3f)}
+    Column(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick=onBack){Text("‹ Studio")}
             Spacer(Modifier.weight(1f))
@@ -64,10 +65,11 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             Column(Modifier.weight(1f)){Text("Customize",fontSize=21.sp,fontWeight=FontWeight.SemiBold);Text(p.name,maxLines=1,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
             TextButton(onClick=onAdvanced){Text("Advanced")}
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF29292E))){Box(Modifier.fillMaxWidth().heightIn(max=240.dp).height(190.dp).padding(16.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),"Live widget preview",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}}
+        AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
+            Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF29292E))){BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),"Live widget preview",modifier=Modifier.fillMaxWidth().height((maxWidth*.72f).coerceIn(160.dp,340.dp)),contentScale=ContentScale.Fit)}}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Preview size",fontSize=13.sp,color=MaterialTheme.colorScheme.secondary);Text("Resize on home screen",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Small","Medium","Wide","Large").forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(when(s){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";else->"4×4"})})}}
+        },controls={
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 listOf("Style","Content").forEach{t->if(tab==t)Button(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}else OutlinedButton(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}}
             }
@@ -78,7 +80,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                     Card(onClick={changed(QuickStyles.apply(current,style));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)},modifier=Modifier.weight(1f)){Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Image(sample.asImageBitmap(),style,modifier=Modifier.fillMaxWidth().height(42.dp),contentScale=ContentScale.FillBounds);Text(style,fontSize=13.sp)}}
                 };repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
                 Text("Text and accent color",fontSize=14.sp,fontWeight=FontWeight.Medium)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("#FFFFFF","#BFC5CD","#A9C7F3","#E6C8AB","#C6E4CB").forEach{hex->Box(Modifier.size(42.dp).background(Color(android.graphics.Color.parseColor(hex)),RoundedCornerShape(12.dp)).border(if(p.color==hex)3.dp else 1.dp,if(p.color==hex)Color(0xFF80ADFF)else Color.Gray,RoundedCornerShape(12.dp)).clickable{changed(QuickStyles.color(current,hex))})}}
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("#FFFFFF","#BFC5CD","#A9C7F3","#E6C8AB","#C6E4CB").forEach{hex->Box(Modifier.size(42.dp).background(Color(android.graphics.Color.parseColor(hex)),RoundedCornerShape(12.dp)).border(if(p.color==hex)3.dp else 1.dp,if(p.color==hex)Color(0xFF80ADFF)else Color.Gray,RoundedCornerShape(12.dp)).clickable{changed(QuickStyles.color(current,hex))})}}
                 QuickSlider("Transparency",100-p.opacity,0..100){changed(current.copy(opacity=100-it,glassStyle=if(current.glassStyle=="Clear"&&it<100)"Glass" else current.glassStyle))}
                 QuickSlider("Rounded corners",p.radius,0..40){changed(current.copy(radius=it))}
                 Row{TextButton(onClick={changed(current.copy(glassStyle=original.glassStyle,opacity=original.opacity,radius=original.radius,border=original.border,highlight=original.highlight,frost=original.frost,innerShade=original.innerShade,edgeGlow=original.edgeGlow,glowColor=original.glowColor))}){Text("Reset background")};TextButton(onClick=onAdvanced){Text("More styling ›")}}
@@ -116,7 +118,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             if(message.isNotBlank())Text(message,fontSize=13.sp)
             if(more){OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},modifier=Modifier.fillMaxWidth());if(!installed)OutlinedButton(onClick=onManual,modifier=Modifier.fillMaxWidth()){Text("Add using home-screen widget picker")}}
             TextButton(onClick={more=!more}){Text(if(more)"Less options" else "More options")}
-        }
+        })
         if(notice.isNotBlank())Text(notice,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=4)
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
