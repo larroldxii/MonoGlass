@@ -37,13 +37,14 @@ object QuickStyles {
 @Composable
 fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->Unit,onAdvanced:()->Unit,onSize:(String)->Unit,onSave:()->Unit,onApply:()->Unit,onManual:()->Unit,installed:Boolean,notice:String){
     val context=LocalContext.current
-    val store=remember{Store(context)}
+    val store=remember{Store(context)};val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState(onChange)
     var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()})"Content" else "Style")}
     var more by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by remember{mutableStateOf<String?>(null)};var appSearch by remember{mutableStateOf("")}
     var target by rememberSaveable{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
+    val original=remember(p.id){p}
     var tick by remember{mutableIntStateOf(0)}
     fun update(l:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==l.id)l else it}))}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{store.copyPhoto(uri)}.onSuccess{update(l.copy(photo=it));message="Photo updated"}.onFailure{message="Could not open photo"}}}}
@@ -60,21 +61,21 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF29292E))){Box(Modifier.fillMaxWidth().heightIn(max=240.dp).height(190.dp).padding(16.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),"Live widget preview",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Preview size",fontSize=13.sp,color=MaterialTheme.colorScheme.secondary);Text("Resize on home screen",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Small","Medium","Wide","Large").forEach{s->FilterChip(selected=previewSize==s,onClick={onSize(s)},label={Text(s)})}}
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Small","Medium","Wide","Large").forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(when(s){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";else->"4×4"})})}}
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 listOf("Style","Content").forEach{t->if(tab==t)Button(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}else OutlinedButton(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}}
             }
             if(tab=="Style"){
-                Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(QuickStyles.apply(current,QuickStyles.names.random()));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
                 QuickStyles.names.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{style->
                     val sample=remember(style){GlassArt.background(180,75,1f,QuickStyles.apply(Preset(),style))}
-                    Card(onClick={changed(QuickStyles.apply(current,style))},modifier=Modifier.weight(1f)){Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Image(sample.asImageBitmap(),style,modifier=Modifier.fillMaxWidth().height(42.dp),contentScale=ContentScale.FillBounds);Text(style,fontSize=13.sp)}}
+                    Card(onClick={changed(QuickStyles.apply(current,style));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)},modifier=Modifier.weight(1f)){Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Image(sample.asImageBitmap(),style,modifier=Modifier.fillMaxWidth().height(42.dp),contentScale=ContentScale.FillBounds);Text(style,fontSize=13.sp)}}
                 };repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
                 Text("Text and accent color",fontSize=14.sp,fontWeight=FontWeight.Medium)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("#FFFFFF","#BFC5CD","#A9C7F3","#E6C8AB","#C6E4CB").forEach{hex->Box(Modifier.size(42.dp).background(Color(android.graphics.Color.parseColor(hex)),RoundedCornerShape(12.dp)).border(if(p.color==hex)3.dp else 1.dp,if(p.color==hex)Color(0xFF80ADFF)else Color.Gray,RoundedCornerShape(12.dp)).clickable{changed(QuickStyles.color(current,hex))})}}
                 QuickSlider("Transparency",100-p.opacity,0..100){changed(current.copy(opacity=100-it,glassStyle=if(current.glassStyle=="Clear"&&it<100)"Glass" else current.glassStyle))}
                 QuickSlider("Rounded corners",p.radius,0..40){changed(current.copy(radius=it))}
-                TextButton(onClick=onAdvanced){Text("More styling options ›")}
+                Row{TextButton(onClick={changed(current.copy(glassStyle=original.glassStyle,opacity=original.opacity,radius=original.radius,border=original.border,highlight=original.highlight,frost=original.frost,innerShade=original.innerShade,edgeGlow=original.edgeGlow,glowColor=original.glowColor))}){Text("Reset background")};TextButton(onClick=onAdvanced){Text("More styling ›")}}
             }else{
                 OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(p.layers.any{it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")}){
