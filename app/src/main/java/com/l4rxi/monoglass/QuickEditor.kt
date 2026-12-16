@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,7 +58,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick=onBack){Text("‹ Studio")}
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick=onSettings){Text("Settings")}
+            OutlinedButton(onClick=onSettings,modifier=Modifier.testTag("header_settings")){Text("Settings")}
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){Text("Customize",fontSize=21.sp,fontWeight=FontWeight.SemiBold);Text(p.name,maxLines=1,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
