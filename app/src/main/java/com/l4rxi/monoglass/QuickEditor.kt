@@ -35,7 +35,7 @@ object QuickStyles {
 }
 
 @Composable
-fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->Unit,onAdvanced:()->Unit,onSize:(String)->Unit,onSave:()->Unit,onApply:()->Unit,onManual:()->Unit,installed:Boolean,notice:String){
+fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset)->Unit,onBack:()->Unit,onAdvanced:()->Unit,onSize:(String)->Unit,onSave:()->Unit,onApply:()->Unit,onManual:()->Unit,installed:Boolean,notice:String){
     val context=LocalContext.current
     val store=remember{Store(context)};val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by rememberUpdatedState(p)
@@ -56,6 +56,10 @@ fun QuickEditor(p:Preset,previewSize:String,onChange:(Preset)->Unit,onBack:()->U
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick=onBack){Text("‹ Studio")}
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(onClick=onSettings){Text("Settings")}
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){Text("Customize",fontSize=21.sp,fontWeight=FontWeight.SemiBold);Text(p.name,maxLines=1,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
             TextButton(onClick=onAdvanced){Text("Advanced")}
         }
