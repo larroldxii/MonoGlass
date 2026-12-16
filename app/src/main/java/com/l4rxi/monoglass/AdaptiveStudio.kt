@@ -1,0 +1,61 @@
+package com.l4rxi.monoglass
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.util.LruCache
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+
+object StudioLayout {
+    fun split(width:Int,height:Int)=width>=600&&height>=320
+    fun columns(width:Int)=when{width>=1000->4;width>=600->3;else->2}
+    fun galleryHeight(width:Int)=when{width>=1000->210;width>=600->180;else->120}
+}
+
+@Composable fun foregroundPreview():Boolean{
+    val owner=LocalContext.current as? LifecycleOwner
+    var active by remember(owner){mutableStateOf(owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED)?:true)}
+    DisposableEffect(owner){
+        val observer=LifecycleEventObserver{_,_->active=owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED)?:true}
+        owner?.lifecycle?.addObserver(observer)
+        onDispose{owner?.lifecycle?.removeObserver(observer)}
+    }
+    return active
+}
+
+@Composable fun AdaptiveEditorBody(modifier:Modifier=Modifier,preview:@Composable ()->Unit,controls:@Composable ()->Unit){
+    val scroll=rememberScrollState()
+    BoxWithConstraints(modifier){
+        if(StudioLayout.split(maxWidth.value.toInt(),maxHeight.value.toInt())){
+            Row(Modifier.fillMaxSize().testTag("editor_split"),horizontalArrangement=Arrangement.spacedBy(16.dp)){
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){preview()}
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(10.dp)){controls()}
+            }
+        }else{
+            Column(Modifier.fillMaxSize().testTag("editor_compact").verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){preview();controls()}
+        }
+    }
+}
+
+// Gallery thumbnails are bounded and reused across page changes and display resizing.
+// They are snapshots, not live background rendering loops.
+object StudioThumbnails{
+    private val cache=object:LruCache<String,Bitmap>(8*1024*1024){
+        override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
+    }
+    fun get(context:Context,key:String,p:Preset,wide:Boolean):Bitmap{
+        cache.get(key)?.let{return it}
+        val image=CanvasArt.render(context,p,480,if(wide)240 else 400,1.4f)
+        cache.put(key,image)
+        return image
+    }
+}
