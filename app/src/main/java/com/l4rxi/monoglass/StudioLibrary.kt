@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 import java.util.UUID
 
 object StudioThemes {
-    val names=listOf("Obsidian","Graphite","Midnight","Warm glass","AMOLED","Light")
+    val names=listOf("Obsidian","Graphite","Midnight","Warm glass","AMOLED","Light","Follow system")
     fun accent(name:String)=when(name){"Graphite"->"#BFC5CD";"Midnight"->"#A9C7F3";"Warm glass"->"#E6C8AB";else->"#F0F0F2"}
     fun scheme(name:String)=if(name=="Light")lightColorScheme(primary=Color(0xFF303039),onPrimary=Color.White,background=Color(0xFFF4F4F6),surface=Color(0xFFFFFFFF),onBackground=Color(0xFF151519),onSurface=Color(0xFF151519),secondary=Color(0xFF55555F),surfaceVariant=Color(0xFFE4E4EA),onSurfaceVariant=Color(0xFF34343E),outline=Color(0xFF77777E)) else darkColorScheme(
         primary=Color(android.graphics.Color.parseColor(accent(name))),onPrimary=Color(0xFF101012),
@@ -78,5 +78,5 @@ object StudioLibrary {
         Design("Home controls","Two configurable smart-home actions","Home",true){
             design("Home controls",listOf(layer("HA control",.04f,.12f,.44f,.76f,16,"light.example",option="Toggle light",align="Center").copy(label="Lights"),layer("HA control",.52f,.12f,.44f,.76f,16,"switch.example",option="Toggle switch",align="Center").copy(label="Switch")))
         }
-    )
+    ) + CollectionsGallery.items
 }
