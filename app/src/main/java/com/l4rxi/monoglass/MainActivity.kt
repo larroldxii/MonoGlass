@@ -63,18 +63,18 @@ open class MainActivity:ComponentActivity(){
         // Only explicit studio shortcut destinations request a new route.
         if(intent.action==Intent.ACTION_MAIN&&intent.getStringExtra("studio_destination")?.let{it in listOf("Gallery","Library","Create")}==true)launcherRequest++
     }
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);StudioDiagnostics.install(applicationContext);val requestedId=if(this is StudioHomeActivity||this is StudioSettingsActivity||intent.action==Intent.ACTION_MAIN)AppWidgetManager.INVALID_APPWIDGET_ID else intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId>=0&&AppWidgetManager.getInstance(this).getAppWidgetInfo(requestedId)?.provider==ComponentName(this,GlassWidget::class.java))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{val store=remember{Store(this)};var theme by remember{mutableStateOf(store.theme())};MaterialTheme(colorScheme=StudioThemes.scheme(theme)){Surface(color=MaterialTheme.colorScheme.background,modifier=Modifier.fillMaxSize()){Studio(id,configuring,theme){theme=it;store.setTheme(it)}}}}}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);StudioDiagnostics.install(applicationContext);val requestedId=if(this is StudioHomeActivity||this is StudioSettingsActivity||intent.action==Intent.ACTION_MAIN)AppWidgetManager.INVALID_APPWIDGET_ID else intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId>AppWidgetManager.INVALID_APPWIDGET_ID&&AppWidgetManager.getInstance(this).getAppWidgetInfo(requestedId)?.provider==ComponentName(this,GlassWidget::class.java))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{val store=remember{Store(this)};var theme by remember{mutableStateOf(store.theme())};MaterialTheme(colorScheme=StudioThemes.scheme(theme)){Surface(color=MaterialTheme.colorScheme.background,modifier=Modifier.fillMaxSize()){Studio(id,configuring,theme){theme=it;store.setTheme(it)}}}}}
     @Composable private fun Studio(initialWidgetId:Int,initialConfiguring:Boolean,theme:String,onTheme:(String)->Unit){
         var widgetId by rememberSaveable(initialWidgetId){mutableIntStateOf(initialWidgetId)}
-        val configuring=initialConfiguring&&widgetId>=0
-        val store=remember{Store(this)}; var saved by remember{mutableStateOf(store.presets())}; var draft by androidx.compose.runtime.saveable.rememberSaveable(stateSaver=androidx.compose.runtime.saveable.Saver<Preset,String>(save={it.json().toString()},restore={Preset.parse(JSONObject(it))})){mutableStateOf(if(widgetId>=0)store.widget(widgetId)?: (if(configuring)store.pending() else null)?:Preset() else Preset())}; var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>=0)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by rememberSaveable{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")};val scope=rememberCoroutineScope();var busy by remember{mutableStateOf(false)};var folderFilter by rememberSaveable{mutableStateOf<String?>(null)};var folderTarget by remember{mutableStateOf<Preset?>(null)};var folderName by remember{mutableStateOf("")};var galleryCategory by rememberSaveable{mutableStateOf("All")};var libraryTab by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(intent.getStringExtra("studio_destination")?.takeIf{it in listOf("Gallery","Library","Create")}?: "Gallery")};var advancedMode by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(draft.type=="Custom"&&draft.layers.isEmpty())};var simpleMore by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(false)};var helpAdd by remember{mutableStateOf(false)};var leaveEditor by remember{mutableStateOf(false)};var leaveDestination by rememberSaveable{mutableStateOf("Gallery")};var settingsOpen by rememberSaveable{mutableStateOf(this is StudioSettingsActivity)};var cardMenu by remember{mutableStateOf<String?>(null)};var gallerySearch by rememberSaveable{mutableStateOf("")};var tutorial by remember{mutableStateOf(widgetId<0&&this !is StudioSettingsActivity&&!store.hasSeenTutorial())};var unfinished by remember{mutableStateOf(store.unfinished())};var diagnostics by remember{mutableStateOf(false)};var choosePreset by remember{mutableStateOf(configuring&&store.pending()==null&&saved.isNotEmpty())};val displayWidth=LocalConfiguration.current.screenWidthDp;val columns=StudioLayout.columns(displayWidth);val editorStates=rememberSaveableStateHolder()
+        val configuring=initialConfiguring&&widgetId>AppWidgetManager.INVALID_APPWIDGET_ID
+        val store=remember{Store(this)}; var saved by remember{mutableStateOf(store.presets())}; var draft by androidx.compose.runtime.saveable.rememberSaveable(stateSaver=androidx.compose.runtime.saveable.Saver<Preset,String>(save={it.json().toString()},restore={Preset.parse(JSONObject(it))})){mutableStateOf(if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID)store.widget(widgetId)?: (if(configuring)store.pending() else null)?:Preset() else Preset())}; var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by rememberSaveable{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")};val scope=rememberCoroutineScope();var busy by remember{mutableStateOf(false)};var folderFilter by rememberSaveable{mutableStateOf<String?>(null)};var folderTarget by remember{mutableStateOf<Preset?>(null)};var folderName by remember{mutableStateOf("")};var galleryCategory by rememberSaveable{mutableStateOf("All")};var libraryTab by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(intent.getStringExtra("studio_destination")?.takeIf{it in listOf("Gallery","Library","Create")}?: "Gallery")};var advancedMode by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(draft.type=="Custom"&&draft.layers.isEmpty())};var simpleMore by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(false)};var helpAdd by remember{mutableStateOf(false)};var leaveEditor by remember{mutableStateOf(false)};var leaveDestination by rememberSaveable{mutableStateOf("Gallery")};var settingsOpen by rememberSaveable{mutableStateOf(this is StudioSettingsActivity)};var cardMenu by remember{mutableStateOf<String?>(null)};var gallerySearch by rememberSaveable{mutableStateOf("")};var tutorial by remember{mutableStateOf(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID&&this !is StudioSettingsActivity&&!store.hasSeenTutorial())};var unfinished by remember{mutableStateOf(store.unfinished())};var diagnostics by remember{mutableStateOf(false)};var choosePreset by remember{mutableStateOf(configuring&&store.pending()==null&&saved.isNotEmpty())};val displayWidth=LocalConfiguration.current.screenWidthDp;val columns=StudioLayout.columns(displayWidth);val editorStates=rememberSaveableStateHolder()
         fun persistUnfinished(){
-            if(screen=="editor"&&widgetId<0){
+            if(screen=="editor"&&widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID){
                 if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft}
                 else{store.clearUnfinished(draft.id);unfinished=store.unfinished()}
             }
         }
-        LaunchedEffect(draft,screen,widgetId){if(screen=="editor"&&widgetId<0){delay(650);persistUnfinished()}}
+        LaunchedEffect(draft,screen,widgetId){if(screen=="editor"&&widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID){delay(650);persistUnfinished()}}
         // Flush an edit if the cover display handoff or backgrounding occurs before the debounce.
         val flushDraft by rememberUpdatedState(newValue={persistUnfinished()})
         DisposableEffect(lifecycle){
@@ -82,9 +82,9 @@ open class MainActivity:ComponentActivity(){
             lifecycle.addObserver(observer)
             onDispose{lifecycle.removeObserver(observer)}
         }
-        fun save(){store.save(draft);store.clearUnfinished(draft.id);unfinished=store.unfinished(); saved=store.presets(); if(widgetId>=0){store.bind(widgetId,draft);val rendered=runCatching{GlassWidget.render(this,widgetId)};if(rendered.isFailure){StudioDiagnostics.record(this,"Apply failed",rendered.exceptionOrNull());notice="Could not update this widget. Try Apply again or check widget placement diagnostics in Settings.";Toast.makeText(this,notice,Toast.LENGTH_LONG).show();return};StudioDiagnostics.record(this,"Widget update submitted");store.clearPending();Weather.refreshAll(this);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
+        fun save(){store.save(draft);store.clearUnfinished(draft.id);unfinished=store.unfinished(); saved=store.presets(); if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){store.bind(widgetId,draft);val rendered=runCatching{GlassWidget.render(this,widgetId)};if(rendered.isFailure){StudioDiagnostics.record(this,"Apply failed",rendered.exceptionOrNull());notice="Could not update this widget. Try Apply again or check widget placement diagnostics in Settings.";Toast.makeText(this,notice,Toast.LENGTH_LONG).show();return};StudioDiagnostics.record(this,"Widget update submitted");store.clearPending();Weather.refreshAll(this);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
         fun pin(){
-            if(configuring||widgetId>=0){save();return}
+            if(configuring||widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){save();return}
             store.save(draft);store.clearUnfinished(draft.id);unfinished=store.unfinished();saved=store.presets();store.setPending(draft)
             val m=AppWidgetManager.getInstance(this)
             if(!m.isRequestPinAppWidgetSupported){StudioDiagnostics.record(this,"Launcher does not support pinning");notice="Your launcher requires manual widget placement.";helpAdd=true;return}
@@ -116,14 +116,14 @@ open class MainActivity:ComponentActivity(){
                 finish()
                 return
             }
-            if(screen=="editor"&&widgetId<0&&store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft}
+            if(screen=="editor"&&widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID&&store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft}
             editorStates.removeState("simple:"+draft.id);editorStates.removeState("canvas:"+draft.id)
-            if(widgetId>=0){widgetId=-1;draft=Preset()}
+            if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){widgetId=AppWidgetManager.INVALID_APPWIDGET_ID;draft=Preset()}
             saved=store.presets();screen="home";settingsOpen=false;libraryTab=destination;notice="";choosePreset=false
         }
         fun openSettings(){settingsOpen=true}
         fun requestStudio(destination:String="Gallery"){
-            if(screen=="editor"&&widgetId>=0&&(configuring||store.widget(widgetId)!=draft)){
+            if(screen=="editor"&&widgetId>AppWidgetManager.INVALID_APPWIDGET_ID&&(configuring||store.widget(widgetId)!=draft)){
                 leaveDestination=destination;leaveEditor=true
             }else openStudio(destination)
         }
@@ -136,9 +136,9 @@ open class MainActivity:ComponentActivity(){
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()){
             Box(Modifier.weight(1f).fillMaxWidth()){
         if(editing&&draft.type=="Custom"&&!advancedMode){
-            editorStates.SaveableStateProvider("simple:"+draft.id){QuickEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onChange={draft=it},onBack={requestStudio()},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>=0,notice=notice)}
+            editorStates.SaveableStateProvider("simple:"+draft.id){QuickEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onChange={draft=it},onBack={requestStudio()},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=notice)}
         }else if(editing&&draft.type=="Custom"){
-            editorStates.SaveableStateProvider("canvas:"+draft.id){CanvasEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onSimple={advancedMode=false},onChange={draft=it},onBack={requestStudio()},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={manual()},onSize={previewSize=it},installed=widgetId>=0,notice=if(busy)"Working with design archive…" else notice)}
+            editorStates.SaveableStateProvider("canvas:"+draft.id){CanvasEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onSimple={advancedMode=false},onChange={draft=it},onBack={requestStudio()},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={manual()},onSize={previewSize=it},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=if(busy)"Working with design archive…" else notice)}
         }else{
         val scroll=rememberScrollState()
         var reveal by remember{mutableStateOf(false)}
@@ -252,15 +252,15 @@ open class MainActivity:ComponentActivity(){
                 OutlinedButton(onClick={export.launch("MonoGlass-"+draft.type+".json")},modifier=Modifier.fillMaxWidth()){Text("Export preset")}
                 }
                 SmartRulePanel(draft){draft=it}
-                if(widgetId<0)TextButton(onClick={manual()}){Text("Need help adding?")}
+                if(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID)TextButton(onClick={manual()}){Text("Need help adding?")}
                 if(notice.isNotEmpty())Text(notice,color=MaterialTheme.colorScheme.onSurface,fontSize=13.sp)
                 })
             }
             if(editing){
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    if(widgetId<0)OutlinedButton(onClick={save()}){Text("Save")}
-                    Button(onClick={pin()},modifier=Modifier.weight(1f)){Text(if(widgetId>=0)"Apply changes" else "Add to home screen")}
+                    if(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID)OutlinedButton(onClick={save()}){Text("Save")}
+                    Button(onClick={pin()},modifier=Modifier.weight(1f)){Text(if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID)"Apply changes" else "Add to home screen")}
                 }
             }
         }
