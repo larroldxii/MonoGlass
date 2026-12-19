@@ -135,6 +135,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         listOf("Small","Medium","Wide","Large","Custom").forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(when(sz){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";"Large"->"4×4";else->sz})})}
     }
     val inspectorScroll=rememberScrollState()
+    LaunchedEffect(tab,selected){inspectorScroll.scrollTo(0)}
     val canvasContent: @Composable (Modifier)->Unit = { modifier ->
     BoxWithConstraints(modifier.clipToBounds().background(Color(0xFF242428),RoundedCornerShape(12.dp)).pointerInput(panMode){awaitEachGesture{
         awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
@@ -254,7 +255,10 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     if(tab=="Properties"&&active==null)Text("Select a layer on the canvas or in Layers.",color=MaterialTheme.colorScheme.secondary)
     if(tab=="Properties"&&active!=null){
         Text(active.label,fontSize=20.sp,fontWeight=FontWeight.SemiBold)
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={styleOpen=true;geometryOpen=false}){Text("Style")};TextButton(onClick={geometryOpen=true;styleOpen=false},modifier=Modifier.testTag("layer_position")){Text("Position")};TextButton(onClick={copiedStyle=active;assetNotice="Style copied"}){Text("Copy style")};TextButton(enabled=copiedStyle!=null,onClick={copiedStyle?.let{edit(CanvasGeometry.pasteStyle(active,it));assetNotice="Style pasted"}}){Text("Paste style")}}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            OutlinedButton(onClick={styleOpen=true;geometryOpen=false},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=4.dp)){Text("Style")}
+            OutlinedButton(onClick={geometryOpen=true;styleOpen=false},modifier=Modifier.weight(1f).testTag("layer_position"),contentPadding=PaddingValues(horizontal=4.dp)){Text("Position")}
+        }
         if(geometryOpen){
         Text("Nudge · 0.5% per tap",fontSize=12.sp)
         Text("X "+(active.x*1000).roundToInt()/10f+"%   Y "+(active.y*1000).roundToInt()/10f+"%",modifier=Modifier.testTag("layer_coordinates"),fontSize=12.sp)
@@ -271,6 +275,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             }
         }
         }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){TextButton(onClick={copiedStyle=active;assetNotice="Style copied"}){Text("Copy style")};TextButton(enabled=copiedStyle!=null,onClick={copiedStyle?.let{edit(CanvasGeometry.pasteStyle(active,it));assetNotice="Style pasted"}}){Text("Paste style")}}
         Text("Tap or drag the element on the preview to reposition it.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         if(layerMore){OutlinedTextField(active.label,{replace(active.copy(label=it.take(80)))},label={Text("Layer name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
