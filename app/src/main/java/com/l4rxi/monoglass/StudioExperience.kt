@@ -68,14 +68,21 @@ internal fun studioColors(theme: String, accent: String): ColorScheme {
 @Composable internal fun AccentChooser(preferences: StudioPreferences, theme: String) {
     val name = preferences.accent
     Text("Accent · $name", style = MaterialTheme.typography.titleMedium)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        (listOf("Theme") + accents.keys).forEach { option ->
-            val tint = studioColors(theme, option).primary
-            Box(Modifier.size(48.dp).testTag("accent_$option")
-                .selectable(selected = name == option, role = Role.RadioButton) { preferences.choose(option) }
-                .semantics { contentDescription = "$option accent" }, contentAlignment = Alignment.Center) {
-                if (name == option) Box(Modifier.size(40.dp).border(2.dp, tint, CircleShape))
-                Box(Modifier.size(30.dp).background(tint, CircleShape))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = (maxWidth / 48.dp).toInt().coerceAtLeast(1)
+        Column {
+            (listOf("Theme") + accents.keys).chunked(columns).forEach { options ->
+                Row {
+                    options.forEach { option ->
+                        val tint = studioColors(theme, option).primary
+                        Box(Modifier.size(48.dp).testTag("accent_$option")
+                            .selectable(selected = name == option, role = Role.RadioButton) { preferences.choose(option) }
+                            .semantics { contentDescription = "$option accent" }, contentAlignment = Alignment.Center) {
+                            if (name == option) Box(Modifier.size(40.dp).border(2.dp, tint, CircleShape))
+                            Box(Modifier.size(30.dp).background(tint, CircleShape))
+                        }
+                    }
+                }
             }
         }
     }
