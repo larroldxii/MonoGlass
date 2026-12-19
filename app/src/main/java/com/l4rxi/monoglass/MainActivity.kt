@@ -57,7 +57,12 @@ private val palette=darkColorScheme(primary=White,onPrimary=Ink,background=Ink,o
 
 open class MainActivity:ComponentActivity(){
     private var launcherRequest by mutableIntStateOf(0)
-    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.action==Intent.ACTION_MAIN)launcherRequest++}
+    override fun onNewIntent(intent:Intent){
+        super.onNewIntent(intent);setIntent(intent)
+        // A normal launcher/display resume must not navigate away from an active draft.
+        // Only explicit studio shortcut destinations request a new route.
+        if(intent.action==Intent.ACTION_MAIN&&intent.getStringExtra("studio_destination")?.let{it in listOf("Gallery","Library","Create")}==true)launcherRequest++
+    }
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);StudioDiagnostics.install(applicationContext);val requestedId=if(this is StudioHomeActivity||this is StudioSettingsActivity||intent.action==Intent.ACTION_MAIN)AppWidgetManager.INVALID_APPWIDGET_ID else intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId>=0&&AppWidgetManager.getInstance(this).getAppWidgetInfo(requestedId)?.provider==ComponentName(this,GlassWidget::class.java))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{val store=remember{Store(this)};var theme by remember{mutableStateOf(store.theme())};MaterialTheme(colorScheme=StudioThemes.scheme(theme)){Surface(color=MaterialTheme.colorScheme.background,modifier=Modifier.fillMaxSize()){Studio(id,configuring,theme){theme=it;store.setTheme(it)}}}}}
     @Composable private fun Studio(initialWidgetId:Int,initialConfiguring:Boolean,theme:String,onTheme:(String)->Unit){
         var widgetId by rememberSaveable(initialWidgetId){mutableIntStateOf(initialWidgetId)}
