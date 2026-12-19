@@ -94,7 +94,31 @@ class GlassWidget: AppWidgetProvider() {
     }
 }
 class WidgetActions: BroadcastReceiver(){
-    override fun onReceive(c:Context,i:Intent){val action=i.getStringExtra("action")?:return;val id=i.getIntExtra("id",-1); if(action=="pin"){val widgetId=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);val presetId=i.getStringExtra("preset");val store=Store(c);if(widgetId in GlassWidget.ids(c) && store.claimPin(widgetId,i.getStringExtra("token"),presetId)!=null){runCatching{GlassWidget.render(c,widgetId)}.onSuccess{StudioDiagnostics.record(c,"Launcher pin callback applied")}.onFailure{StudioDiagnostics.record(c,"Pin callback render failed",it)};Weather.schedule(c);if(Weather.locations(SmartRules.effective(c,store.widget(widgetId)?:return)).isNotEmpty())Weather.refreshOne(c,widgetId)} else StudioDiagnostics.record(c,"Skipped stale or already configured pin callback");return}; if(action.startsWith("task:")){if(id !in GlassWidget.ids(c))return;val parts=action.split(":");if(parts.size!=3)return;val index=parts[2].toIntOrNull()?:return;val store=Store(c);val p=store.widget(id)?:return;val effective=SmartRules.effective(c,p);if(effective.id!=p.id)return;val layer=p.layers.find{it.id==parts[1]&&it.kind=="Checklist"&&!it.hidden&&it.rotation==0}?:return;val value=UtilityElements.toggle(layer.value,index);store.bind(id,p.copy(layers=p.layers.map{if(it.id==layer.id)it.copy(value=value)else it}));runCatching{GlassWidget.render(c,id)};return}; if(action=="weather"){if(id in GlassWidget.ids(c))Weather.refreshOne(c,id,true) else Weather.refreshAll(c);return};Music.controller(c)?.let{ ctrl->runCatching{when(action){"previous"->ctrl.transportControls.skipToPrevious();"next"->ctrl.transportControls.skipToNext();"toggle"->if(ctrl.playbackState?.state==PlaybackState.STATE_PLAYING)ctrl.transportControls.pause() else ctrl.transportControls.play();else->Unit}}};if(id>=0)runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Media action render failed",it)} }
+    override fun onReceive(c:Context,i:Intent){val action=i.getStringExtra("action")?:return;val id=i.getIntExtra("id",-1); if(action=="pin"){val widgetId=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);val presetId=i.getStringExtra("preset");val store=Store(c);if(widgetId in GlassWidget.ids(c) && store.claimPin(widgetId,i.getStringExtra("token"),presetId)!=null){runCatching{GlassWidget.render(c,widgetId)}.onSuccess{StudioDiagnostics.record(c,"Launcher pin callback applied")}.onFailure{StudioDiagnostics.record(c,"Pin callback render failed",it)};Weather.schedule(c);if(Weather.locations(SmartRules.effective(c,store.widget(widgetId)?:return)).isNotEmpty())Weather.refreshOne(c,widgetId)} else StudioDiagnostics.record(c,"Skipped stale or already configured pin callback");return}; if(action.startsWith("task:") || action.startsWith("switch:")){
+            if(id !in GlassWidget.ids(c))return
+            val store=Store(c)
+            val original=store.widget(id)?:return
+            if(SmartRules.effective(c,original).id!=original.id)return
+            val updated=WidgetInteraction.applyTap(original,action)?:return
+            store.bind(id,updated)
+            runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Interactive widget update failed",it)}
+            return
+        }
+        if(action=="weather"){if(id in GlassWidget.ids(c))Weather.refreshOne(c,id,true) else Weather.refreshAll(c);return};if(id !in GlassWidget.ids(c))return
+        val controller=Music.controller(c)
+        if(controller==null){
+            android.widget.Toast.makeText(c,"Start music or check notification access in Widget health.",android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        controller.let{ ctrl->runCatching{when(action){
+            "seekBack","seekForward"->{
+                val duration=ctrl.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
+                val state=ctrl.playbackState
+                if(duration>0 && state!=null && (state.actions and PlaybackState.ACTION_SEEK_TO)!=0L){
+                    ctrl.transportControls.seekTo(WidgetInteraction.seek(Music.position(ctrl,duration),duration,action=="seekForward"))
+                }else android.widget.Toast.makeText(c,"This player does not support seeking.",android.widget.Toast.LENGTH_SHORT).show()
+            }
+            "previous"->ctrl.transportControls.skipToPrevious();"next"->ctrl.transportControls.skipToNext();"toggle"->if(ctrl.playbackState?.state==PlaybackState.STATE_PLAYING)ctrl.transportControls.pause() else ctrl.transportControls.play();else->Unit}}.onFailure{StudioDiagnostics.record(c,"Playback command failed",it)}};if(id>=0)runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Media action render failed",it)} }
     companion object{fun pending(c:Context,id:Int,action:String):PendingIntent {val i=Intent(c,WidgetActions::class.java).putExtra("action",action).putExtra("id",id).setData(android.net.Uri.parse("monoglass://widget/$id/$action"));return PendingIntent.getBroadcast(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}}
 }
 object Music {
@@ -132,5 +156,32 @@ internal object WidgetImages {
         source=java.lang.ref.WeakReference(b)
         generation=b.generationId
         return android.graphics.Bitmap.createScaledBitmap(b,144,144,true).also{thumbnail=it}
+    }
+}
+
+internal object WidgetInteraction {
+    fun seek(position:Long,duration:Long,forward:Boolean)=
+        (position+(if(forward)10000L else -10000L)).coerceIn(0L,duration.coerceAtLeast(0L))
+
+    fun applyTap(p:Preset,action:String):Preset? {
+        val parts=action.split(":")
+        val id=parts.getOrNull(1)?:return null
+        val layer=p.layers.singleOrNull{it.id==id}?:return null
+        if(p.type!="Custom" || layer.hidden || layer.rotation!=0)return null
+        val next=when(parts.first()){
+            "switch"->{
+                if(parts.size!=2 || layer.kind!="Switch")return null
+                if(layer.value=="On")"Off" else "On"
+            }
+            "task"->{
+                if(parts.size !in 3..4 || layer.kind!="Checklist")return null
+                val index=parts[2].toIntOrNull()?:return null
+                val row=UtilityElements.tasks(layer.value).getOrNull(index)?:return null
+                if(parts.size==4 && parts[3].toIntOrNull()!=UtilityElements.taskLabel(row).hashCode())return null
+                UtilityElements.toggle(layer.value,index)
+            }
+            else->return null
+        }
+        return p.copy(layers=p.layers.map{if(it.id==id)it.copy(value=next) else it})
     }
 }
