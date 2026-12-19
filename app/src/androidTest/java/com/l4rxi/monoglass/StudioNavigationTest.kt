@@ -38,7 +38,12 @@ class StudioNavigationTest {
     }
 
     private fun waitForTag(tag:String){
-        compose.waitUntil(timeoutMillis=10000){compose.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+        try{
+            compose.waitUntil(timeoutMillis=10000){compose.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+        }catch(t:ComposeTimeoutException){
+            val config=compose.activity.resources.configuration
+            throw AssertionError("Missing $tag at ${config.screenWidthDp} x ${config.screenHeightDp} dp",t)
+        }
         compose.waitForIdle()
     }
 
@@ -59,7 +64,14 @@ class StudioNavigationTest {
             waitForTag("editor_compact")
             val name=compose.onNodeWithTag("preset_name")
             name.performScrollTo().performTextReplacement("Live fold test")
-            shell("wm size 1600x1600")
+            compose.activityRule.scenario.onActivity{activity->
+                val view=activity.window.decorView
+                activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                    ?.hideSoftInputFromWindow(view.windowToken,0)
+                activity.currentFocus?.clearFocus()
+            }
+            compose.waitForIdle()
+            shell("wm size 1600x2000")
             compose.waitUntil(timeoutMillis=10000){compose.activity.resources.configuration.screenWidthDp>=600}
             waitForTag("editor_split")
             name.performScrollTo().assert(hasText("Live fold test"))
@@ -147,7 +159,7 @@ class StudioNavigationTest {
         val name=compose.onNodeWithTag("preset_name")
         name.performScrollTo().performTextReplacement("Launcher resume draft")
         compose.activityRule.scenario.onActivity{activity->
-            activity.startActivity(Intent(activity,StudioHomeActivity::class.java)
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity,Intent(activity,StudioHomeActivity::class.java)
                 .setAction(Intent.ACTION_MAIN)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra("monoglass_test_resume",true))
