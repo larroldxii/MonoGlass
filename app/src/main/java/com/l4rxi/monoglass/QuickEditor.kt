@@ -52,9 +52,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val gif=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{AnimatedAssets.importGif(context,uri)}.onSuccess{update(l.copy(gifFile=it));message="GIF imported"}.onFailure{message="Choose an animated GIF up to 512×512 and 8 MB"}}}}
     val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->message=if(granted)"Calendar connected" else "Calendar access not granted";tick++;Weather.refreshAll(context)}
     val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(if(l.kind=="Photo collage")6 else 20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
-    val foreground=foregroundPreview();val live=p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
-    LaunchedEffect(foreground,live){if(foreground&&live)while(true){delay(3000);tick++}}
-    val image=remember(p,tick,previewSize){val ratio=when(previewSize){"Small","Large"->1f;"Wide"->2.2f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f};val w=480;val h=(w/ratio).toInt().coerceIn(80,700);CanvasArt.render(context,p,w,h,1.3f)}
+    val image=liveCanvasImage(p,previewSize,tick)
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick=onBack){Text("‹ Studio")}
