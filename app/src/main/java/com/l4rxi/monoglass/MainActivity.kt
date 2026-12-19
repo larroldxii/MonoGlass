@@ -46,6 +46,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 
 private val Ink=Color(0xFF101012)
 private val Panel=Color(0xFF1C1C20)
@@ -61,8 +63,21 @@ open class MainActivity:ComponentActivity(){
         var widgetId by rememberSaveable(initialWidgetId){mutableIntStateOf(initialWidgetId)}
         val configuring=initialConfiguring&&widgetId>=0
         val store=remember{Store(this)}; var saved by remember{mutableStateOf(store.presets())}; var draft by androidx.compose.runtime.saveable.rememberSaveable(stateSaver=androidx.compose.runtime.saveable.Saver<Preset,String>(save={it.json().toString()},restore={Preset.parse(JSONObject(it))})){mutableStateOf(if(widgetId>=0)store.widget(widgetId)?: (if(configuring)store.pending() else null)?:Preset() else Preset())}; var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>=0)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by rememberSaveable{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")};val scope=rememberCoroutineScope();var busy by remember{mutableStateOf(false)};var folderFilter by rememberSaveable{mutableStateOf<String?>(null)};var folderTarget by remember{mutableStateOf<Preset?>(null)};var folderName by remember{mutableStateOf("")};var galleryCategory by rememberSaveable{mutableStateOf("All")};var libraryTab by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(intent.getStringExtra("studio_destination")?.takeIf{it in listOf("Gallery","Library","Create")}?: "Gallery")};var advancedMode by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(draft.type=="Custom"&&draft.layers.isEmpty())};var simpleMore by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(false)};var helpAdd by remember{mutableStateOf(false)};var leaveEditor by remember{mutableStateOf(false)};var leaveDestination by rememberSaveable{mutableStateOf("Gallery")};var settingsOpen by rememberSaveable{mutableStateOf(this is StudioSettingsActivity)};var cardMenu by remember{mutableStateOf<String?>(null)};var gallerySearch by rememberSaveable{mutableStateOf("")};var tutorial by remember{mutableStateOf(widgetId<0&&this !is StudioSettingsActivity&&!store.hasSeenTutorial())};var unfinished by remember{mutableStateOf(store.unfinished())};var diagnostics by remember{mutableStateOf(false)};var choosePreset by remember{mutableStateOf(configuring&&store.pending()==null&&saved.isNotEmpty())};val displayWidth=LocalConfiguration.current.screenWidthDp;val columns=StudioLayout.columns(displayWidth);val editorStates=rememberSaveableStateHolder()
-        LaunchedEffect(draft,screen){if(screen=="editor"&&widgetId<0){delay(650);if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft}else{store.clearUnfinished(draft.id);unfinished=store.unfinished()}}}
-        fun save(){store.save(draft);store.clearUnfinished(draft.id);unfinished=store.unfinished(); saved=store.presets(); if(widgetId>=0){store.bind(widgetId,draft);val rendered=runCatching{GlassWidget.render(this,widgetId)};if(rendered.isFailure){StudioDiagnostics.record(this,"Apply failed",rendered.exceptionOrNull());notice="Could not update this widget. Remove it from the launcher and add it again.";Toast.makeText(this,notice,Toast.LENGTH_LONG).show();return};StudioDiagnostics.record(this,"Widget update submitted");store.clearPending();Weather.refreshAll(this);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
+        fun persistUnfinished(){
+            if(screen=="editor"&&widgetId<0){
+                if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft}
+                else{store.clearUnfinished(draft.id);unfinished=store.unfinished()}
+            }
+        }
+        LaunchedEffect(draft,screen,widgetId){if(screen=="editor"&&widgetId<0){delay(650);persistUnfinished()}}
+        // Flush an edit if the cover display handoff or backgrounding occurs before the debounce.
+        val flushDraft by rememberUpdatedState(newValue={persistUnfinished()})
+        DisposableEffect(lifecycle){
+            val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)flushDraft()}
+            lifecycle.addObserver(observer)
+            onDispose{lifecycle.removeObserver(observer)}
+        }
+        fun save(){store.save(draft);store.clearUnfinished(draft.id);unfinished=store.unfinished(); saved=store.presets(); if(widgetId>=0){store.bind(widgetId,draft);val rendered=runCatching{GlassWidget.render(this,widgetId)};if(rendered.isFailure){StudioDiagnostics.record(this,"Apply failed",rendered.exceptionOrNull());notice="Could not update this widget. Try Apply again or check widget placement diagnostics in Settings.";Toast.makeText(this,notice,Toast.LENGTH_LONG).show();return};StudioDiagnostics.record(this,"Widget update submitted");store.clearPending();Weather.refreshAll(this);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
         fun pin(){
             if(configuring||widgetId>=0){save();return}
             store.save(draft);store.clearUnfinished(draft.id);unfinished=store.unfinished();saved=store.presets();store.setPending(draft)
@@ -197,7 +212,7 @@ open class MainActivity:ComponentActivity(){
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={previewSize=sz},label={Text(sz)})}}
                 Preview(draft,previewSize)
                 },controls={
-                OutlinedTextField(draft.name,{draft=draft.copy(name=it.take(80))},label={Text("Preset name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(draft.name,{draft=draft.copy(name=it.take(80))},label={Text("Preset name")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("preset_name"))
 
                 when(draft.type){
                     "Photo"->OutlinedButton(onClick={photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photo")}
@@ -212,19 +227,19 @@ open class MainActivity:ComponentActivity(){
                     "Text","Weather"->{val weather=draft.type=="Weather";OutlinedTextField(draft.title,{draft=draft.copy(title=it.take(160))},label={Text(if(weather)"Latitude" else "Title")},modifier=Modifier.fillMaxWidth());OutlinedTextField(draft.subtitle,{draft=draft.copy(subtitle=it.take(200))},label={Text(if(weather)"Longitude" else "Subtitle")},modifier=Modifier.fillMaxWidth());if(weather)Text("Open-Meteo · °F · coordinates are sent to the weather service when refreshed.",color=Soft,fontSize=12.sp)}
                 }
                 Text("Appearance",fontSize=21.sp,fontWeight=FontWeight.Medium)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Glass","Solid","Clear").forEach{style->FilterChip(selected=draft.glassStyle==style,onClick={draft=draft.copy(glassStyle=style)},label={Text(style)})}}
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Glass","Solid","Clear").forEach{style->FilterChip(selected=draft.glassStyle==style,onClick={draft=draft.copy(glassStyle=style)},label={Text(style)})}}
                 Setting("Glass opacity",draft.opacity,0..100,"%",{draft=draft.copy(opacity=it)})
                 Setting("Corner radius",draft.radius,0..40," dp",{draft=draft.copy(radius=it)})
                 TextButton(onClick={simpleMore=!simpleMore}){Text(if(simpleMore)"Hide more options" else "More appearance options")}
                 if(simpleMore){
                 if(draft.type!="Custom")Toggle("Show widget type label",draft.showHeader){draft=draft.copy(showHeader=it)}
                 if(draft.type!="Custom"){Text("Text alignment",color=Soft)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=draft.alignment==a,onClick={draft=draft.copy(alignment=a)},label={Text(a)})}}}
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=draft.alignment==a,onClick={draft=draft.copy(alignment=a)},label={Text(a)})}}}
                 Setting("Border thickness",draft.borderWidth,0..5," dp",{draft=draft.copy(borderWidth=it)})
                 Setting("Border opacity",draft.border,0..100,"%",{draft=draft.copy(border=it)})
                 if(draft.type!="Custom"){Setting("Padding",draft.padding,4..32," dp",{draft=draft.copy(padding=it)})
                 Setting("Text scale",draft.font,70..140,"%",{draft=draft.copy(font=it)})
-                Text("Text color",color=Soft);Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("#FFFFFF","#D0D0D0","#9A9A9A","#FFDCC7","#C6D9FF").forEach{hex->Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(android.graphics.Color.parseColor(hex))).border(if(draft.color==hex)3.dp else 1.dp,if(draft.color==hex)Color(0xFF79A6FF)else Color(0xFF55555C),RoundedCornerShape(12.dp)).clickable{draft=draft.copy(color=hex)})}}
+                Text("Text color",color=Soft);Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("#FFFFFF","#D0D0D0","#9A9A9A","#FFDCC7","#C6D9FF").forEach{hex->Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(android.graphics.Color.parseColor(hex))).border(if(draft.color==hex)3.dp else 1.dp,if(draft.color==hex)Color(0xFF79A6FF)else Color(0xFF55555C),RoundedCornerShape(12.dp)).clickable{draft=draft.copy(color=hex)})}}
                 }
                 OutlinedTextField(draft.folder,{draft=draft.copy(folder=it.take(60))},label={Text("Folder (optional)")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 OutlinedButton(onClick={draft=StudioThemes.apply(draft,theme)}){Text("Apply current palette")}
