@@ -344,4 +344,68 @@ class StudioNavigationTest {
         check(image===WidgetImages.background(120,80,1f,battery))
         check(image!==WidgetImages.background(120,80,1f,battery.copy(opacity=35)))
     }
+
+    @Test fun interactiveLayerStateAndEffectsRoundTrip(){
+        val tasks=CanvasLayer.create("Checklist").copy(value="one\n\ntwo\n3\n4\n5\n6\n7\n8\nkeep")
+        val toggle=CanvasLayer.create("Switch")
+        val button=CanvasLayer.create("Button").copy(action="Forward 10s",weight=600,shadowY=-4,fillAngle=120)
+        val p=Preset(type="Custom",layers=listOf(tasks,toggle,button))
+        val action="task:"+tasks.id+":1:"+"two".hashCode()
+        val first=checkNotNull(WidgetInteraction.applyTap(p,action))
+        check(first.layers.first().value=="one\n\n[x] two\n3\n4\n5\n6\n7\n8\nkeep")
+        check(WidgetInteraction.applyTap(first,action+"1")==null)
+        check(WidgetInteraction.applyTap(first,"task:"+tasks.id+":8")==null)
+        val changed=checkNotNull(WidgetInteraction.applyTap(first,"switch:"+toggle.id))
+        val restored=Preset.parse(changed.json())
+        check(restored.layers[1].value=="On" && p.layers[1].value=="Off")
+        check(restored.layers[2].let{it.weight==600 && it.shadowY== -4 && it.fillAngle==120 && it.action=="Forward 10s"})
+        check(checkNotNull(WidgetInteraction.applyTap(restored,action)).layers[0].value.contains("[ ] two"))
+        val long=tasks.copy(value="A".repeat(250))
+        check(CanvasLayer.parse(long.copy(value=UtilityElements.toggle(long.value,0)).json()).value=="[x] "+long.value)
+        check(WidgetInteraction.seek(9000,15000,true)==15000L && WidgetInteraction.seek(9000,15000,false)==0L)
+        val resized=CanvasGeometry.resize(tasks.copy(x=0f,width=.5f),.08f,0f,false,false,true,10)
+        check(kotlin.math.abs(resized.width-.6f)<.0001f)
+    }
+
+    @Test fun checklistRowsAreSeparateLauncherTargets(){
+        compose.activityRule.scenario.onActivity{c->
+            val layer=CanvasLayer.create("Checklist").copy(value=(1..8).joinToString("\n"){"Task "+it})
+            val p=Preset(type="Custom",layers=listOf(layer))
+            for((w,h) in listOf(180 to 310,420 to 260)){
+                val host=android.widget.FrameLayout(c)
+                val root=CanvasArt.views(c,654321,p,w,h).apply(c,host)
+                val d=c.resources.displayMetrics.density
+                val width=(w*d).toInt()
+                val height=(h*d).toInt()
+                root.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(height,android.view.View.MeasureSpec.EXACTLY))
+                root.layout(0,0,width,height)
+                val bounds=root.findViewById<android.widget.LinearLayout>(R.id.task_bounds)
+                for(i in 0..7){
+                    val row=bounds.getChildAt(i)
+                    check(row.hasOnClickListeners() && row.width>0 && row.height>0)
+                    check(row.contentDescription.toString().contains("Task "+(i+1)))
+                    if(i>0)check(row.top==bounds.getChildAt(i-1).bottom)
+                }
+            }
+        }
+    }
+
+    @Test fun editChecklistAndSwitchOnCanvas(){
+        navigate("Create")
+        compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
+        fun add(kind:String){
+            compose.onNodeWithText("+ Add element").performScrollTo().performClick()
+            compose.onNodeWithText(kind).performScrollTo().performClick()
+        }
+        add("Checklist")
+        waitForTag("task_input")
+        compose.onNodeWithTag("task_preview_1").performScrollTo().performClick()
+        compose.onNodeWithTag("task_input").assert(hasText("[ ] First task\n[x] Second task"))
+        add("Switch")
+        waitForTag("local_switch")
+        compose.onNodeWithTag("local_switch").performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithText("Position").performScrollTo().performClick()
+        compose.onNodeWithTag("nudge_Right").performScrollTo().performClick()
+    }
 }
