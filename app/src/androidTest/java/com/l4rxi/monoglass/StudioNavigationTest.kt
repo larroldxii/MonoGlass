@@ -130,6 +130,17 @@ class StudioNavigationTest {
         compose.onNodeWithTag("nav_Settings",useUnmergedTree=true).assertIsDisplayed()
     }
 
+    @Test fun normalLaunchStartsInGalleryAndOffersPinInsteadOfApply(){
+        compose.onNodeWithTag("gallery_page",useUnmergedTree=true).assertIsDisplayed()
+        compose.onNodeWithTag("nav_Gallery",useUnmergedTree=true).assertIsSelected()
+        navigate("Create")
+        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        compose.onNodeWithText("Add to home screen").assertIsDisplayed()
+        compose.onNodeWithText("Apply changes").assertDoesNotExist()
+        navigate("Library")
+        compose.onNodeWithText("Leave widget editor?").assertDoesNotExist()
+    }
+
     @Test fun ordinaryLauncherResumeKeepsEditorOpen(){
         navigate("Create")
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
