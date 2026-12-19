@@ -159,12 +159,18 @@ class StudioNavigationTest {
         val name=compose.onNodeWithTag("preset_name")
         name.performScrollTo().performTextReplacement("Launcher resume draft")
         compose.activityRule.scenario.onActivity{activity->
-            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity,Intent(activity,StudioHomeActivity::class.java)
-                .setAction(Intent.ACTION_MAIN)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra("monoglass_test_resume",true))
+            // ActivityScenario identifies this activity by its original launch intent.
+            val original=activity.intent
+            try{
+                val resume=Intent(original).setAction(Intent.ACTION_MAIN)
+                resume.removeExtra("studio_destination")
+                resume.putExtra("monoglass_test_resume",true)
+                InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity,resume)
+                check(activity.intent.getBooleanExtra("monoglass_test_resume",false))
+            }finally{
+                activity.intent=original
+            }
         }
-        compose.waitUntil(timeoutMillis=10000){compose.activity.intent.getBooleanExtra("monoglass_test_resume",false)}
         compose.waitForIdle()
         compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertExists()
         name.performScrollTo().assert(hasText("Launcher resume draft"))
