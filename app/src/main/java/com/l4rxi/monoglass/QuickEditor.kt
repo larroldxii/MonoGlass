@@ -32,7 +32,7 @@ object QuickStyles {
         else->p.copy(glassStyle="Glass",opacity=85,highlight=15,frost=0,innerShade=15,edgeGlow=0,border=12)
     }
     fun color(p:Preset,hex:String)=p.copy(color=hex,layers=p.layers.map{l->if(l.kind in listOf("Shape","Photo","Album art","Slideshow","GIF","App shortcut","Icon"))l else l.copy(color=hex,accent=false)})
-    fun needsSetup(l:CanvasLayer)=l.kind in listOf("Text","Photo","Countdown","Weather","Slideshow","GIF","App shortcut","HA control","World clock","Agenda","Checklist","Screen time","Settings shortcut","Photo collage")
+    fun needsSetup(l:CanvasLayer)=l.kind in listOf("Text","Photo","Countdown","Weather","Slideshow","GIF","App shortcut","HA control","World clock","Agenda","Checklist","Switch","Button","Screen time","Settings shortcut","Photo collage")
 }
 
 @Composable
@@ -41,7 +41,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val store=remember{Store(context)};val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState(onChange)
-    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Screen time","Photo collage","Settings shortcut","World clock")})"Content" else "Style")}
+    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Switch","Button","Screen time","Photo collage","Settings shortcut","World clock")})"Content" else "Style")}
     var more by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by rememberSaveable{mutableStateOf<String?>(null)};var appSearch by rememberSaveable{mutableStateOf("")}
     var target by rememberSaveable{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
@@ -100,7 +100,8 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                         "App shortcut"->OutlinedButton(onClick={appTarget=l.id;appSearch=""},modifier=Modifier.fillMaxWidth()){Text(if(l.app.isBlank())"Choose app" else runCatching{context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(l.app,0)).toString()}.getOrDefault("Change app"))}
                         "World clock"->{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.zones.forEach{zone->FilterChip(selected=l.option==zone,onClick={update(l.copy(option=zone))},label={Text(zone.substringAfterLast('/').replace('_',' '))})}}}
                         "Agenda"->{OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")};Text("Upcoming events stay on this device.",fontSize=12.sp)}
-                        "Checklist"->{OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Tasks · one per line")},modifier=Modifier.fillMaxWidth());Text("Tap a task on the home screen to mark it done.",fontSize=12.sp)}
+                        "Checklist"->TaskFields(l){update(it)}
+                        "Switch","Button"->InteractiveFields(l){update(it)}
                         "Screen time"->{OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")};Text("Approximate app foreground time today.",fontSize=12.sp)}
                         "Settings shortcut"->{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.shortcuts.forEach{o->FilterChip(selected=l.option==o,onClick={update(l.copy(option=o))},label={Text(o)})}}}
                         "HA control"->{OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Entity ID")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={context.startActivity(Intent(context,HomeAssistantActivity::class.java).putExtra("settings",true))}){Text("Connect Home Assistant")};TextButton(onClick=onAdvanced){Text("Change smart-home action")}}

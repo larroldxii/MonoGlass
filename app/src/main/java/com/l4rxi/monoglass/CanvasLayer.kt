@@ -24,19 +24,19 @@ data class CanvasLayer(
     val value:String="Your text", val color:String="#FFFFFF", val opacity:Int=100,
     val size:Int=24, val radius:Int=10, val align:String="Center", val font:String="Sans",
     val bold:Boolean=false, val locked:Boolean=false, val hidden:Boolean=false,
-    val photo:String="", val app:String="", val action:String="None", val url:String="", val group:String="", val fontFile:String="", val iconFile:String="", val option:String="", val accent:Boolean=false, val photos:List<String> = emptyList(), val interval:Int=15, val latitude:String="", val longitude:String="", val stroke:Int=6, val showValue:Boolean=true, val rotation:Int=0, val shadow:Int=0, val progressStyle:String="Rounded", val shapeStyle:String="Rounded", val mask:String="Rounded", val cropZoom:Int=100, val cropX:Int=0, val cropY:Int=0, val fillEnd:String="", val outline:Int=0, val outlineColor:String="#FFFFFF", val glow:Int=0, val glyph:String="", val iconTint:Boolean=false, val iconBackground:Boolean=false, val gifFile:String="", val spin:Boolean=false
+    val photo:String="", val app:String="", val action:String="None", val url:String="", val group:String="", val fontFile:String="", val iconFile:String="", val option:String="", val accent:Boolean=false, val photos:List<String> = emptyList(), val interval:Int=15, val latitude:String="", val longitude:String="", val stroke:Int=6, val showValue:Boolean=true, val rotation:Int=0, val shadow:Int=0, val progressStyle:String="Rounded", val shapeStyle:String="Rounded", val mask:String="Rounded", val cropZoom:Int=100, val cropX:Int=0, val cropY:Int=0, val fillEnd:String="", val outline:Int=0, val outlineColor:String="#FFFFFF", val glow:Int=0, val glyph:String="", val iconTint:Boolean=false, val iconBackground:Boolean=false, val gifFile:String="", val spin:Boolean=false, val weight:Int=0, val fillAngle:Int=-1, val shadowY:Int=2
 ) {
     fun fitted():CanvasLayer { val w=width.coerceIn(.06f,1f);val h=height.coerceIn(.06f,1f);return copy(width=w,height=h,x=x.coerceIn(0f,1f-w),y=y.coerceIn(0f,1f-h)) }
     fun json()=JSONObject().apply {
-        put("id",id);put("kind",kind);put("label",label);put("x",x.toDouble());put("y",y.toDouble());put("width",width.toDouble());put("height",height.toDouble());put("value",value);put("color",color);put("opacity",opacity);put("size",size);put("radius",radius);put("align",align);put("font",font);put("bold",bold);put("locked",locked);put("hidden",hidden);put("photo",photo);put("app",app);put("action",action);put("url",url);put("group",group);put("fontFile",fontFile);put("iconFile",iconFile);put("option",option);put("accent",accent);put("photos",org.json.JSONArray(photos));put("interval",interval);put("latitude",latitude);put("longitude",longitude);put("stroke",stroke);put("showValue",showValue);put("rotation",rotation);put("shadow",shadow);put("progressStyle",progressStyle);put("shapeStyle",shapeStyle);put("mask",mask);put("cropZoom",cropZoom);put("cropX",cropX);put("cropY",cropY);put("fillEnd",fillEnd);put("outline",outline);put("outlineColor",outlineColor);put("glow",glow);put("glyph",glyph);put("iconTint",iconTint);put("iconBackground",iconBackground);put("gifFile",gifFile);put("spin",spin)
+        put("id",id);put("kind",kind);put("label",label);put("x",x.toDouble());put("y",y.toDouble());put("width",width.toDouble());put("height",height.toDouble());put("value",value);put("color",color);put("opacity",opacity);put("size",size);put("radius",radius);put("align",align);put("font",font);put("bold",bold);put("locked",locked);put("hidden",hidden);put("photo",photo);put("app",app);put("action",action);put("url",url);put("group",group);put("fontFile",fontFile);put("iconFile",iconFile);put("option",option);put("accent",accent);put("photos",org.json.JSONArray(photos));put("interval",interval);put("latitude",latitude);put("longitude",longitude);put("stroke",stroke);put("showValue",showValue);put("rotation",rotation);put("shadow",shadow);put("progressStyle",progressStyle);put("shapeStyle",shapeStyle);put("mask",mask);put("cropZoom",cropZoom);put("cropX",cropX);put("cropY",cropY);put("fillEnd",fillEnd);put("outline",outline);put("outlineColor",outlineColor);put("glow",glow);put("glyph",glyph);put("iconTint",iconTint);put("iconBackground",iconBackground);put("gifFile",gifFile);put("spin",spin);put("weight",weight);put("fillAngle",fillAngle);put("shadowY",shadowY)
     }
     companion object {
-        val kinds=listOf("Text","Shape","Photo","Clock","Date","Battery","Track title","Artist","Album art","Progress","Previous","Play / pause","Next","App shortcut","Icon","Analog clock","Calendar","Countdown","Ring","System info","Weather","Slideshow","HA control","GIF","Music bars","World clock","Agenda","Checklist","Screen time","Network","Settings shortcut","Photo collage")
-        val actions=listOf("None","Edit widget","Open app","Open URL","Previous","Play / pause","Next","Refresh","Home Assistant","Open settings")
-        fun create(kind:String)=CanvasLayer(kind=kind,label=kind,value=when(kind){"Text"->"Your text";"Countdown"->java.time.LocalDate.now().plusDays(7).toString();"HA control"->"light.example";"Checklist"->"[ ] First task\n[ ] Second task";else->""},width=if(kind in listOf("Previous","Next","Play / pause","Album art","App shortcut","Icon","Analog clock","Ring")) .35f else .8f,height=when(kind){"Calendar","Agenda","Checklist","Photo collage"->.8f;"Photo","Shape","Album art","App shortcut","Icon","Analog clock","Ring","Slideshow","GIF","Music bars"->.45f;else->.20f},color=if(kind=="Shape")"#353539" else "#FFFFFF",action=when(kind){"Previous","Next","Play / pause"->kind;"App shortcut"->"Open app";"HA control"->"Home Assistant";"Settings shortcut"->"Open settings";"Agenda"->"Open settings";"Weather","Slideshow"->"Refresh";else->"None"},option=when(kind){"Ring"->"Battery";"System info"->"RAM used";"Weather"->"Temperature";"HA control"->"Toggle light";"World clock"->"UTC";"Settings shortcut"->"Wi-Fi";"Agenda"->"Calendar";else->""})
+        val kinds=listOf("Text","Button","Switch","Shape","Photo","Clock","Date","Battery","Track title","Artist","Album art","Progress","Previous","Play / pause","Next","App shortcut","Icon","Analog clock","Calendar","Countdown","Ring","System info","Weather","Slideshow","HA control","GIF","Music bars","World clock","Agenda","Checklist","Screen time","Network","Settings shortcut","Photo collage")
+        val actions=listOf("None","Edit widget","Open app","Open URL","Previous","Play / pause","Next","Back 10s","Forward 10s","Refresh","Home Assistant","Open settings")
+        fun create(kind:String)=CanvasLayer(kind=kind,label=kind,value=when(kind){"Text"->"Your text";"Button"->"Refresh";"Switch"->"Off";"Countdown"->java.time.LocalDate.now().plusDays(7).toString();"HA control"->"light.example";"Checklist"->"[ ] First task\n[ ] Second task";else->""},width=if(kind in listOf("Previous","Next","Play / pause","Album art","App shortcut","Icon","Analog clock","Ring")) .35f else .8f,height=when(kind){"Calendar","Agenda","Checklist","Photo collage"->.8f;"Photo","Shape","Album art","App shortcut","Icon","Analog clock","Ring","Slideshow","GIF","Music bars"->.45f;else->.20f},color=if(kind=="Shape")"#353539" else "#FFFFFF",action=when(kind){"Button"->"Refresh";"Previous","Next","Play / pause"->kind;"App shortcut"->"Open app";"HA control"->"Home Assistant";"Settings shortcut"->"Open settings";"Agenda"->"Open settings";"Weather","Slideshow"->"Refresh";else->"None"},option=when(kind){"Ring"->"Battery";"System info"->"RAM used";"Weather"->"Temperature";"HA control"->"Toggle light";"World clock"->"UTC";"Settings shortcut"->"Wi-Fi";"Agenda"->"Calendar";else->""})
         fun parse(j:JSONObject):CanvasLayer {
             fun f(key:String,default:Double)=j.optDouble(key,default).let{if(it.isFinite())it.toFloat()else default.toFloat()}
-            return CanvasLayer(id=j.optString("id",UUID.randomUUID().toString()),kind=j.optString("kind").takeIf{it in kinds}?:"Text",label=j.optString("label","Layer").take(80),x=f("x",.1),y=f("y",.1),width=f("width",.55),height=f("height",.2),value=j.optString("value","").take(250),color=j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",opacity=j.optInt("opacity",100).coerceIn(0,100),size=j.optInt("size",24).coerceIn(8,100),radius=j.optInt("radius",10).coerceIn(0,50),align=j.optString("align","Center").takeIf{it in listOf("Left","Center","Right")}?:"Center",font=j.optString("font","Sans").takeIf{it in listOf("Sans","Serif","Mono","Condensed")}?:"Sans",bold=j.optBoolean("bold"),locked=j.optBoolean("locked"),hidden=j.optBoolean("hidden"),photo=j.optString("photo").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))}?:"",app=j.optString("app").take(200),action=j.optString("action").takeIf{it in actions}?:"None",url=j.optString("url").take(1000),group=j.optString("group").take(80),fontFile=j.optString("fontFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.font"))}?:"",iconFile=j.optString("iconFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.png"))}?:"",option=j.optString("option").take(80),accent=j.optBoolean("accent"),photos=j.optJSONArray("photos")?.let{a->(0 until minOf(a.length(),20)).map{a.optString(it)}.filter{it.matches(Regex("[a-f0-9-]+\\.jpg"))}}?:emptyList(),interval=j.optInt("interval",15).coerceIn(15,120),latitude=j.optString("latitude").take(24),longitude=j.optString("longitude").take(24),stroke=j.optInt("stroke",6).coerceIn(1,30),showValue=j.optBoolean("showValue",true),rotation=j.optInt("rotation",0).coerceIn(-180,180),shadow=j.optInt("shadow",0).coerceIn(0,24),progressStyle=j.optString("progressStyle","Rounded").takeIf{it in listOf("Rounded","Square","Segments","Dot")}?:"Rounded",shapeStyle=j.optString("shapeStyle","Rounded").takeIf{it in listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle")}?:"Rounded",mask=j.optString("mask","Rounded").takeIf{it in listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle")}?:"Rounded",cropZoom=j.optInt("cropZoom",100).coerceIn(100,250),cropX=j.optInt("cropX",0).coerceIn(-100,100),cropY=j.optInt("cropY",0).coerceIn(-100,100),fillEnd=j.optString("fillEnd").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"",outline=j.optInt("outline",0).coerceIn(0,12),outlineColor=j.optString("outlineColor","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",glow=j.optInt("glow",0).coerceIn(0,24),glyph=j.optString("glyph").take(30),iconTint=j.optBoolean("iconTint"),iconBackground=j.optBoolean("iconBackground"),gifFile=j.optString("gifFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.gif"))}?:"",spin=j.optBoolean("spin")).fitted()
+            return CanvasLayer(id=j.optString("id",UUID.randomUUID().toString()),kind=j.optString("kind").takeIf{it in kinds}?:"Text",label=j.optString("label","Layer").take(80),x=f("x",.1),y=f("y",.1),width=f("width",.55),height=f("height",.2),value=j.optString("value","").take(if(j.optString("kind")=="Checklist")282 else 250),color=j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",opacity=j.optInt("opacity",100).coerceIn(0,100),size=j.optInt("size",24).coerceIn(8,100),radius=j.optInt("radius",10).coerceIn(0,50),align=j.optString("align","Center").takeIf{it in listOf("Left","Center","Right")}?:"Center",font=j.optString("font","Sans").takeIf{it in listOf("Sans","Serif","Mono","Condensed")}?:"Sans",bold=j.optBoolean("bold"),locked=j.optBoolean("locked"),hidden=j.optBoolean("hidden"),photo=j.optString("photo").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))}?:"",app=j.optString("app").take(200),action=j.optString("action").takeIf{it in actions}?:"None",url=j.optString("url").take(1000),group=j.optString("group").take(80),fontFile=j.optString("fontFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.font"))}?:"",iconFile=j.optString("iconFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.png"))}?:"",option=j.optString("option").take(80),accent=j.optBoolean("accent"),photos=j.optJSONArray("photos")?.let{a->(0 until minOf(a.length(),20)).map{a.optString(it)}.filter{it.matches(Regex("[a-f0-9-]+\\.jpg"))}}?:emptyList(),interval=j.optInt("interval",15).coerceIn(15,120),latitude=j.optString("latitude").take(24),longitude=j.optString("longitude").take(24),stroke=j.optInt("stroke",6).coerceIn(1,30),showValue=j.optBoolean("showValue",true),rotation=if(j.optString("kind") in listOf("Switch","Checklist"))0 else j.optInt("rotation",0).coerceIn(-180,180),shadow=j.optInt("shadow",0).coerceIn(0,24),progressStyle=j.optString("progressStyle","Rounded").takeIf{it in listOf("Rounded","Square","Segments","Dot")}?:"Rounded",shapeStyle=j.optString("shapeStyle","Rounded").takeIf{it in listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle")}?:"Rounded",mask=j.optString("mask","Rounded").takeIf{it in listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle")}?:"Rounded",cropZoom=j.optInt("cropZoom",100).coerceIn(100,250),cropX=j.optInt("cropX",0).coerceIn(-100,100),cropY=j.optInt("cropY",0).coerceIn(-100,100),fillEnd=j.optString("fillEnd").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"",outline=j.optInt("outline",0).coerceIn(0,12),outlineColor=j.optString("outlineColor","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",glow=j.optInt("glow",0).coerceIn(0,24),glyph=j.optString("glyph").take(30),iconTint=j.optBoolean("iconTint"),iconBackground=j.optBoolean("iconBackground"),gifFile=j.optString("gifFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.gif"))}?:"",spin=j.optBoolean("spin"),weight=j.optInt("weight").takeIf{it in 100..900}?:0,fillAngle=j.optInt("fillAngle",-1).coerceIn(-1,360),shadowY=j.optInt("shadowY",2).coerceIn(-24,24)).fitted()
         }
     }
 }
@@ -48,13 +48,20 @@ object CanvasArt {
     private fun native(l:CanvasLayer)=l.kind in listOf("Clock","Date","Analog clock","World clock")
     fun rect(l:CanvasLayer,w:Float,h:Float)=RectF(l.x*w,l.y*h,(l.x+l.width)*w,(l.y+l.height)*h)
     private fun tint(l:CanvasLayer):Int {val c=Color.parseColor(l.color);return Color.argb(l.opacity*255/100,Color.red(c),Color.green(c),Color.blue(c))}
-    private fun face(ctx:Context,l:CanvasLayer):Typeface { val imported=if(l.fontFile.isNotEmpty())runCatching{faces.get(l.fontFile)?:Typeface.createFromFile(File(ctx.filesDir,l.fontFile)).also{faces.put(l.fontFile,it)}}.getOrNull()else null; if(imported!=null)return Typeface.create(imported,if(l.bold)Typeface.BOLD else Typeface.NORMAL);return Typeface.create(when(l.font){"Serif"->"serif";"Mono"->"monospace";"Condensed"->"sans-serif-condensed";else->"sans-serif"},if(l.bold)Typeface.BOLD else Typeface.NORMAL) }
+    private fun face(ctx:Context,l:CanvasLayer):Typeface { val imported=if(l.fontFile.isNotEmpty())runCatching{faces.get(l.fontFile)?:Typeface.createFromFile(File(ctx.filesDir,l.fontFile)).also{faces.put(l.fontFile,it)}}.getOrNull()else null; val base=imported?:Typeface.create(when(l.font){"Serif"->"serif";"Mono"->"monospace";"Condensed"->"sans-serif-condensed";else->"sans-serif"},Typeface.NORMAL)
+        val weight=if(l.weight==0) (if(l.bold)700 else 400) else l.weight
+        return if(android.os.Build.VERSION.SDK_INT>=28)Typeface.create(base,weight,false)
+            else Typeface.create(base,if(weight>=600)Typeface.BOLD else Typeface.NORMAL)
+    }
     private fun text(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String) {
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);typeface=face(ctx,l);textSize=l.size*scale;textAlign=when(l.align){"Left"->Paint.Align.LEFT;"Right"->Paint.Align.RIGHT;else->Paint.Align.CENTER}}
         val x=when(l.align){"Left"->r.left+2*scale;"Right"->r.right-2*scale;else->r.centerX()}
         val fm=paint.fontMetrics;val baseline=r.centerY()-(fm.ascent+fm.descent)/2
         val text=android.text.TextUtils.ellipsize(s,android.text.TextPaint(paint),(r.width()-4*scale).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
-        if(l.shadow>0)paint.setShadowLayer(l.shadow*scale,0f,scale*2,Color.BLACK)
+        if(l.shadow>0){
+            paint.setShadowLayer(l.shadow*scale,0f,scale*l.shadowY,Color.BLACK)
+            if(l.glow>0)c.drawText(text,x,baseline,paint)
+        }
         if(l.glow>0)paint.setShadowLayer(l.glow*scale,0f,0f,tint(l))
         if(l.outline>0){val edge=Paint(paint).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100};c.drawText(text,x,baseline,edge)}
         c.drawText(text,x,baseline,paint)
@@ -77,12 +84,19 @@ object CanvasArt {
             val r=rect(l,w.toFloat(),h.toFloat());val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l)}
             c.save()
             if(!native(l)&&l.rotation!=0)c.rotate(l.rotation.toFloat(),r.centerX(),r.centerY())
-            if(l.kind=="Shape"&&l.shadow>0){val shadow=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(l.opacity*130/100,0,0,0);maskFilter=BlurMaskFilter((l.shadow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.NORMAL)};val bounds=RectF(r).apply{offset(0f,l.shadow*scale*.3f)};c.drawPath(GlassEffects.shape(bounds,l.shapeStyle,l.radius*scale),shadow)}
+            if(l.kind=="Shape"&&l.shadow>0){val shadow=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(l.opacity*130/100,0,0,0);maskFilter=BlurMaskFilter((l.shadow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.NORMAL)};val bounds=RectF(r).apply{offset(0f,l.shadowY*scale)};c.drawPath(GlassEffects.shape(bounds,l.shapeStyle,l.radius*scale),shadow)}
             if(l.kind=="Shape"&&l.glow>0)c.drawPath(GlassEffects.shape(r,l.shapeStyle,l.radius*scale),Paint(paint).apply{maskFilter=BlurMaskFilter((l.glow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.OUTER)})
             c.clipRect(r)
             when(l.kind) {
                 "Shape"->{val path=GlassEffects.shape(r,l.shapeStyle,l.radius*scale)
-                    if(l.fillEnd.isNotEmpty())paint.shader=LinearGradient(r.left,r.top,r.right,r.bottom,intArrayOf(tint(l),tint(l.copy(color=l.fillEnd))),null,Shader.TileMode.CLAMP)
+                    if(l.fillEnd.isNotEmpty()){
+                        val rad=Math.toRadians(l.fillAngle.toDouble())
+                        val x=kotlin.math.cos(rad).toFloat();val y=kotlin.math.sin(rad).toFloat()
+                        val extent=(r.width()*kotlin.math.abs(x)+r.height()*kotlin.math.abs(y))/2
+                        val dx=if(l.fillAngle<0)r.width()/2 else x*extent
+                        val dy=if(l.fillAngle<0)r.height()/2 else y*extent
+                        paint.shader=LinearGradient(r.centerX()-dx,r.centerY()-dy,r.centerX()+dx,r.centerY()+dy,intArrayOf(tint(l),tint(l.copy(color=l.fillEnd))),null,Shader.TileMode.CLAMP)
+                    }
                     c.drawPath(path,paint);paint.shader=null
                     if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
                 }
@@ -109,7 +123,7 @@ object CanvasArt {
                 "Ring"->AdvancedElements.ring(c,r,l,scale,tint(l),AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option))
                 "Agenda"->UtilityElements.rows(c,r,l,scale,UtilityElements.agenda(ctx),false)
-                "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.value).ifEmpty{listOf("Add tasks")},true)
+                "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
                 "Photo collage"->UtilityElements.collage(ctx,c,r,l,scale)
                 "Screen time"->text(ctx,c,r,l,scale,UtilityElements.usage(ctx))
                 "Network"->text(ctx,c,r,l,scale,UtilityElements.network(ctx))
@@ -117,6 +131,18 @@ object CanvasArt {
                 "System info"->text(ctx,c,r,l,scale,AdvancedElements.system(ctx,l.option))
                 "Weather"->text(ctx,c,r,l,scale,Weather.field(ctx,l))
                 "Slideshow"->{val b=AdvancedElements.slide(ctx,l);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Add photos")}
+                "Button"->{
+                    c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(paint).apply{alpha=l.opacity*40/100})
+                    text(ctx,c,r,l,scale,l.value.ifBlank{l.action})
+                }
+                "Switch"->{
+                    val on=l.value=="On"
+                    val height=min(r.height()*.76f,r.width()*.40f)
+                    val track=RectF(r.left,r.centerY()-height/2,r.left+height*1.85f,r.centerY()+height/2)
+                    c.drawRoundRect(track,height/2,height/2,Paint(paint).apply{alpha=l.opacity*(if(on)130 else 45)/100})
+                    c.drawCircle(if(on)track.right-height/2 else track.left+height/2,track.centerY(),height*.36f,paint)
+                    text(ctx,c,RectF(track.right+4*scale,r.top,r.right,r.bottom),l,scale,l.label)
+                }
                 "HA control"->{c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);alpha=l.opacity*35/100});text(ctx,c,r,l,scale,l.label)}
                 "Clock"->if(!nativeClock)text(ctx,c,r,l,scale,android.text.format.DateFormat.getTimeFormat(ctx).format(now))
                 "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
@@ -143,8 +169,22 @@ object CanvasArt {
             val child=RemoteViews(ctx.packageName,when{clock->R.layout.custom_clock;analog->R.layout.custom_analog;else->R.layout.custom_hit})
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
             child.setViewPadding(bounds,r.left.roundToInt(),r.top.roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
-            if(l.kind=="Checklist"&&l.rotation==0){
-                val rows=UtilityElements.tasks(l.value);rows.forEachIndexed{index,_->val h=r.height()/rows.size;val hit=RemoteViews(ctx.packageName,R.layout.custom_hit);hit.setViewPadding(R.id.layer_bounds,r.left.roundToInt(),(r.top+index*h).roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.top-(index+1)*h).roundToInt().coerceAtLeast(0));hit.setOnClickPendingIntent(R.id.layer_hit,WidgetActions.pending(ctx,id,"task:"+l.id+":"+index));v.addView(R.id.custom_layers,hit)}
+            if(l.kind=="Checklist"){
+                val rows=UtilityElements.tasks(l.value)
+                val hits=RemoteViews(ctx.packageName,R.layout.task_rows)
+                hits.setViewPadding(R.id.task_bounds,r.left.roundToInt(),r.top.roundToInt(),
+                    (wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
+                val targets=intArrayOf(R.id.task_0,R.id.task_1,R.id.task_2,R.id.task_3,R.id.task_4,R.id.task_5,R.id.task_6,R.id.task_7)
+                targets.forEachIndexed{index,view->
+                    val row=rows.getOrNull(index)
+                    hits.setViewVisibility(view,if(row==null)android.view.View.GONE else android.view.View.VISIBLE)
+                    if(row!=null){
+                        val label=UtilityElements.taskLabel(row)
+                        hits.setContentDescription(view,(if(UtilityElements.checked(row))"Completed, " else "Open, ")+label)
+                        hits.setOnClickPendingIntent(view,WidgetActions.pending(ctx,id,"task:"+l.id+":"+index+":"+label.hashCode()))
+                    }
+                }
+                if(rows.isNotEmpty())v.addView(R.id.custom_layers,hits)
                 return@forEach
             }
             if(clock){
@@ -154,7 +194,9 @@ object CanvasArt {
                 if(l.kind=="Date"){child.setCharSequence(target,"setFormat12Hour","EEE, MMM d");child.setCharSequence(target,"setFormat24Hour","EEE, MMM d")}
             }
             if(analog&&android.os.Build.VERSION.SDK_INT>=31){val color=android.content.res.ColorStateList.valueOf(tint(l));child.setColorStateList(target,"setDialTintList",color);child.setColorStateList(target,"setHourHandTintList",color);child.setColorStateList(target,"setMinuteHandTintList",color)}
-            val pending=when(l.action){
+            val pending=if(l.kind=="Switch")WidgetActions.pending(ctx,id,"switch:"+l.id) else when(l.action){
+                "Back 10s"->WidgetActions.pending(ctx,id,"seekBack")
+                "Forward 10s"->WidgetActions.pending(ctx,id,"seekForward")
                 "Refresh"->WidgetActions.pending(ctx,id,"weather")
                 "Home Assistant"->HomeAssistant.pending(ctx,id,l.id)
                 "Open settings"->UtilityElements.shortcut(ctx,l.option)?.let{PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),it,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}
@@ -166,7 +208,14 @@ object CanvasArt {
                 "Open URL"->runCatching{val uri=Uri.parse(l.url);if(uri.scheme !in listOf("https","http"))null else PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),Intent(Intent.ACTION_VIEW,uri),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}.getOrNull()
                 else->null
             }
-            if(pending!=null)child.setOnClickPendingIntent(target,pending)
+            if(pending!=null){
+                child.setOnClickPendingIntent(target,pending)
+                if(!clock&&!analog)child.setContentDescription(target,when(l.kind){
+                    "Switch"->l.label+", "+l.value
+                    "Button"->l.value.ifBlank{l.action}
+                    else->l.label+" · "+l.action
+                })
+            }
             if(clock||analog||pending!=null)v.addView(R.id.custom_layers,child)
         }
         return v

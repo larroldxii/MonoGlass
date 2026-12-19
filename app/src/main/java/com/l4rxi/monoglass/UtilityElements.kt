@@ -16,14 +16,19 @@ import java.util.Locale
 
 object UtilityElements {
     val zones=listOf("America/Chicago","America/New_York","America/Los_Angeles","Europe/London","Europe/Paris","Asia/Tokyo","Asia/Singapore","Australia/Sydney","UTC")
-    val shortcuts=listOf("Wi-Fi","Bluetooth","Display","Sound","Battery","Settings","Calendar")
+    val shortcuts=listOf("Wi-Fi","Bluetooth","Display","Sound","Battery","Settings","Calendar","Alarm","Storage","Accessibility")
     fun zone(value:String)=runCatching{ZoneId.of(value)}.getOrDefault(ZoneId.systemDefault())
     fun time(value:String)=ZonedDateTime.now(zone(value)).format(DateTimeFormatter.ofPattern("HH:mm",Locale.getDefault()))
     fun tasks(value:String)=value.lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.take(8).toList()
+    fun checked(row:String)=row.trimStart().startsWith("[x] ",ignoreCase=true)
+    fun taskLabel(row:String)=if(checked(row)||row.startsWith("[ ] "))row.drop(4) else row
     fun toggle(value:String,index:Int):String {
-        val items=tasks(value).toMutableList();if(index !in items.indices)return value
-        val row=items[index];items[index]=if(row.startsWith("[x] "))"[ ] "+row.drop(4)else "[x] "+row.removePrefix("[ ] ")
-        val updated=items.joinToString("\n");return if(updated.length<=250)updated else value
+        if(index !in 0..7)return value
+        val lines=value.split('\n').toMutableList()
+        val pos=lines.indices.filter{lines[it].isNotBlank()}.getOrNull(index)?:return value
+        val row=lines[pos].trim()
+        lines[pos]=(if(checked(row))"[ ] " else "[x] ")+taskLabel(row)
+        return lines.joinToString("\n")
     }
     fun agenda(ctx:Context):List<String> {
         if(ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)return listOf("Allow calendar access")
@@ -47,18 +52,18 @@ object UtilityElements {
     }.getOrDefault("Unavailable")
     fun shortcut(ctx:Context,option:String):Intent?{
         val action=when(option){"Wi-Fi"->Settings.ACTION_WIFI_SETTINGS;"Bluetooth"->Settings.ACTION_BLUETOOTH_SETTINGS;"Display"->Settings.ACTION_DISPLAY_SETTINGS;"Sound"->Settings.ACTION_SOUND_SETTINGS;"Battery"->Settings.ACTION_BATTERY_SAVER_SETTINGS;"Calendar"->null;else->Settings.ACTION_SETTINGS}
-        val i=if(action==null)Intent(Intent.ACTION_VIEW,CalendarContract.CONTENT_URI)else Intent(action)
+        val i=if(option=="Alarm")Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS) else if(option=="Storage")Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) else if(option=="Accessibility")Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) else if(action==null)Intent(Intent.ACTION_VIEW,CalendarContract.CONTENT_URI)else Intent(action)
         return i.takeIf{it.resolveActivity(ctx.packageManager)!=null||action!=null}
     }
-    fun rows(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,rows:List<String>,check:Boolean){
-        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=(Color.parseColor(l.color) and 0xffffff) or ((l.opacity*255/100) shl 24);textSize=(l.size*scale).coerceAtMost(r.height()/rows.size.coerceAtLeast(1)*.55f);typeface=Typeface.create("sans-serif",Typeface.NORMAL)}
+    fun rows(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,rows:List<String>,check:Boolean,face:Typeface=Typeface.DEFAULT){
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=(Color.parseColor(l.color) and 0xffffff) or ((l.opacity*255/100) shl 24);textSize=(l.size*scale).coerceAtMost(r.height()/rows.size.coerceAtLeast(1)*.55f);typeface=face}
         val h=r.height()/rows.size.coerceAtLeast(1)
         rows.forEachIndexed{i,row->
-            val y=r.top+h*(i+.5f);val done=row.startsWith("[x] ");val x=r.left+4*scale
+            val y=r.top+h*(i+.5f);val done=checked(row);val x=r.left+4*scale
             if(check){val side=minOf(h*.48f,paint.textSize);val box=RectF(x,y-side/2,x+side,y+side/2);paint.style=Paint.Style.STROKE;paint.strokeWidth=scale.coerceAtLeast(1f);c.drawRoundRect(box,2*scale,2*scale,paint);if(done){c.drawLine(box.left+side*.2f,y,box.left+side*.45f,y+side*.23f,paint);c.drawLine(box.left+side*.45f,y+side*.23f,box.right-side*.12f,y-side*.24f,paint)};paint.style=Paint.Style.FILL}
             val textX=x+if(check)paint.textSize+8*scale else 0f
             paint.isStrikeThruText=check&&done
-            val label=if(check)row.removePrefix("[x] ").removePrefix("[ ] ")else row
+            val label=if(check)taskLabel(row)else row
             c.drawText(android.text.TextUtils.ellipsize(label,android.text.TextPaint(paint),(r.right-textX-3*scale).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString(),textX,y-(paint.ascent()+paint.descent())/2,paint);paint.isStrikeThruText=false
         }
     }
