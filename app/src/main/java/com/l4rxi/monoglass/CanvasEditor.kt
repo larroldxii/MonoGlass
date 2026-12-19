@@ -254,7 +254,23 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     if(tab=="Properties"&&active==null)Text("Select a layer on the canvas or in Layers.",color=MaterialTheme.colorScheme.secondary)
     if(tab=="Properties"&&active!=null){
         Text(active.label,fontSize=20.sp,fontWeight=FontWeight.SemiBold)
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={styleOpen=true;geometryOpen=false}){Text("Style")};TextButton(onClick={geometryOpen=true;styleOpen=false}){Text("Position")};TextButton(onClick={copiedStyle=active;assetNotice="Style copied"}){Text("Copy style")};TextButton(enabled=copiedStyle!=null,onClick={copiedStyle?.let{edit(CanvasGeometry.pasteStyle(active,it));assetNotice="Style pasted"}}){Text("Paste style")}}
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){TextButton(onClick={styleOpen=true;geometryOpen=false}){Text("Style")};TextButton(onClick={geometryOpen=true;styleOpen=false},modifier=Modifier.testTag("layer_position")){Text("Position")};TextButton(onClick={copiedStyle=active;assetNotice="Style copied"}){Text("Copy style")};TextButton(enabled=copiedStyle!=null,onClick={copiedStyle?.let{edit(CanvasGeometry.pasteStyle(active,it));assetNotice="Style pasted"}}){Text("Paste style")}}
+        if(geometryOpen){
+        Text("Nudge · 0.5% per tap",fontSize=12.sp)
+        Text("X "+(active.x*1000).roundToInt()/10f+"%   Y "+(active.y*1000).roundToInt()/10f+"%",modifier=Modifier.testTag("layer_coordinates"),fontSize=12.sp)
+        Row(Modifier.fillMaxWidth()){
+            listOf("Left" to (-.005f to 0f),"Right" to (.005f to 0f),"Up" to (0f to -.005f),"Down" to (0f to .005f)).forEach{(label,delta)->
+                TextButton(enabled=!active.locked,onClick={
+                    val items=current.layers.filter{it.id in selection&&!it.locked}
+                    if(items.isNotEmpty()){
+                        val dx=delta.first.coerceIn(-items.minOf{it.x},(1f-items.maxOf{it.x+it.width}).coerceAtLeast(0f))
+                        val dy=delta.second.coerceIn(-items.minOf{it.y},(1f-items.maxOf{it.y+it.height}).coerceAtLeast(0f))
+                        updateSelection{it.copy(x=it.x+dx,y=it.y+dy)}
+                    }
+                },modifier=Modifier.weight(1f).testTag("nudge_"+label),contentPadding=PaddingValues(horizontal=1.dp)){Text(label)}
+            }
+        }
+        }
         Text("Tap or drag the element on the preview to reposition it.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         if(layerMore){OutlinedTextField(active.label,{replace(active.copy(label=it.take(80)))},label={Text("Layer name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
@@ -311,19 +327,6 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(!layerMore)TextButton(onClick={layerMore=true}){Text("Rename, duplicate or delete element")}
         TextButton(onClick={geometryOpen=!geometryOpen}){Text(if(geometryOpen)"▾ Position and size" else "› Position and size")}
         if(geometryOpen){
-        Text("Nudge selection · 0.5% per tap",fontSize=12.sp)
-        Row(Modifier.horizontalScroll(rememberScrollState())){
-            listOf("Left" to (-.005f to 0f),"Right" to (.005f to 0f),"Up" to (0f to -.005f),"Down" to (0f to .005f)).forEach{(label,delta)->
-                TextButton(enabled=!active.locked,onClick={
-                    val items=current.layers.filter{it.id in selection&&!it.locked}
-                    if(items.isNotEmpty()){
-                        val dx=delta.first.coerceIn(-items.minOf{it.x},(1f-items.maxOf{it.x+it.width}).coerceAtLeast(0f))
-                        val dy=delta.second.coerceIn(-items.minOf{it.y},(1f-items.maxOf{it.y+it.height}).coerceAtLeast(0f))
-                        updateSelection{it.copy(x=it.x+dx,y=it.y+dy)}
-                    }
-                },modifier=Modifier.testTag("nudge_"+label)){Text(label)}
-            }
-        }
         LayerSlider("X",(active.x*100).roundToInt(),0..100, !active.locked,{replace(active.copy(x=it/100f))},{checkpoint()})
         LayerSlider("Y",(active.y*100).roundToInt(),0..100,!active.locked,{replace(active.copy(y=it/100f))},{checkpoint()})
         LayerSlider("Width",(active.width*100).roundToInt(),6..100,!active.locked,{replace(active.copy(width=it/100f))},{checkpoint()})
