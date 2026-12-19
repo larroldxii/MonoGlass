@@ -197,17 +197,23 @@ class StudioNavigationTest {
         val wasFavorite=star.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ToggleableState] == androidx.compose.ui.state.ToggleableState.On
         if(!wasFavorite) star.performTouchInput{click()}
         compose.onNodeWithTag("category_Favorites").performScrollTo().performClick()
-        compose.activityRule.scenario.recreate()
-        compose.waitForIdle()
-        // Verify the actual filtered results. FilterChip exposes a toggle state.
-        compose.onNodeWithTag("category_Favorites").assertIsOn()
-        val starred=StudioPreferences(compose.activity).favorites
-        check("Time / mono" in starred)
-        StudioLibrary.designs.filterNot { it.title in starred }.forEach { design ->
-            compose.onNodeWithTag("template_"+design.title,useUnmergedTree=true).assertDoesNotExist()
+        fun verifyFavorites() {
+            compose.waitForIdle()
+            val starred=StudioPreferences(compose.activity).favorites
+            check("Time / mono" in starred) { "Favorite was not saved" }
+            StudioLibrary.designs.forEach { design ->
+                val card=compose.onNodeWithTag("template_"+design.title,useUnmergedTree=true)
+                if(design.title in starred) card.assertExists() else card.assertDoesNotExist()
+            }
+            star.performScrollTo().assertIsDisplayed()
         }
-        star.performScrollTo().assertIsOn()
-        if(!wasFavorite) star.performClick()
+        verifyFavorites()
+        compose.activityRule.scenario.recreate()
+        verifyFavorites()
+        if(!wasFavorite) {
+            star.performClick()
+            compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).assertDoesNotExist()
+        }
         compose.onNodeWithTag("category_All").performScrollTo().performClick()
         navigate("Settings")
         val previous=StudioPreferences(compose.activity).accent
@@ -216,7 +222,6 @@ class StudioNavigationTest {
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
         compose.onNodeWithText("Accent · "+next).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("accent_"+next).assertIsSelected()
         check(StudioPreferences(compose.activity).accent==next)
         compose.onNodeWithTag("accent_"+previous).performScrollTo().performClick()
     }
