@@ -219,10 +219,16 @@ class StudioNavigationTest {
         val previous=StudioPreferences(compose.activity).accent
         val next=if(previous=="Mint") "Ice" else "Mint"
         compose.onNodeWithTag("accent_"+next).performScrollTo().performClick()
+        fun verifyAccent() {
+            waitForTag("settings_page")
+            val saved=StudioPreferences(compose.activity).accent
+            check(saved==next) { "Expected $next but read $saved from preferences" }
+            compose.onNodeWithText("Accent · "+next,useUnmergedTree=true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("accent_"+next,useUnmergedTree=true).assertIsSelected()
+        }
+        verifyAccent()
         compose.activityRule.scenario.recreate()
-        compose.waitForIdle()
-        compose.onNodeWithText("Accent · "+next).performScrollTo().assertIsDisplayed()
-        check(StudioPreferences(compose.activity).accent==next)
+        verifyAccent()
         compose.onNodeWithTag("accent_"+previous).performScrollTo().performClick()
     }
 
