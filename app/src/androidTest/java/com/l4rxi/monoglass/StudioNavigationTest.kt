@@ -75,6 +75,11 @@ class StudioNavigationTest {
             compose.waitUntil(timeoutMillis=10000){compose.activity.resources.configuration.screenWidthDp>=600}
             waitForTag("editor_split")
             name.performScrollTo().assert(hasText("Live fold test"))
+            compose.onNodeWithTag("edit_compare").performScrollTo().performClick()
+            waitForTag("compare_Before")
+            compose.onNodeWithTag("compare_Before",useUnmergedTree=true).assert(hasText("Before · Black clock"))
+            compose.onNodeWithTag("compare_After",useUnmergedTree=true).assert(hasText("After · Live fold test"))
+            compose.onNodeWithText("Done").performClick()
             compose.onNodeWithTag("header_settings",useUnmergedTree=true).performTouchInput{click()}
             assertSettings()
             shell("wm size 800x1600")
@@ -243,13 +248,56 @@ class StudioNavigationTest {
         compose.onNodeWithTag("edit_redo").performScrollTo().performClick()
         field.assert(hasText("Studio sample"))
         compose.onNodeWithTag("edit_compare").performScrollTo().performClick()
-        compose.onNodeWithText("Before · Black clock").assertExists()
-        compose.onNodeWithText("After · Studio sample").assertExists()
+        fun verifyComparison(){
+            waitForTag("compare_Before")
+            compose.onNodeWithTag("compare_Before",useUnmergedTree=true).assert(hasText("Before · Black clock"))
+            compose.onNodeWithTag("compare_After",useUnmergedTree=true).assert(hasText("After · Studio sample"))
+        }
+        verifyComparison()
+        compose.activityRule.scenario.recreate()
+        verifyComparison()
         compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithTag("edit_undo").performScrollTo().performClick()
+        field.assert(hasText("Black clock"))
+        compose.onNodeWithTag("edit_redo").performScrollTo().performClick()
+        field.assert(hasText("Studio sample"))
         compose.onNodeWithText("Save").performClick()
         navigate("Gallery")
         compose.onNodeWithText("Recently edited").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Studio sample",useUnmergedTree=true).performScrollTo().performTouchInput{click()}
         field.performScrollTo().assert(hasText("Studio sample"))
+    }
+
+    @Test fun pinCallbackUsesRequestedSnapshotOnlyOnce(){
+        val app=compose.activity.applicationContext
+        val isolated=object:android.content.ContextWrapper(app){
+            override fun getSharedPreferences(name:String,mode:Int)=app.getSharedPreferences("test_pin_store",mode)
+        }
+        val prefs=isolated.getSharedPreferences("test_pin_store",0)
+        prefs.edit().clear().commit()
+        try{
+            val store=Store(isolated)
+            val id=Int.MAX_VALUE
+            val requested=Preset(name="Requested")
+            store.setPending(requested,"first")
+            store.save(requested.copy(name="Newer edit"))
+            check(store.claimPin(id,"stale",requested.id)==null)
+            check(store.claimPin(id,"first",requested.id)?.name=="Requested")
+            check(store.claimPin(id,"first",requested.id)==null)
+            store.setPending(requested.copy(name="Other"),"second")
+            check(store.claimPin(id,"second",requested.id)==null)
+            check(store.widget(id)?.name=="Requested")
+            check(store.pendingToken()=="second")
+        }finally{prefs.edit().clear().commit()}
+    }
+
+    @Test fun previewFollowsSizeAndTextEdits(){
+        navigate("Create")
+        compose.onNodeWithTag("create_Text",useUnmergedTree=true).performScrollTo().performClick()
+        compose.onNodeWithText("Wide").performScrollTo().performClick()
+        waitForTag("live_preview_Wide")
+        compose.onNode(hasSetTextAction() and hasText("Title")).performScrollTo().performTextReplacement("Live test title")
+        compose.onNodeWithTag("live_preview_Wide",useUnmergedTree=true)
+            .assert(hasAnyDescendant(hasText("Live test title")))
     }
 }
