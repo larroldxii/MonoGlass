@@ -16,14 +16,23 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 class GlassWidget: AppWidgetProvider() {
-    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){val store=Store(c);val unbound=ids.filter{store.pendingToken()==null&&store.widget(it)==null&&store.pendingForNew(it)!=null};if(unbound.size==1){val id=unbound.first();store.pendingForNew(id)?.let{store.bind(id,it);store.clearPending()}};ids.forEach{runCatching{render(c,it)}.onFailure{e->StudioDiagnostics.record(c,"Launcher update failed",e)}}; val result=goAsync(); Weather.refreshAll(c){result.finish()}}
+    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){val store=Store(c);val unbound=ids.filter{store.pendingToken()==null&&store.widget(it)==null&&store.pendingForNew(it)!=null};if(unbound.size==1){val id=unbound.first();store.pendingForNew(id)?.let{store.bind(id,it);store.clearPending()}};ids.forEach{runCatching{render(c,it)}.onFailure{e->StudioDiagnostics.record(c,"Launcher update failed",e)}}; Weather.schedule(c);ids.forEach{id->store.widget(id)?.let{if(Weather.locations(SmartRules.effective(c,it)).isNotEmpty())Weather.refreshOne(c,id)}}}
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){runCatching{render(c,id)}.onFailure{StudioDiagnostics.record(c,"Widget resize failed",it)}}
-    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Store(c).remove(it)};Weather.schedule(c)}
+    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Store(c).remove(it);WidgetHealth.remove(c,it)};Weather.schedule(c)}
     override fun onDisabled(c:Context){Weather.schedule(c)}
     companion object {
         fun ids(c:Context)=AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,GlassWidget::class.java))
         fun renderAll(c:Context){ids(c).forEach{runCatching{render(c,it)}}}
         fun render(c:Context,id:Int){
+            try {
+                submit(c,id)
+                WidgetHealth.rendered(c,id,true)
+            } catch(e:Exception){
+                WidgetHealth.rendered(c,id,false)
+                throw e
+            }
+        }
+        private fun submit(c:Context,id:Int){
             val m=AppWidgetManager.getInstance(c)
             val p=SmartRules.effective(c,Store(c).widget(id)?:Preset())
             // Some launcher/display transitions supply unusable size lists or reject size-map RemoteViews.
@@ -45,7 +54,7 @@ class GlassWidget: AppWidgetProvider() {
             if(p.type=="Custom")return CanvasArt.views(c,id,p,wdp,hdp)
             val d=minOf(density,480f/maxOf(wdp,hdp));val w=(wdp*d).toInt().coerceAtLeast(1);val h=(hdp*d).toInt().coerceAtLeast(1)
             val v=RemoteViews(c.packageName,R.layout.glass_widget); val color=Color.parseColor(p.color); val secondary=Color.argb(185,Color.red(color),Color.green(color),Color.blue(color)); val pad=(p.padding*density).toInt()
-            v.setImageViewBitmap(R.id.glass,GlassArt.background(w,h,d,p)); v.setViewPadding(R.id.content,pad,pad,pad,pad)
+            v.setImageViewBitmap(R.id.glass,WidgetImages.background(w,h,d,p)); v.setViewPadding(R.id.content,pad,pad,pad,pad)
             fun visible(view:Int,yes:Boolean=true)=v.setViewVisibility(view,if(yes)View.VISIBLE else View.GONE)
             fun text(view:Int,s:String)=v.setTextViewText(view,s)
             fun size(view:Int,sp:Float)=v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,sp*p.font/100f)
@@ -85,22 +94,43 @@ class GlassWidget: AppWidgetProvider() {
     }
 }
 class WidgetActions: BroadcastReceiver(){
-    override fun onReceive(c:Context,i:Intent){val action=i.getStringExtra("action")?:return;val id=i.getIntExtra("id",-1); if(action=="pin"){val widgetId=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);val presetId=i.getStringExtra("preset");val store=Store(c);if(widgetId in GlassWidget.ids(c) && store.claimPin(widgetId,i.getStringExtra("token"),presetId)!=null){runCatching{GlassWidget.render(c,widgetId)}.onSuccess{StudioDiagnostics.record(c,"Launcher pin callback applied")}.onFailure{StudioDiagnostics.record(c,"Pin callback render failed",it)};val result=goAsync();Weather.refreshAll(c){result.finish()}} else StudioDiagnostics.record(c,"Skipped stale or already configured pin callback");return}; if(action.startsWith("task:")){if(id !in GlassWidget.ids(c))return;val parts=action.split(":");if(parts.size!=3)return;val index=parts[2].toIntOrNull()?:return;val store=Store(c);val p=store.widget(id)?:return;val effective=SmartRules.effective(c,p);if(effective.id!=p.id)return;val layer=p.layers.find{it.id==parts[1]&&it.kind=="Checklist"&&!it.hidden&&it.rotation==0}?:return;val value=UtilityElements.toggle(layer.value,index);store.bind(id,p.copy(layers=p.layers.map{if(it.id==layer.id)it.copy(value=value)else it}));runCatching{GlassWidget.render(c,id)};return}; if(action=="weather"){val result=goAsync();Weather.refreshAll(c){result.finish()};return};Music.controller(c)?.let{ ctrl->runCatching{when(action){"previous"->ctrl.transportControls.skipToPrevious();"next"->ctrl.transportControls.skipToNext();"toggle"->if(ctrl.playbackState?.state==PlaybackState.STATE_PLAYING)ctrl.transportControls.pause() else ctrl.transportControls.play();else->Unit}}};if(id>=0)runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Media action render failed",it)} }
+    override fun onReceive(c:Context,i:Intent){val action=i.getStringExtra("action")?:return;val id=i.getIntExtra("id",-1); if(action=="pin"){val widgetId=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);val presetId=i.getStringExtra("preset");val store=Store(c);if(widgetId in GlassWidget.ids(c) && store.claimPin(widgetId,i.getStringExtra("token"),presetId)!=null){runCatching{GlassWidget.render(c,widgetId)}.onSuccess{StudioDiagnostics.record(c,"Launcher pin callback applied")}.onFailure{StudioDiagnostics.record(c,"Pin callback render failed",it)};Weather.schedule(c);if(Weather.locations(SmartRules.effective(c,store.widget(widgetId)?:return)).isNotEmpty())Weather.refreshOne(c,widgetId)} else StudioDiagnostics.record(c,"Skipped stale or already configured pin callback");return}; if(action.startsWith("task:")){if(id !in GlassWidget.ids(c))return;val parts=action.split(":");if(parts.size!=3)return;val index=parts[2].toIntOrNull()?:return;val store=Store(c);val p=store.widget(id)?:return;val effective=SmartRules.effective(c,p);if(effective.id!=p.id)return;val layer=p.layers.find{it.id==parts[1]&&it.kind=="Checklist"&&!it.hidden&&it.rotation==0}?:return;val value=UtilityElements.toggle(layer.value,index);store.bind(id,p.copy(layers=p.layers.map{if(it.id==layer.id)it.copy(value=value)else it}));runCatching{GlassWidget.render(c,id)};return}; if(action=="weather"){if(id in GlassWidget.ids(c))Weather.refreshOne(c,id,true) else Weather.refreshAll(c);return};Music.controller(c)?.let{ ctrl->runCatching{when(action){"previous"->ctrl.transportControls.skipToPrevious();"next"->ctrl.transportControls.skipToNext();"toggle"->if(ctrl.playbackState?.state==PlaybackState.STATE_PLAYING)ctrl.transportControls.pause() else ctrl.transportControls.play();else->Unit}}};if(id>=0)runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Media action render failed",it)} }
     companion object{fun pending(c:Context,id:Int,action:String):PendingIntent {val i=Intent(c,WidgetActions::class.java).putExtra("action",action).putExtra("id",id).setData(android.net.Uri.parse("monoglass://widget/$id/$action"));return PendingIntent.getBroadcast(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}}
 }
 object Music {
-    fun art(ctrl:MediaController?):android.graphics.Bitmap? { val m=ctrl?.metadata?:return null;val b=m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)?:return null;return android.graphics.Bitmap.createScaledBitmap(b,144,144,true) }
+    fun art(ctrl:MediaController?):android.graphics.Bitmap? { val m=ctrl?.metadata?:return null;val b=m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)?:return null;return WidgetImages.art(b) }
     fun position(ctrl:MediaController?,duration:Long):Long { val state=ctrl?.playbackState?:return 0;val elapsed=if(state.state==PlaybackState.STATE_PLAYING&&state.lastPositionUpdateTime>0)(android.os.SystemClock.elapsedRealtime()-state.lastPositionUpdateTime).coerceAtLeast(0) else 0L;return (state.position+(elapsed*state.playbackSpeed).toLong()).coerceIn(0L,duration.coerceAtLeast(0L)) }
     fun format(ms:Long):String {val sec=ms/1000;return java.lang.String.format(java.util.Locale.ROOT,"%d:%02d",sec/60,sec%60)}
     fun manager(c:Context)=requireNotNull(c.getSystemService(MediaSessionManager::class.java)); fun sessions(c:Context):List<MediaController> = runCatching{manager(c).getActiveSessions(ComponentName(c,MusicListener::class.java))}.getOrDefault(emptyList());fun controller(c:Context):MediaController? {val list=sessions(c);return list.firstOrNull{it.playbackState?.state==PlaybackState.STATE_PLAYING}?:list.firstOrNull()}}
 class MusicListener: NotificationListenerService(){
     private var controllers=emptyList<MediaController>();private val handler=android.os.Handler(android.os.Looper.getMainLooper())
     private val mediaRender=Runnable{val store=Store(this);GlassWidget.ids(this).filter{store.widget(it)?.let{p->p.smart.mode in listOf("Album artwork","Scheduled design")||p.type=="Music"||p.layers.any{l->!l.hidden&&(l.accent||l.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")||(l.kind=="Ring"&&l.option=="Music"))}}==true}.forEach{runCatching{GlassWidget.render(this,it)}}}
-    private fun queueMediaRender(){handler.removeCallbacks(mediaRender);handler.postDelayed(mediaRender,250)}
+    private fun queueMediaRender(){handler.removeCallbacks(mediaRender);handler.postDelayed(mediaRender,250);handler.removeCallbacks(tick);handler.postDelayed(tick,15000)}
     private val callback=object:MediaController.Callback(){override fun onMetadataChanged(metadata:MediaMetadata?){queueMediaRender()};override fun onPlaybackStateChanged(state:PlaybackState?){queueMediaRender()}}
     private val listener=MediaSessionManager.OnActiveSessionsChangedListener{connect()}
-    private val tick=object:Runnable{override fun run(){if(getSystemService(android.os.PowerManager::class.java)?.isInteractive==true&&getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode!=true&&Music.controller(this@MusicListener)?.playbackState?.state==PlaybackState.STATE_PLAYING){val store=Store(this@MusicListener);GlassWidget.ids(this@MusicListener).filter{store.widget(it)?.let{p->(p.type=="Music"&&p.showProgress)||(p.type=="Custom"&&p.layers.any{!it.hidden&&(it.kind=="Progress"||(it.kind=="Ring"&&it.option=="Music"))})}==true}.forEach{runCatching{GlassWidget.render(this@MusicListener,it)}}};handler.postDelayed(this,15000)}}
+    private val tick=object:Runnable{override fun run(){if(Music.controller(this@MusicListener)?.playbackState?.state!=PlaybackState.STATE_PLAYING)return;if(getSystemService(android.os.PowerManager::class.java)?.isInteractive==true&&getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode!=true){val store=Store(this@MusicListener);GlassWidget.ids(this@MusicListener).filter{store.widget(it)?.let{raw->val p=if(raw.smart.mode=="Scheduled design")SmartRules.effective(this@MusicListener,raw) else raw;(p.type=="Music"&&p.showProgress)||(p.type=="Custom"&&p.layers.any{!it.hidden&&(it.kind=="Progress"||(it.kind=="Ring"&&it.option=="Music"))})}==true}.forEach{runCatching{GlassWidget.render(this@MusicListener,it)}}};handler.postDelayed(this,15000)}}
     private fun connect(){controllers.forEach{it.unregisterCallback(callback)};controllers=Music.sessions(this);controllers.forEach{it.registerCallback(callback,handler)};queueMediaRender()}
     override fun onListenerConnected(){runCatching{Music.manager(this).addOnActiveSessionsChangedListener(listener,ComponentName(this,MusicListener::class.java),handler)};connect();handler.removeCallbacks(tick);handler.postDelayed(tick,15000)}
     override fun onListenerDisconnected(){handler.removeCallbacks(tick);handler.removeCallbacks(mediaRender);runCatching{Music.manager(this).removeOnActiveSessionsChangedListener(listener)};controllers.forEach{it.unregisterCallback(callback)};controllers=emptyList()}
+}
+
+// The cache only holds immutable render outputs. RemoteViews may still own an evicted bitmap.
+internal object WidgetImages {
+    private val panels=object:android.util.LruCache<List<Any>,android.graphics.Bitmap>(3*1024*1024){
+        override fun sizeOf(key:List<Any>,value:android.graphics.Bitmap)=value.allocationByteCount
+    }
+    fun background(w:Int,h:Int,d:Float,p:Preset):android.graphics.Bitmap {
+        val key=listOf<Any>(w,h,d,p.glassStyle,p.opacity,p.radius,p.border,p.borderWidth,p.color,
+            p.gradientStart,p.gradientEnd,p.gradientAngle,p.highlight,p.frost,p.innerShade,p.edgeGlow,p.glowColor)
+        return panels.get(key) ?: GlassArt.background(w,h,d,p).also{panels.put(key,it)}
+    }
+    private var generation=0
+    private var thumbnail:android.graphics.Bitmap?=null
+    private var source=java.lang.ref.WeakReference<android.graphics.Bitmap>(null)
+    @Synchronized fun art(b:android.graphics.Bitmap):android.graphics.Bitmap {
+        if(source.get()===b && generation==b.generationId)thumbnail?.takeUnless{it.isRecycled}?.let{return it}
+        source=java.lang.ref.WeakReference(b)
+        generation=b.generationId
+        return android.graphics.Bitmap.createScaledBitmap(b,144,144,true).also{thumbnail=it}
+    }
 }

@@ -306,4 +306,42 @@ class StudioNavigationTest {
         compose.onNodeWithTag("live_preview_Wide",useUnmergedTree=true)
             .assert(hasAnyDescendant(hasText("Live test title")))
     }
+
+    @Test fun widgetHealthOpensAndRestores(){
+        navigate("Settings")
+        compose.onNodeWithTag("open_health").performScrollTo().performClick()
+        waitForTag("widget_health")
+        compose.activityRule.scenario.recreate()
+        waitForTag("widget_health")
+        compose.onNodeWithTag("widget_health",useUnmergedTree=true).assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+        waitForTag("settings_page")
+    }
+
+    @Test fun healthKeepsLastSuccessAndSelectsRefreshTargets(){
+        val c=compose.activity.applicationContext
+        val id=-12345
+        val battery=Preset(type="Battery")
+        val weather=Preset(type="Weather",title="41",subtitle="-87")
+        check(!WidgetHealth.periodic(Preset(type="Text")))
+        check(WidgetHealth.periodic(battery) && WidgetHealth.periodic(weather))
+        check(WidgetHealth.media(Preset(type="Music")) && !WidgetHealth.media(battery))
+        check(Weather.invalidLocation(weather.copy(title="91")))
+        check(Weather.locations(weather)==setOf("41" to "-87"))
+        try{
+            WidgetHealth.rendered(c,id,true)
+            val last=WidgetHealth.last(c,id)
+            check(last>0)
+            check(WidgetHealth.status(c,id,battery,last+3600001L)=="Update overdue")
+            WidgetHealth.weather(c,id,false)
+            check(WidgetHealth.status(c,id,weather,last).startsWith("Weather refresh failed"))
+            WidgetHealth.rendered(c,id,false)
+            check(WidgetHealth.last(c,id)==last)
+            check(WidgetHealth.status(c,id,battery,last).startsWith("Widget update failed"))
+        }finally{WidgetHealth.remove(c,id)}
+        check(WidgetHealth.last(c,id)==0L)
+        val image=WidgetImages.background(120,80,1f,battery)
+        check(image===WidgetImages.background(120,80,1f,battery))
+        check(image!==WidgetImages.background(120,80,1f,battery.copy(opacity=35)))
+    }
 }

@@ -1,0 +1,119 @@
+package com.l4rxi.monoglass
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import java.text.DateFormat
+import java.util.Date
+
+internal object WidgetHealth {
+    fun periodic(p:Preset)=p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music","Custom")
+    fun refreshBatteryIfNeeded(c:Context){
+        val store=Store(c)
+        val now=System.currentTimeMillis()
+        GlassWidget.ids(c).forEach{id->
+            val p=store.widget(id) ?: return@forEach
+            if((p.type=="Battery" || p.smart.mode=="Low battery" || p.layers.any{!it.hidden && (it.kind=="Battery" || it.kind=="Ring" && it.option=="Battery")})
+                && now-last(c,id) !in 0L..120000L)Weather.refreshOne(c,id)
+        }
+    }
+    fun media(p:Preset)=p.type=="Music" || p.smart.mode=="Album artwork" || p.layers.any {
+        !it.hidden && (it.accent || it.kind in setOf("Artist","Album art","Track title","Music bars","Play / pause","Progress")
+            || (it.kind=="Ring" && it.option=="Music"))
+    }
+    private fun prefs(c:Context)=c.getSharedPreferences("widget_health",Context.MODE_PRIVATE)
+    fun remove(c:Context,id:Int){
+        prefs(c).edit().remove("last$id").remove("failed$id").remove("weather$id").apply()
+    }
+    fun rendered(c:Context,id:Int,ok:Boolean){
+        val editor=prefs(c).edit().putBoolean("failed$id",!ok)
+        if(ok)editor.putLong("last$id",System.currentTimeMillis())
+        editor.apply()
+    }
+    fun weather(c:Context,id:Int,ok:Boolean){prefs(c).edit().putBoolean("weather$id",!ok).apply()}
+    fun last(c:Context,id:Int)=prefs(c).getLong("last$id",0L)
+    fun status(c:Context,id:Int,p:Preset,now:Long):String {
+        val last=last(c,id)
+        val age=Weather.oldest(c,p)?.let{now-it}
+        return when {
+            prefs(c).getBoolean("failed$id",false)->"Widget update failed. Try refreshing."
+            Weather.invalidLocation(p)->"Edit the weather coordinates."
+            age!=null && prefs(c).getBoolean("weather$id",false)->"Weather refresh failed. Check your connection."
+            age!=null && age !in 0L..3600000L->"Weather data is missing or over an hour old."
+            last==0L->"No update recorded yet"
+            periodic(p) && now-last !in 0L..3600000L->"Update overdue"
+            else->"Update sent to launcher"
+        }
+    }
+}
+
+private fun stamp(time:Long)=if(time<=0L)"None yet" else
+    DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(time))
+
+@Composable internal fun WidgetHealthDialog(close:()->Unit){
+    val c=LocalContext.current
+    val foreground=foregroundPreview()
+    var now by remember{mutableLongStateOf(System.currentTimeMillis())}
+    var message by remember{mutableStateOf("")}
+    LaunchedEffect(foreground){
+        if(foreground)while(true){now=System.currentTimeMillis();delay(3000)}
+    }
+    val store=remember(c){Store(c)}
+    val ids=remember(now){GlassWidget.ids(c)}
+    fun launch(intent:Intent){
+        runCatching{c.startActivity(intent)}.onFailure{message="Could not open this setting on your phone."}
+    }
+    AlertDialog(onDismissRequest=close,title={Text("Widget health")},text={
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("widget_health"),
+            verticalArrangement=Arrangement.spacedBy(8.dp)){
+            if(ids.isEmpty())Text("No widgets installed. Add a design to your home screen first.")
+            if(message.isNotEmpty())Text(message)
+            ids.forEach { id -> key(id){
+                val saved=remember(now){store.widget(id)}
+                val p=remember(now){saved?.let{SmartRules.effective(c,it)}}
+                HorizontalDivider()
+                Text((p?.name ?: "Unconfigured widget")+" · #"+id,style=MaterialTheme.typography.titleMedium)
+                if(p!=null){
+                    val last=WidgetHealth.last(c,id)
+                    Text(WidgetHealth.status(c,id,p,now))
+                    Text("Last update · "+stamp(last),style=MaterialTheme.typography.bodySmall)
+                    Weather.oldest(c,p)?.let{Text("Weather data · "+stamp(it),style=MaterialTheme.typography.bodySmall)}
+                    if(WidgetHealth.media(p)){
+                        val enabled=Settings.Secure.getString(c.contentResolver,"enabled_notification_listeners")
+                            .orEmpty().split(':').any{ComponentName.unflattenFromString(it)==ComponentName(c,MusicListener::class.java)}
+                        if(!enabled)OutlinedButton(onClick={launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Allow music notification access")}
+                        else if(Music.controller(c)==null)Text("No active music session")
+                    }
+                    if(p.layers.any{!it.hidden && it.kind=="Agenda"} && c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)
+                        OutlinedButton(onClick={launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+c.packageName)))}){Text("Allow calendar in Permissions")}
+                    if(p.layers.any{!it.hidden && it.kind=="Screen time"} && !UtilityElements.hasUsage(c))
+                        OutlinedButton(onClick={launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")}
+                    var requested by remember{mutableLongStateOf(0L)}
+                    val waiting=requested>last && now-requested<60000L
+                    Button(onClick={
+                        runCatching{Weather.refreshOne(c,id,true)}.onSuccess{
+                            requested=System.currentTimeMillis()
+                            message=""
+                        }.onFailure{message="Unable to queue refresh."}
+                    },enabled=!waiting,modifier=Modifier.testTag("refresh_$id")){Text(if(waiting)"Refresh queued" else "Refresh now")}
+                }
+                TextButton(onClick={launch(Intent(c,WidgetEditorActivity::class.java)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("editing",true))}){Text("Edit widget")}
+            }}
+        }
+    },confirmButton={TextButton(onClick=close){Text("Done")}})
+}
