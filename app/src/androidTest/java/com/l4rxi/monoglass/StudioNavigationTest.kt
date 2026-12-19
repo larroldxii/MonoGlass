@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import android.os.ParcelFileDescriptor
+import android.content.Intent
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -127,6 +128,23 @@ class StudioNavigationTest {
         compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertExists()
         name.performScrollTo().assert(hasText("Fold test draft"))
         compose.onNodeWithTag("nav_Settings",useUnmergedTree=true).assertIsDisplayed()
+    }
+
+    @Test fun ordinaryLauncherResumeKeepsEditorOpen(){
+        navigate("Create")
+        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        val name=compose.onNodeWithTag("preset_name")
+        name.performScrollTo().performTextReplacement("Launcher resume draft")
+        compose.activityRule.scenario.onActivity{activity->
+            activity.startActivity(Intent(activity,StudioHomeActivity::class.java)
+                .setAction(Intent.ACTION_MAIN)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra("monoglass_test_resume",true))
+        }
+        compose.waitUntil(timeoutMillis=10000){compose.activity.intent.getBooleanExtra("monoglass_test_resume",false)}
+        compose.waitForIdle()
+        compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertExists()
+        name.performScrollTo().assert(hasText("Launcher resume draft"))
     }
 
     @Test fun customEditorsShareNavigationAndSettings() {
