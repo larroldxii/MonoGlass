@@ -120,6 +120,12 @@ internal fun studioColors(theme: String, accent: String): ColorScheme {
 
 // Retain the active editor across a display handoff without putting 40 snapshots in the saved-state Bundle.
 internal class EditorSession : androidx.lifecycle.ViewModel() {
+    // A window change can arrive between an edit and Android's next saved-state snapshot.
+    // Prefer the same live state while this activity's ViewModel survives.
+    private var current: MutableState<Preset>? = null
+    fun draft(initial: () -> Preset): MutableState<Preset> =
+        current ?: mutableStateOf(initial()).also { current = it }
+
     private var history: StudioHistory? = null
     fun historyFor(draft: Preset, editing: Boolean): StudioHistory {
         if (!editing) {
