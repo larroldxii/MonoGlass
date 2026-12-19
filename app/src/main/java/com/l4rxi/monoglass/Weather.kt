@@ -27,7 +27,7 @@ object Weather {
     private fun condition(code:Int)=when(code){0->"Clear";1,2,3->"Cloudy";45,48->"Fog";51,53,55,56,57->"Drizzle";61,63,65,66,67,80,81,82->"Rain";71,73,75,77,85,86->"Snow";95,96,99->"Thunderstorm";else->"Weather"}
     private fun fetch(c:Context,lat:String,lon:String,force:Boolean=false):Boolean {
         val (a,b)=coordinates(lat,lon)?:return false
-        val old=data(c,lat,lon);if(!force&&old!=null&&System.currentTimeMillis()-old.optLong("updated")<25*60000L)return true
+        val old=data(c,lat,lon);if(!force&&old!=null&&System.currentTimeMillis()-old.optLong("updated") in 0L until 25*60000L)return true
         val conn=URL("https://api.open-meteo.com/v1/forecast?latitude=$a&longitude=$b&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1&temperature_unit=fahrenheit&wind_speed_unit=mph").openConnection() as HttpURLConnection
         conn.connectTimeout=6000;conn.readTimeout=6000
         try{
@@ -40,21 +40,64 @@ object Weather {
     }
     fun request(c:Context,l:CanvasLayer,done:(Boolean)->Unit){val app=c.applicationContext;executor.execute{val ok=runCatching{fetch(app,l.latitude,l.longitude,true)}.getOrDefault(false);android.os.Handler(android.os.Looper.getMainLooper()).post{done(ok)}}}
     fun refreshAll(c:Context,done:(()->Unit)?=null){
-        try{val wm=WorkManager.getInstance(c);wm.enqueueUniqueWork("monoglass-refresh-now",ExistingWorkPolicy.APPEND_OR_REPLACE,OneTimeWorkRequestBuilder<WidgetRefreshWorker>().build());schedule(c)}finally{done?.invoke()}
+        try{val wm=WorkManager.getInstance(c);wm.enqueueUniqueWork("monoglass-refresh-now",ExistingWorkPolicy.KEEP,OneTimeWorkRequestBuilder<WidgetRefreshWorker>().build());schedule(c)}finally{done?.invoke()}
     }
     fun schedule(c:Context){
         val wm=WorkManager.getInstance(c)
-        if(GlassWidget.ids(c).isEmpty()){wm.cancelUniqueWork("monoglass-periodic");return}
-        wm.enqueueUniquePeriodicWork("monoglass-periodic",ExistingPeriodicWorkPolicy.KEEP,PeriodicWorkRequestBuilder<WidgetRefreshWorker>(15,TimeUnit.MINUTES).build())
+        val store=Store(c)
+        if(GlassWidget.ids(c).none{id->store.widget(id)?.let{WidgetHealth.periodic(it)}==true}){wm.cancelUniqueWork("monoglass-periodic");return}
+        wm.enqueueUniquePeriodicWork("monoglass-periodic",ExistingPeriodicWorkPolicy.UPDATE,PeriodicWorkRequestBuilder<WidgetRefreshWorker>(15,TimeUnit.MINUTES)
+            .setInputData(workDataOf("periodic" to true)).build())
     }
-    fun update(c:Context){
-        val store=Store(c);val ids=GlassWidget.ids(c);val locations=mutableSetOf<Pair<String,String>>()
-        ids.forEach{id->store.widget(id)?.let{SmartRules.effective(c,it)}?.let{p->if(p.type=="Weather")locations.add(p.title to p.subtitle);if(p.type=="Custom")p.layers.filter{it.kind=="Weather"&&!it.hidden}.forEach{locations.add(it.latitude to it.longitude)}}}
-        locations.take(24).forEach{(lat,lon)->runCatching{fetch(c,lat,lon)}}
-        ids.forEach{runCatching{GlassWidget.render(c,it)}}
+    fun locations(p:Preset):Set<Pair<String,String>> = when(p.type){
+        "Weather" -> setOf(p.title to p.subtitle)
+        "Custom" -> p.layers.filter{!it.hidden && it.kind=="Weather"}.map{it.latitude to it.longitude}.toSet()
+        else -> emptySet()
+    }
+    fun oldest(c:Context,p:Preset):Long? = locations(p).minOfOrNull{(a,b)->data(c,a,b)?.optLong("updated") ?: 0L}
+    fun invalidLocation(p:Preset)=locations(p).any{(a,b)->coordinates(a,b)==null}
+
+    fun refreshOne(c:Context,id:Int,manual:Boolean=false){
+        val request=OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
+            .setInputData(workDataOf("widget" to id,"manual" to manual)).build()
+        WorkManager.getInstance(c).enqueueUniqueWork("widget-$id-$manual",ExistingWorkPolicy.KEEP,request)
+    }
+
+    fun update(c:Context,target:Int=0,manual:Boolean=false,periodic:Boolean=false):Boolean{
+        val store=Store(c)
+        val outcomes=mutableMapOf<Pair<String,String>,Boolean>()
+        var ok=true
+        for(id in GlassWidget.ids(c)){
+            if(target!=0 && id!=target)continue
+            val original=store.widget(id) ?: continue
+            if(periodic && !WidgetHealth.periodic(original))continue
+            runCatching {
+                val p=SmartRules.effective(c,original)
+                val places=locations(p)
+                val fresh=places.map { location ->
+                    outcomes.getOrPut(location){
+                        outcomes.size<24 && runCatching{fetch(c,location.first,location.second,manual)}.getOrDefault(false)
+                    }
+                }.all{it}
+                if(store.widget(id)!=original || id !in GlassWidget.ids(c))return@runCatching
+                WidgetHealth.weather(c,id,fresh)
+                if(!fresh)ok=false
+                GlassWidget.render(c,id)
+            }.onFailure{
+                ok=false
+                WidgetHealth.rendered(c,id,false)
+                StudioDiagnostics.record(c,"Widget refresh failed",it)
+            }
+        }
+        return ok
     }
 }
 
 class WidgetRefreshWorker(context:Context,params:WorkerParameters):Worker(context,params){
-    override fun doWork():Result {Weather.update(applicationContext);return Result.success()}
+    override fun doWork():Result {
+        val id=inputData.getInt("widget",0)
+        val manual=inputData.getBoolean("manual",false)
+        val ok=Weather.update(applicationContext,id,manual,inputData.getBoolean("periodic",false))
+        return if(ok)Result.success() else Result.failure()
+    }
 }
