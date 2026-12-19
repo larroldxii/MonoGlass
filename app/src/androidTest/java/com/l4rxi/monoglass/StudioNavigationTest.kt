@@ -64,6 +64,8 @@ class StudioNavigationTest {
             waitForTag("editor_compact")
             val name=compose.onNodeWithTag("preset_name")
             name.performScrollTo().performTextReplacement("Live fold test")
+            compose.waitForIdle()
+            name.assert(hasText("Live fold test"))
             compose.activityRule.scenario.onActivity{activity->
                 val view=activity.window.decorView
                 activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
@@ -243,6 +245,10 @@ class StudioNavigationTest {
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
         val field=compose.onNodeWithTag("preset_name")
         field.performScrollTo().performTextReplacement("Studio sample")
+        field.assert(hasText("Studio sample"))
+        compose.activityRule.scenario.recreate()
+        waitForTag("basic_editor_page")
+        field.performScrollTo().assert(hasText("Studio sample"))
         compose.onNodeWithTag("edit_undo").performScrollTo().performClick()
         field.assert(hasText("Black clock"))
         compose.onNodeWithTag("edit_redo").performScrollTo().performClick()
