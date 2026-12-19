@@ -158,6 +158,7 @@ class StudioNavigationTest {
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
         val name=compose.onNodeWithTag("preset_name")
         name.performScrollTo().performTextReplacement("Launcher resume draft")
+        compose.waitForIdle()
         compose.activityRule.scenario.onActivity{activity->
             // ActivityScenario identifies this activity by its original launch intent.
             val original=activity.intent
@@ -218,7 +219,7 @@ class StudioNavigationTest {
         navigate("Settings")
         val previous=StudioPreferences(compose.activity).accent
         val next=if(previous=="Mint") "Ice" else "Mint"
-        compose.onNodeWithTag("accent_"+next).performScrollTo().performClick()
+        compose.onNodeWithTag("accent_"+next,useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput { click() }
         fun verifyAccent() {
             waitForTag("settings_page")
             val saved=StudioPreferences(compose.activity).accent
@@ -229,7 +230,7 @@ class StudioNavigationTest {
         verifyAccent()
         compose.activityRule.scenario.recreate()
         verifyAccent()
-        compose.onNodeWithTag("accent_"+previous).performScrollTo().performClick()
+        compose.onNodeWithTag("accent_"+previous,useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput { click() }
     }
 
     @Test fun clockHistoryCompareAndRecent(){
