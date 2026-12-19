@@ -23,7 +23,23 @@ class GlassWidget: AppWidgetProvider() {
     companion object {
         fun ids(c:Context)=AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,GlassWidget::class.java))
         fun renderAll(c:Context){ids(c).forEach{runCatching{render(c,it)}}}
-        fun render(c:Context,id:Int){ val m=AppWidgetManager.getInstance(c); val p=SmartRules.effective(c,Store(c).widget(id)?:Preset()); val sizes=if(android.os.Build.VERSION.SDK_INT>=31)m.getAppWidgetOptions(id).getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)?.filter{it.width>0&&it.height>0}?.distinct()?.take(4) else null; val view=if(android.os.Build.VERSION.SDK_INT>=31&&!sizes.isNullOrEmpty())RemoteViews(sizes.associateWith{views(c,id,p,it.width.toInt(),it.height.toInt())})else views(c,id,p);m.updateAppWidget(id,view) }
+        fun render(c:Context,id:Int){
+            val m=AppWidgetManager.getInstance(c)
+            val p=SmartRules.effective(c,Store(c).widget(id)?:Preset())
+            // Some launcher/display transitions supply unusable size lists or reject size-map RemoteViews.
+            // A failed responsive update must not prevent the ordinary single-layout update.
+            if(android.os.Build.VERSION.SDK_INT>=31){
+                try{
+                    val sizes=m.getAppWidgetOptions(id).getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                        ?.filter{it.width.isFinite()&&it.height.isFinite()&&it.width>=1f&&it.height>=1f}?.distinct()?.take(4)
+                    if(!sizes.isNullOrEmpty()){
+                        m.updateAppWidget(id,RemoteViews(sizes.associateWith{views(c,id,p,it.width.toInt(),it.height.toInt())}))
+                        return
+                    }
+                }catch(e:RuntimeException){StudioDiagnostics.record(c,"Responsive widget update failed; trying single layout",e)}
+            }
+            m.updateAppWidget(id,views(c,id,p))
+        }
         fun views(c:Context,id:Int,p:Preset,overrideW:Int?=null,overrideH:Int?=null):RemoteViews {
             val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val density=c.resources.displayMetrics.density; val wdp=(overrideW?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200)).coerceIn(70,650); val hdp=(overrideH?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140)).coerceIn(70,650)
             if(p.type=="Custom")return CanvasArt.views(c,id,p,wdp,hdp)
