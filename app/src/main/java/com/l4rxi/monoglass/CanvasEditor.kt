@@ -41,7 +41,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 @Composable
-fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String) {
+fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String, onCompare:()->Unit={}) {
     val context=LocalContext.current;val store=remember{Store(context)};val haptic=LocalHapticFeedback.current
     var fullPreview by remember{mutableStateOf(false)};var copiedStyle by remember{mutableStateOf<CanvasLayer?>(null)};var gestureTransform by remember{mutableStateOf(false)}
     var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
@@ -116,6 +116,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         FilledTonalButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
+        TextButton(onClick=onCompare,modifier=Modifier.testTag("edit_compare")){Text("Compare")}
         TextButton(enabled=history.isNotEmpty(),onClick={redo=(redo+current).takeLast(40);changed(history.last());history=history.dropLast(1)}){Text("↶ Undo")}
         TextButton(enabled=redo.isNotEmpty(),onClick={history=(history+current).takeLast(40);changed(redo.last());redo=redo.dropLast(1)}){Text("↷ Redo")}
         TextButton(onClick={toolbarMore=!toolbarMore}){Text(if(toolbarMore)"Less" else "Tools")}

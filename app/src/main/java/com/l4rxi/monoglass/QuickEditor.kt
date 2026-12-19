@@ -36,7 +36,7 @@ object QuickStyles {
 }
 
 @Composable
-fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset)->Unit,onBack:()->Unit,onAdvanced:()->Unit,onSize:(String)->Unit,onSave:()->Unit,onApply:()->Unit,onManual:()->Unit,installed:Boolean,notice:String){
+fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset)->Unit,onBack:()->Unit,onAdvanced:()->Unit,onSize:(String)->Unit,onSave:()->Unit,onApply:()->Unit,onManual:()->Unit,installed:Boolean,notice:String,editTools:@Composable ()->Unit={}){
     val context=LocalContext.current
     val store=remember{Store(context)};val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by rememberUpdatedState(p)
@@ -70,6 +70,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Preview size",fontSize=13.sp,color=MaterialTheme.colorScheme.secondary);Text("Resize on home screen",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Small","Medium","Wide","Large").forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(when(s){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";else->"4×4"})})}}
         },controls={
+            editTools()
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 listOf("Style","Content").forEach{t->if(tab==t)Button(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}else OutlinedButton(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}}
             }

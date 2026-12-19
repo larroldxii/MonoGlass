@@ -158,6 +158,7 @@ class StudioNavigationTest {
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
         val name=compose.onNodeWithTag("preset_name")
         name.performScrollTo().performTextReplacement("Launcher resume draft")
+        compose.waitForIdle()
         compose.activityRule.scenario.onActivity{activity->
             // ActivityScenario identifies this activity by its original launch intent.
             val original=activity.intent
@@ -189,5 +190,66 @@ class StudioNavigationTest {
         compose.onNodeWithText("Advanced editor",substring=false).assertIsDisplayed()
         navigate("Library")
         compose.onNodeWithText("My widgets").assertIsDisplayed()
+    }
+
+    @Test fun favoritesAndAccentSurviveRecreation(){
+        val star=compose.onNodeWithTag("favorite_Time / mono",useUnmergedTree=true)
+        star.performScrollTo()
+        val wasFavorite=star.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ToggleableState] == androidx.compose.ui.state.ToggleableState.On
+        if(!wasFavorite) star.performTouchInput{click()}
+        compose.onNodeWithTag("category_Favorites").performScrollTo().performClick()
+        fun verifyFavorites() {
+            compose.waitForIdle()
+            val starred=StudioPreferences(compose.activity).favorites
+            check("Time / mono" in starred) { "Favorite was not saved" }
+            StudioLibrary.designs.forEach { design ->
+                val card=compose.onNodeWithTag("template_"+design.title,useUnmergedTree=true)
+                if(design.title in starred) card.assertExists() else card.assertDoesNotExist()
+            }
+            star.performScrollTo().assertIsDisplayed()
+        }
+        verifyFavorites()
+        compose.activityRule.scenario.recreate()
+        verifyFavorites()
+        if(!wasFavorite) {
+            star.performClick()
+            compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).assertDoesNotExist()
+        }
+        compose.onNodeWithTag("category_All").performScrollTo().performClick()
+        navigate("Settings")
+        val previous=StudioPreferences(compose.activity).accent
+        val next=if(previous=="Mint") "Ice" else "Mint"
+        compose.onNodeWithTag("accent_"+next,useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput { click() }
+        fun verifyAccent() {
+            waitForTag("settings_page")
+            val saved=StudioPreferences(compose.activity).accent
+            check(saved==next) { "Expected $next but read $saved from preferences" }
+            compose.onNodeWithText("Accent · "+next,useUnmergedTree=true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("accent_"+next,useUnmergedTree=true).assertIsSelected()
+        }
+        verifyAccent()
+        compose.activityRule.scenario.recreate()
+        verifyAccent()
+        compose.onNodeWithTag("accent_"+previous,useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput { click() }
+    }
+
+    @Test fun clockHistoryCompareAndRecent(){
+        navigate("Create")
+        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        val field=compose.onNodeWithTag("preset_name")
+        field.performScrollTo().performTextReplacement("Studio sample")
+        compose.onNodeWithTag("edit_undo").performScrollTo().performClick()
+        field.assert(hasText("Black clock"))
+        compose.onNodeWithTag("edit_redo").performScrollTo().performClick()
+        field.assert(hasText("Studio sample"))
+        compose.onNodeWithTag("edit_compare").performScrollTo().performClick()
+        compose.onNodeWithText("Before · Black clock").assertExists()
+        compose.onNodeWithText("After · Studio sample").assertExists()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Save").performClick()
+        navigate("Gallery")
+        compose.onNodeWithText("Recently edited").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Studio sample",useUnmergedTree=true).performScrollTo().performTouchInput{click()}
+        field.performScrollTo().assert(hasText("Studio sample"))
     }
 }
