@@ -14,7 +14,7 @@ object CanvasGeometry {
     }
     fun pasteStyle(target:CanvasLayer,source:CanvasLayer)=target.copy(
         color=source.color,opacity=source.opacity,size=source.size,radius=source.radius,align=source.align,font=source.font,
-        weight=source.weight,fillAngle=source.fillAngle,shadowY=source.shadowY,bold=source.bold,fontFile=source.fontFile,accent=source.accent,stroke=source.stroke,shadow=source.shadow,
+        blur=source.blur,weight=source.weight,fillAngle=source.fillAngle,shadowY=source.shadowY,bold=source.bold,fontFile=source.fontFile,accent=source.accent,stroke=source.stroke,shadow=source.shadow,
         progressStyle=source.progressStyle,shapeStyle=source.shapeStyle,mask=source.mask,fillEnd=source.fillEnd,
         outline=source.outline,outlineColor=source.outlineColor,glow=source.glow,iconTint=source.iconTint,iconBackground=source.iconBackground
     )
