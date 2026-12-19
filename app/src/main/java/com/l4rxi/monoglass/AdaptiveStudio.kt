@@ -33,15 +33,22 @@ object StudioLayout {
 }
 
 @Composable fun AdaptiveEditorBody(modifier:Modifier=Modifier,preview:@Composable ()->Unit,controls:@Composable ()->Unit){
-    val scroll=rememberScrollState()
-    BoxWithConstraints(modifier){
+    // A layout breakpoint must move existing content, not dispose and recreate it.
+    val currentPreview by rememberUpdatedState(preview)
+    val currentControls by rememberUpdatedState(controls)
+    val previewContent=remember{movableContentOf{currentPreview()}}
+    val controlContent=remember{movableContentOf{currentControls()}}
+    val compactScroll=rememberScrollState()
+    val previewScroll=rememberScrollState()
+    val controlScroll=rememberScrollState()
+    BoxWithConstraints(modifier.testTag("adaptive_editor")){
         if(StudioLayout.split(maxWidth.value.toInt(),maxHeight.value.toInt())){
             Row(Modifier.fillMaxSize().testTag("editor_split"),horizontalArrangement=Arrangement.spacedBy(16.dp)){
-                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){preview()}
-                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(10.dp)){controls()}
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(previewScroll),verticalArrangement=Arrangement.spacedBy(10.dp)){previewContent()}
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(controlScroll),verticalArrangement=Arrangement.spacedBy(10.dp)){controlContent()}
             }
         }else{
-            Column(Modifier.fillMaxSize().testTag("editor_compact").verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){preview();controls()}
+            Column(Modifier.fillMaxSize().testTag("editor_compact").verticalScroll(compactScroll),verticalArrangement=Arrangement.spacedBy(12.dp)){previewContent();controlContent()}
         }
     }
 }
