@@ -199,7 +199,13 @@ class StudioNavigationTest {
         compose.onNodeWithTag("category_Favorites").performScrollTo().performClick()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithTag("category_Favorites").assertIsSelected()
+        // Verify the actual filtered results. FilterChip exposes a toggle state.
+        compose.onNodeWithTag("category_Favorites").assertIsOn()
+        val starred=StudioPreferences(compose.activity).favorites
+        check("Time / mono" in starred)
+        StudioLibrary.designs.filterNot { it.title in starred }.forEach { design ->
+            compose.onNodeWithTag("template_"+design.title,useUnmergedTree=true).assertDoesNotExist()
+        }
         star.performScrollTo().assertIsOn()
         if(!wasFavorite) star.performClick()
         compose.onNodeWithTag("category_All").performScrollTo().performClick()
@@ -209,7 +215,9 @@ class StudioNavigationTest {
         compose.onNodeWithTag("accent_"+next).performScrollTo().performClick()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
+        compose.onNodeWithText("Accent · "+next).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("accent_"+next).assertIsSelected()
+        check(StudioPreferences(compose.activity).accent==next)
         compose.onNodeWithTag("accent_"+previous).performScrollTo().performClick()
     }
 
