@@ -61,6 +61,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     var adding by rememberSaveable{mutableStateOf(false)};var elementSearch by rememberSaveable{mutableStateOf("")};var recent by remember{mutableStateOf<List<String>>(emptyList())}
     var choosingApp by rememberSaveable{mutableStateOf(false)}
     var search by rememberSaveable{mutableStateOf("")}
+    var divisions by rememberSaveable{mutableIntStateOf(50)}
     var snap by rememberSaveable{mutableStateOf(true)}
     var history by remember(p.id){mutableStateOf<List<Preset>>(emptyList())}
     var redo by remember(p.id){mutableStateOf<List<Preset>>(emptyList())}
@@ -123,6 +124,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(toolbarMore){FilterChip(selected=multi,onClick={multi=!multi;if(!multi){val activeLayer=current.layers.find{it.id==selected};selection=if(activeLayer==null)emptySet() else if(activeLayer.group.isBlank())setOf(activeLayer.id)else current.layers.filter{it.group==activeLayer.group}.map{it.id}.toSet()}},label={Text("Multi")})
         FilterChip(selected=panMode,onClick={panMode=!panMode},label={Text("Pan")})
         FilterChip(selected=snap,onClick={snap=!snap},label={Text("Snap")})
+        TextButton(onClick={divisions=when(divisions){50->20;20->10;else->50};guides=true;snap=true}){Text("Grid "+(100/divisions)+"%")}
         FilterChip(selected=guides,onClick={guides=!guides},label={Text("Guides")})}
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -160,7 +162,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             Box(Modifier.offset(cw*l.x,ch*l.y).size(cw*l.width,ch*l.height)
                 .then(if(isSelected)Modifier.border(1.dp,Color(0xFF80ADFF))else Modifier)
                 .clickable(enabled=!panMode){choose(l);if(!multi){tab="Properties";geometryOpen=false}}
-                .pointerInput(l.id,l.locked,w,h,snap,panMode,multi){
+                .pointerInput(l.id,l.locked,w,h,snap,divisions,panMode,multi){
                     if(!panMode){
                         var dx=0f;var dy=0f;var origins=emptyList<CanvasLayer>()
                         detectDragGestures(onDragStart={
@@ -173,8 +175,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                                 val ax=dx.coerceIn(-origins.minOf{it.x},1f-origins.maxOf{it.x+it.width})
                                 val ay=dy.coerceIn(-origins.minOf{it.y},1f-origins.maxOf{it.y+it.height})
                                 val left=origins.minOf{it.x};val right=origins.maxOf{it.x+it.width};val top=origins.minOf{it.y};val bottom=origins.maxOf{it.y+it.height}
-                                val others=current.layers.filter{it.id !in selection&&!it.hidden};val mx=if(snap)snapAxis(ax,left,right,others.flatMap{listOf(it.x,it.x+it.width/2,it.x+it.width)})else ax
-                                val my=if(snap)snapAxis(ay,top,bottom,others.flatMap{listOf(it.y,it.y+it.height/2,it.y+it.height)})else ay
+                                val others=current.layers.filter{it.id !in selection&&!it.hidden};val mx=if(snap)snapAxis(ax,left,right,divisions,others.flatMap{listOf(it.x,it.x+it.width/2,it.x+it.width)})else ax
+                                val my=if(snap)snapAxis(ay,top,bottom,divisions,others.flatMap{listOf(it.y,it.y+it.height/2,it.y+it.height)})else ay
                                 val moved=origins.associate{it.id to it.copy(x=it.x+mx.coerceIn(-left,1f-right),y=it.y+my.coerceIn(-top,1f-bottom)).fitted()}
                                 changed(current.copy(layers=current.layers.map{moved[it.id]?:it}))
                             }
@@ -183,11 +185,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                 }) {
                 if(isSelected&&!l.locked&&!panMode&&selection.size<=1){
                     listOf(Triple(Alignment.TopStart,true,true),Triple(Alignment.TopEnd,false,true),Triple(Alignment.BottomStart,true,false),Triple(Alignment.BottomEnd,false,false)).forEach{(corner,left,top)->
-                        Box(Modifier.align(corner).size(22.dp).pointerInput(l.id,w,h,left,top,snap){
+                        Box(Modifier.align(corner).size(22.dp).pointerInput(l.id,w,h,left,top,snap,divisions){
                             var origin:CanvasLayer?=null;var dx=0f;var dy=0f
                             detectDragGestures(onDragStart={checkpoint();origin=current.layers.find{it.id==l.id};dx=0f;dy=0f;haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)}){change,delta->
                                 change.consume();val start=origin?:return@detectDragGestures
-                                if(!gestureTransform){dx+=delta.x/w;dy+=delta.y/h;replace(CanvasGeometry.resize(start,dx,dy,left,top,snap))}
+                                if(!gestureTransform){dx+=delta.x/w;dy+=delta.y/h;replace(CanvasGeometry.resize(start,dx,dy,left,top,snap,divisions))}
                             }
                         },contentAlignment=Alignment.Center){Box(Modifier.size(10.dp).background(Color(0xFF80ADFF),RoundedCornerShape(3.dp)).border(1.dp,Color.White,RoundedCornerShape(3.dp)))}
                     }
@@ -196,6 +198,24 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
     if(guides)androidx.compose.foundation.Canvas(Modifier.matchParentSize()){
         val col=Color(0xFF80ADFF).copy(alpha=.32f)
+        for(i in 1 until divisions){
+            val x=size.width*i/divisions;val y=size.height*i/divisions
+            val line=col.copy(alpha=if(i%5==0).20f else .08f)
+            drawLine(line,Offset(x,0f),Offset(x,size.height),1f)
+            drawLine(line,Offset(0f,y),Offset(size.width,y),1f)
+        }
+        active?.let{a->
+            val edge=Color(0xFF65DCCA)
+            val others=p.layers.filter{!it.hidden && it.id !in selection}
+            for(x in listOf(a.x,a.x+a.width/2,a.x+a.width)){
+                if(others.any{b->listOf(b.x,b.x+b.width/2,b.x+b.width).any{kotlin.math.abs(it-x)<.001f}})
+                    drawLine(edge,Offset(size.width*x,0f),Offset(size.width*x,size.height),2f)
+            }
+            for(y in listOf(a.y,a.y+a.height/2,a.y+a.height)){
+                if(others.any{b->listOf(b.y,b.y+b.height/2,b.y+b.height).any{kotlin.math.abs(it-y)<.001f}})
+                    drawLine(edge,Offset(0f,size.height*y),Offset(size.width,size.height*y),2f)
+            }
+        }
         drawLine(col,Offset(size.width/2,0f),Offset(size.width/2,size.height),1f)
         drawLine(col,Offset(0f,size.height/2),Offset(size.width,size.height/2),1f)
     }
@@ -244,13 +264,14 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             TextButton(enabled=!active.locked,onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id==active.id}));selected=null;selection=emptySet()}){Text("Delete")}
         }
         }
+        if(active.kind=="Switch"||active.kind=="Button")InteractiveFields(active){edit(it)}
         if(active.kind=="Text")OutlinedTextField(active.value,{replace(active.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
         if(active.kind=="Photo")OutlinedButton(onClick={photoTarget=active.id;photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose image")}
         if(active.kind=="GIF"){OutlinedButton(onClick={assetTarget=active.id;gifPicker.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text("Import animated GIF")};Text("Animated editor preview only. Home screen displays the first frame.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
         if(active.kind=="Music bars")Text("Decorative playback animation, not a measured audio waveform. Home screen displays static bars.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         if(active.kind=="World clock"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.zones.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o.substringAfterLast('/').replace('_',' '))})}}}
         if(active.kind=="Agenda")OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
-        if(active.kind=="Checklist"){OutlinedTextField(active.value,{replace(active.copy(value=it.take(250),rotation=0))},label={Text("Tasks · one per line")},modifier=Modifier.fillMaxWidth());Text("Tap rows on your installed widget to check off tasks.",fontSize=12.sp)}
+        if(active.kind=="Checklist")TaskFields(active){replace(it)}
         if(active.kind=="Screen time")OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")}
         if(active.kind=="Settings shortcut")Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.shortcuts.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o)})}}
         if(active.kind=="Countdown"){
@@ -290,6 +311,19 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(!layerMore)TextButton(onClick={layerMore=true}){Text("Rename, duplicate or delete element")}
         TextButton(onClick={geometryOpen=!geometryOpen}){Text(if(geometryOpen)"▾ Position and size" else "› Position and size")}
         if(geometryOpen){
+        Text("Nudge selection · 0.5% per tap",fontSize=12.sp)
+        Row(Modifier.horizontalScroll(rememberScrollState())){
+            listOf("Left" to (-.005f to 0f),"Right" to (.005f to 0f),"Up" to (0f to -.005f),"Down" to (0f to .005f)).forEach{(label,delta)->
+                TextButton(enabled=!active.locked,onClick={
+                    val items=current.layers.filter{it.id in selection&&!it.locked}
+                    if(items.isNotEmpty()){
+                        val dx=delta.first.coerceIn(-items.minOf{it.x},(1f-items.maxOf{it.x+it.width}).coerceAtLeast(0f))
+                        val dy=delta.second.coerceIn(-items.minOf{it.y},(1f-items.maxOf{it.y+it.height}).coerceAtLeast(0f))
+                        updateSelection{it.copy(x=it.x+dx,y=it.y+dy)}
+                    }
+                },modifier=Modifier.testTag("nudge_"+label)){Text(label)}
+            }
+        }
         LayerSlider("X",(active.x*100).roundToInt(),0..100, !active.locked,{replace(active.copy(x=it/100f))},{checkpoint()})
         LayerSlider("Y",(active.y*100).roundToInt(),0..100,!active.locked,{replace(active.copy(y=it/100f))},{checkpoint()})
         LayerSlider("Width",(active.width*100).roundToInt(),6..100,!active.locked,{replace(active.copy(width=it/100f))},{checkpoint()})
@@ -298,9 +332,10 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         TextButton(onClick={styleOpen=!styleOpen}){Text(if(styleOpen)"▾ Colors, text and effects" else "› Colors, text and effects")}
         if(styleOpen){
         if(active.kind!="Analog clock"&&active.kind!="Clock"&&active.kind!="Date"){Row(verticalAlignment=Alignment.CenterVertically){Text("Color from album artwork",Modifier.weight(1f));Switch(active.accent,{edit(active.copy(accent=it))})}}
-        if(active.kind !in listOf("Clock","Date","Analog clock","World clock","Checklist")){LayerSlider("Rotation · degrees",active.rotation,-180..180,!active.locked,{replace(active.copy(rotation=it))},{checkpoint()});if(active.action!="None"&&active.rotation!=0)Text("Tap area remains rectangular and unrotated.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)}
+        if(active.kind !in listOf("Clock","Date","Analog clock","World clock","Checklist","Switch")){LayerSlider("Rotation · degrees",active.rotation,-180..180,!active.locked,{replace(active.copy(rotation=it))},{checkpoint()});if(active.action!="None"&&active.rotation!=0)Text("Tap area remains rectangular and unrotated.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)}
         if(active.kind !in listOf("Clock","Date","Analog clock","Calendar","Ring","Progress","Music bars","Photo","Album art","Slideshow","GIF","Icon","App shortcut")){
             LayerSlider("Shadow",active.shadow,0..24,true,{replace(active.copy(shadow=it))},{checkpoint()})
+            if(active.shadow>0)LayerSlider("Shadow offset",active.shadowY,-24..24,true,{replace(active.copy(shadowY=it))},{checkpoint()})
             LayerSlider("Glow",active.glow,0..24,true,{replace(active.copy(glow=it))},{checkpoint()})
         }
         if(active.kind !in listOf("Clock","Date","Analog clock","Calendar","Ring","Progress","Music bars")){
@@ -311,7 +346,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             Text("Shape",fontWeight=FontWeight.Medium)
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle").forEach{t->FilterChip(selected=active.shapeStyle==t,onClick={edit(active.copy(shapeStyle=t))},label={Text(t)})}}
             Row(verticalAlignment=Alignment.CenterVertically){Text("Gradient fill",Modifier.weight(1f));Switch(active.fillEnd.isNotEmpty(),{edit(active.copy(fillEnd=if(it)"#55555A" else ""))})}
-            if(active.fillEnd.isNotEmpty())HexInput("Gradient end",active.fillEnd){replace(active.copy(fillEnd=it))}
+            if(active.fillEnd.isNotEmpty())LayerSlider("Fill angle",if(active.fillAngle<0)45 else active.fillAngle,0..360,true,{replace(active.copy(fillAngle=it))},{checkpoint()})
+        if(active.fillEnd.isNotEmpty())HexInput("Gradient end",active.fillEnd){replace(active.copy(fillEnd=it))}
         }
         if(active.kind in listOf("Photo","Album art","Slideshow","Icon","App shortcut","GIF")){
             Text("Image mask",fontWeight=FontWeight.Medium)
@@ -332,14 +368,24 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         OutlinedTextField(hex,{hex=it.take(7);if(hex.matches(Regex("#[0-9a-fA-F]{6}")))replace(active.copy(color=hex))},label={Text("Color · #RRGGBB")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("#FFFFFF","#B0B0B0","#353539","#000000","#8BA9D5","#E4BAA0").forEach{c->Box(Modifier.size(34.dp).background(Color(android.graphics.Color.parseColor(c)),RoundedCornerShape(8.dp)).border(1.dp,Color.Gray,RoundedCornerShape(8.dp)).clickable{edit(active.copy(color=c))})}}
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=active.align==a,onClick={edit(active.copy(align=a))},label={Text(a)})}}
-        if(active.kind!="Clock"&&active.kind!="Date"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Sans","Serif","Mono","Condensed").forEach{f->FilterChip(selected=active.font==f,onClick={edit(active.copy(font=f,fontFile=""))},label={Text(f)})}};Row(verticalAlignment=Alignment.CenterVertically){Text("Bold",Modifier.weight(1f));Switch(active.bold,{edit(active.copy(bold=it))})}}
+        if(active.kind!="Clock"&&active.kind!="Date"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Sans","Serif","Mono","Condensed").forEach{f->FilterChip(selected=active.font==f,onClick={edit(active.copy(font=f,fontFile=""))},label={Text(f)})}};Row(verticalAlignment=Alignment.CenterVertically){Text("Bold",Modifier.weight(1f));Switch(if(active.weight>0)active.weight>=600 else active.bold,{edit(active.copy(bold=it,weight=0))})}}
+        if(active.kind in listOf("Text","Button","Switch","Checklist","Track title","Artist","Battery","Weather","Countdown","Settings shortcut","System info","Screen time","Network")){
+            Text("Font weight")
+            Row(Modifier.horizontalScroll(rememberScrollState())){
+                listOf(100,200,300,400,500,600,700,800,900).forEach{weight->
+                    FilterChip(selected=(if(active.weight!=0)active.weight else if(active.bold)700 else 400)==weight,
+                        onClick={edit(active.copy(weight=weight,bold=weight>=600))},label={Text(weight.toString())})
+                }
+            }
+        }
         if(active.kind!="Clock"&&active.kind!="Date"){OutlinedButton(onClick={assetTarget=active.id;fontPicker.launch(arrayOf("*/*"))}){Text(if(active.fontFile.isEmpty())"Import font (TTF / OTF)" else "Replace imported font")};if(active.fontFile.isNotEmpty())TextButton(onClick={edit(active.copy(fontFile=""))}){Text("Use system font")}}
         if(active.kind in listOf("Icon","App shortcut")){OutlinedButton(onClick={assetTarget=active.id;iconPicker.launch(arrayOf("image/*","image/svg+xml","application/octet-stream","text/xml"))}){Text("Import PNG / SVG icon")};if(active.iconFile.isNotEmpty())TextButton(onClick={edit(active.copy(iconFile=""))}){Text("Remove imported icon")};OutlinedButton(onClick={glyphSearch="";iconLibrary=true}){Text("Icon library")};Row(verticalAlignment=Alignment.CenterVertically){Text("Tint icon",Modifier.weight(1f));Switch(active.iconTint,{edit(active.copy(iconTint=it))})};Row(verticalAlignment=Alignment.CenterVertically){Text("Icon tile background",Modifier.weight(1f));Switch(active.iconBackground,{edit(active.copy(iconBackground=it))})}}
         }
-        TextButton(onClick={actionOpen=!actionOpen}){Text(if(actionOpen)"▾ Tap action" else "› Tap action")}
-        if(actionOpen){
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){CanvasLayer.actions.filter{it!="Home Assistant"||active.kind=="HA control"}.forEach{a->FilterChip(selected=active.action==a,onClick={edit(active.copy(action=a))},label={Text(a)})}}
+        if(active.kind !in listOf("Checklist","Switch"))TextButton(onClick={actionOpen=!actionOpen}){Text(if(actionOpen)"▾ Tap action" else "› Tap action")}
+        if(actionOpen && active.kind !in listOf("Checklist","Switch")){
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){CanvasLayer.actions.filter{it!="Home Assistant"||active.kind=="HA control"}.forEach{a->FilterChip(selected=active.action==a,onClick={edit(active.copy(action=a,value=if(active.kind=="Button"&&active.value==active.action)a else active.value))},label={Text(a)})}}
         if(active.kind=="App shortcut"||active.action=="Open app")OutlinedButton(onClick={search="";choosingApp=true},modifier=Modifier.fillMaxWidth()){Text(if(active.app.isBlank())"Choose app" else active.app)}
+        if(active.kind!="Settings shortcut"&&active.action=="Open settings")Row(Modifier.horizontalScroll(rememberScrollState())){UtilityElements.shortcuts.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o)})}}
         if(active.action=="Open URL")OutlinedTextField(active.url,{replace(active.copy(url=it.take(1000)))},label={Text("https:// URL")},singleLine=true,modifier=Modifier.fillMaxWidth())
         }
     }
@@ -399,13 +445,13 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }
     if(fullPreview){Dialog(onDismissRequest={fullPreview=false},properties=DialogProperties(usePlatformDefaultWidth=false)){Surface(color=MaterialTheme.colorScheme.background){Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){val ratio=when(previewSize){"Small","Large"->1f;"Wide"->2.2f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f};val b=remember(p,clock){CanvasArt.render(context,p,600,(600/ratio).toInt().coerceIn(100,900),1.6f)};Image(b.asImageBitmap(),"Fullscreen widget preview",modifier=Modifier.weight(1f).fillMaxWidth(),contentScale=ContentScale.Fit);Button(onClick={fullPreview=false}){Text("Done")}}}}}
     if(iconLibrary&&active!=null)AlertDialog(onDismissRequest={iconLibrary=false},title={Text("Icon library")},text={Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState())){OutlinedTextField(glyphSearch,{glyphSearch=it},label={Text("Search icons")},singleLine=true);OutlinedButton(onClick={iconPackPicker.launch(arrayOf("image/*","image/svg+xml","application/octet-stream","text/xml"))},modifier=Modifier.fillMaxWidth()){Text("Import local icon set")};if(importedIcons.isNotEmpty()){Text("Imported",fontWeight=FontWeight.Medium);importedIcons.filter{it.first.contains(glyphSearch,true)}.chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{item->Column(Modifier.weight(1f).clickable{edit(active.copy(glyph="",iconFile=item.second));iconLibrary=false}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){CanvasArt.localImage(context,item.second)?.let{Image(it.asImageBitmap(),item.first,modifier=Modifier.size(30.dp))};Text(item.first,fontSize=11.sp,maxLines=2)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}};Text("Built-in",fontWeight=FontWeight.Medium);StudioIcons.names.filter{it.contains(glyphSearch,true)}.chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{name->Column(Modifier.weight(1f).clickable{edit(active.copy(glyph=name,iconFile=""));iconLibrary=false}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){StudioIcons.bitmap(name)?.let{Image(it.asImageBitmap(),name,modifier=Modifier.size(30.dp))};Text(name,fontSize=11.sp)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}}},confirmButton={TextButton(onClick={iconLibrary=false}){Text("Cancel")}})
-    if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("Add element")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){OutlinedTextField(elementSearch,{elementSearch=it},label={Text("Search elements")},singleLine=true,modifier=Modifier.fillMaxWidth());(recent+CanvasLayer.kinds).distinct().filter{it.contains(elementSearch,true)}.forEach{k->TextButton(onClick={checkpoint();val l=CanvasLayer.create(k);changed(current.copy(layers=current.layers+l));selected=l.id;selection=setOf(l.id);tab="Properties";recent=(listOf(k)+recent).distinct().take(5);adding=false},modifier=Modifier.fillMaxWidth()){Text(k)}}}},confirmButton={TextButton(onClick={adding=false}){Text("Cancel")}})
+    if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("Add element")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){OutlinedTextField(elementSearch,{elementSearch=it},label={Text("Search elements")},singleLine=true,modifier=Modifier.fillMaxWidth());(recent+CanvasLayer.kinds).distinct().filter{it.contains(elementSearch,true)}.forEach{k->TextButton(onClick={checkpoint();val l=CanvasLayer.create(k);changed(current.copy(layers=current.layers+l));selected=l.id;selection=setOf(l.id);actionOpen=k=="Button"||k=="App shortcut";tab="Properties";recent=(listOf(k)+recent).distinct().take(5);adding=false},modifier=Modifier.fillMaxWidth()){Text(k)}}}},confirmButton={TextButton(onClick={adding=false}){Text("Cancel")}})
     if(choosingApp&&active!=null){val apps=remember{val i=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);context.packageManager.queryIntentActivities(i,0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(context.packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={choosingApp=false},title={Text("Choose app")},text={Column{OutlinedTextField(search,{search=it},singleLine=true,label={Text("Search")});Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(context.packageManager).toString().contains(search,true)}.forEach{a->TextButton(onClick={edit(active.copy(app=a.activityInfo.packageName,action="Open app"));choosingApp=false}){Text(a.loadLabel(context.packageManager).toString())}}}}},confirmButton={TextButton(onClick={choosingApp=false}){Text("Cancel")}})}
 }
-private fun snapAxis(delta:Float,start:Float,end:Float,nearby:List<Float> = emptyList()):Float {
+private fun snapAxis(delta:Float,start:Float,end:Float,divisions:Int,nearby:List<Float> = emptyList()):Float {
     val candidates=listOf(-start,1f-end,.5f-(start+end)/2)+nearby.flatMap{listOf(it-start,it-end,it-(start+end)/2)}
     val nearest=candidates.minByOrNull{kotlin.math.abs(it-delta)}
-    return if(nearest!=null&&kotlin.math.abs(nearest-delta)<.025f)nearest else (delta*50).roundToInt()/50f
+    return if(nearest!=null&&kotlin.math.abs(nearest-delta)<.025f)nearest else ((start+delta)*divisions).roundToInt()/divisions.toFloat()-start
 }
 @Composable private fun LayerSlider(label:String,value:Int,range:IntRange,enabled:Boolean,onChange:(Int)->Unit,onStart:()->Unit) {
     var editing by remember{mutableStateOf(false)}
@@ -413,3 +459,36 @@ private fun snapAxis(delta:Float,start:Float,end:Float,nearby:List<Float> = empt
 }
 
 @Composable private fun HexInput(label:String,value:String,onChange:(String)->Unit){var input by remember(value){mutableStateOf(value)};OutlinedTextField(input,{input=it.take(7);if(input.matches(Regex("#[0-9a-fA-F]{6}")))onChange(input)},label={Text(label+" · #RRGGBB")},singleLine=true,modifier=Modifier.fillMaxWidth())}
+
+@Composable internal fun InteractiveFields(layer:CanvasLayer,update:(CanvasLayer)->Unit){
+    if(layer.kind=="Button"){
+        OutlinedTextField(layer.value,{update(layer.copy(value=it.take(80)))},label={Text("Button label")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Text("Tap action · "+layer.action+" · Configure in Advanced",fontSize=12.sp)
+    }else{
+        OutlinedTextField(layer.label,{update(layer.copy(label=it.take(80)))},label={Text("Switch label")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Text("Local switch",Modifier.weight(1f))
+            Switch(layer.value=="On",{update(layer.copy(value=if(it)"On" else "Off"))},modifier=Modifier.testTag("local_switch"))
+        }
+        Text("Each home screen widget remembers its own switch state.",fontSize=12.sp)
+    }
+}
+
+@Composable internal fun TaskFields(layer:CanvasLayer,update:(CanvasLayer)->Unit){
+    val rows=UtilityElements.tasks(layer.value)
+    OutlinedTextField(layer.value,{raw->
+        val budget=UtilityElements.tasks(raw).count{it.startsWith("[ ] ")||UtilityElements.checked(it)}*4
+        if(raw.length<=250+budget || raw.length<layer.value.length)update(layer.copy(value=raw,rotation=0))
+    },label={Text("Tasks · one per line")},modifier=Modifier.fillMaxWidth().testTag("task_input"))
+    val count=layer.value.lineSequence().count{it.isNotBlank()}
+    Text(if(count>8)"Only the first 8 tasks appear. Extra lines are saved." else "Tap a row here or on your widget. Up to 8 tasks.",fontSize=12.sp)
+    rows.forEachIndexed{index,row->
+        val done=UtilityElements.checked(row)
+        Row(Modifier.fillMaxWidth().testTag("task_preview_"+index).clickable{
+            update(layer.copy(value=UtilityElements.toggle(layer.value,index),rotation=0))
+        },verticalAlignment=Alignment.CenterVertically){
+            Checkbox(done,null,modifier=Modifier.padding(12.dp))
+            Text(UtilityElements.taskLabel(row),modifier=Modifier.weight(1f))
+        }
+    }
+}
