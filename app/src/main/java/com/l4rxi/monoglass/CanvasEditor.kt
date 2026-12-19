@@ -42,10 +42,15 @@ import kotlin.math.roundToInt
 
 @Composable
 fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String, onCompare:()->Unit={}) {
+    val source=p
+    var wideEdit by rememberSaveable(source.id){mutableStateOf(source.wideAt>0 && previewSize=="Wide")}
+    val wide=wideEdit && source.wideAt>0
+    val p=if(wide)StudioParts.swap(source) else source
     val context=LocalContext.current;val store=remember{Store(context)};val haptic=LocalHapticFeedback.current
-    var fullPreview by remember{mutableStateOf(false)};var copiedStyle by remember{mutableStateOf<CanvasLayer?>(null)};var gestureTransform by remember{mutableStateOf(false)}
+    var fullPreview by rememberSaveable(source.id){mutableStateOf(false)};var copiedStyle by remember{mutableStateOf<CanvasLayer?>(null)};var gestureTransform by remember{mutableStateOf(false)}
     var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
     var selection by rememberSaveable(p.id,stateSaver=androidx.compose.runtime.saveable.Saver<Set<String>,ArrayList<String>>(save={ArrayList(it)},restore={it.toSet()})){mutableStateOf<Set<String>>(selected?.let{setOf(it)}?:emptySet())}
+    var componentsOpen by rememberSaveable{mutableStateOf(false)}
     var multi by rememberSaveable{mutableStateOf(false)}
     var tab by rememberSaveable{mutableStateOf("Layers")}
     var zoom by rememberSaveable{mutableStateOf(1f)}
@@ -63,11 +68,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     var search by rememberSaveable{mutableStateOf("")}
     var divisions by rememberSaveable{mutableIntStateOf(50)}
     var snap by rememberSaveable{mutableStateOf(true)}
-    var history by remember(p.id){mutableStateOf<List<Preset>>(emptyList())}
-    var redo by remember(p.id){mutableStateOf<List<Preset>>(emptyList())}
+    var history by remember(p.id,wide){mutableStateOf<List<Preset>>(emptyList())}
+    var redo by remember(p.id,wide){mutableStateOf<List<Preset>>(emptyList())}
     var photoTarget by rememberSaveable{mutableStateOf<String?>(null)}
     val current by rememberUpdatedState(p)
-    val changed by rememberUpdatedState(onChange)
+    val changed by rememberUpdatedState<(Preset)->Unit>({next->onChange(if(wide)StudioParts.swap(next) else next)})
     fun replace(layer:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==layer.id)layer.fitted()else it}))}
     fun checkpoint(){history=(history+current).takeLast(40);redo=emptyList()}
     fun edit(layer:CanvasLayer){checkpoint();replace(layer)}
@@ -132,6 +137,10 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         TextButton(onClick={zoom=1f;panX=0f;panY=0f}){Text("${(zoom*100).roundToInt()}%")}
         TextButton(onClick={zoom=(zoom+.25f).coerceAtMost(3f)}){Text("+")}}
         if(animated)FilterChip(selected=animate,onClick={animate=!animate},label={Text(if(animate)"Preview playing" else "Preview paused")})
+        if(source.wideAt>0){
+            FilterChip(selected=!wide,onClick={wideEdit=false;onSize("Large")},label={Text("Cover")})
+            FilterChip(selected=wide,onClick={wideEdit=true;onSize("Wide")},label={Text("Unfolded")})
+        }
         listOf("Small","Medium","Wide","Large","Custom").forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(when(sz){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";"Large"->"4×4";else->sz})})}
     }
     val inspectorScroll=rememberScrollState()
@@ -233,8 +242,19 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     HorizontalDivider(color=Color(0xFF343439))
     Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(inspectorScroll).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     if(tab=="Layers"){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            FilterChip(selected=multi,onClick={multi=!multi;if(!multi){selection=emptySet();selected=null}},label={Text("Multi · "+selection.size)})
+            TextButton(onClick={componentsOpen=true},modifier=Modifier.testTag("components")){Text("Components")}
+        }
         Row(verticalAlignment=Alignment.CenterVertically){Text("Elements · ${p.layers.size}",fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={layerMore=!layerMore}){Text(if(layerMore)"Less" else "Organize")}}
-        if(layerMore){Row(Modifier.horizontalScroll(rememberScrollState())){
+        if(layerMore||multi){Row(Modifier.horizontalScroll(rememberScrollState())){
+            TextButton(onClick={selection=current.layers.filterNot{it.locked||it.hidden}.map{it.id}.toSet();selected=selection.firstOrNull();multi=true}){Text("Select all")}
+            TextButton(onClick={selection=emptySet();selected=null}){Text("Clear")}
+            TextButton(enabled=selection.isNotEmpty()&&p.layers.size+selection.size<=24,onClick={
+                val copies=StudioParts.copies(current.layers.filter{it.id in selection}).map{it.copy(x=it.x+.025f,y=it.y+.025f).fitted()}
+                checkpoint();changed(current.copy(layers=current.layers+copies))
+                selection=copies.map{it.id}.toSet();selected=selection.firstOrNull()
+            }){Text("Duplicate")}
             TextButton(enabled=selection.size>1,onClick={val g=UUID.randomUUID().toString();updateSelection{it.copy(group=g)}}){Text("Group")}
             TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(group="")}}){Text("Ungroup")}
             TextButton(enabled=selection.isNotEmpty(),onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id in selection&&!it.locked}));selection=emptySet();selected=null;selection=emptySet()}){Text("Delete")}
@@ -244,13 +264,38 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(y=(1f-it.height)/2)}}){Text("Center Y")}
         }}
     if(p.layers.isEmpty())Text("Tap Add element to place a clock, image, text or other item.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
-    p.layers.asReversed().forEach{l->
+    p.layers.asReversed().forEach{l->key(l.id){
         Row(Modifier.fillMaxWidth().background(if(l.id in selection)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(10.dp)).clickable{choose(l);if(!multi)tab="Properties"}.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+            var dragging by remember{mutableStateOf(false)}
+            val density=LocalDensity.current
+            Text("☰",modifier=Modifier.testTag("drag_"+l.id).background(if(dragging)MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                .pointerInput(l.id,l.locked){
+                    if(!l.locked){
+                        var distance=0f
+                        var moved=false
+                        detectDragGestures(onDragStart={dragging=true;distance=0f;moved=false},
+                            onDragEnd={dragging=false},onDragCancel={dragging=false}){change,amount->
+                            change.consume()
+                            distance+=amount.y
+                            val step=with(density){64.dp.toPx()}
+                            val count=(distance/step).toInt()
+                            if(count!=0){
+                                val next=StudioParts.reorder(current,l.id,count)
+                                if(next!=current){
+                                    if(!moved){checkpoint();moved=true}
+                                    changed(next)
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                }
+                                distance-=count*step
+                            }
+                        }
+                    }
+                }.padding(horizontal=8.dp,vertical=14.dp))
             val thumb=remember(l){CanvasArt.render(context,Preset(type="Custom",glassStyle="Clear",borderWidth=0,layers=listOf(l.copy(x=.1f,y=.1f,width=.8f,height=.8f,hidden=false))),64,64,.7f)};Image(thumb.asImageBitmap(),null,modifier=Modifier.size(36.dp).background(Color(0xFF34343C),RoundedCornerShape(7.dp)));Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(l.label,maxLines=1);Text(l.kind+if(l.group.isNotBlank())" · Grouped" else "",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)}
             TextButton(onClick={edit(l.copy(hidden=!l.hidden))}){Text(if(l.hidden)"Show" else "Hide")}
             TextButton(onClick={edit(l.copy(locked=!l.locked))}){Text(if(l.locked)"Unlock" else "Lock")}
         }
-    }
+    }}
     }
     if(tab=="Properties"&&active==null)Text("Select a layer on the canvas or in Layers.",color=MaterialTheme.colorScheme.secondary)
     if(tab=="Properties"&&active!=null){
@@ -286,6 +331,15 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
         }
         if(active.kind=="Switch"||active.kind=="Button")InteractiveFields(active){edit(it)}
+        if(active.kind=="Photo"){
+            LayerSlider("Blur",active.blur,0..24,true,{replace(active.copy(blur=it))},{checkpoint()})
+            OutlinedButton(onClick={
+                checkpoint()
+                val background=active.copy(x=0f,y=0f,width=1f,height=1f,blur=if(active.blur==0)10 else active.blur,
+                    radius=p.radius,opacity=65,mask="Rounded")
+                changed(current.copy(layers=listOf(background)+current.layers.filterNot{it.id==active.id}))
+            }){Text("Use as blurred background")}
+        }
         if(active.kind=="Text")OutlinedTextField(active.value,{replace(active.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
         if(active.kind=="Photo")OutlinedButton(onClick={photoTarget=active.id;photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose image")}
         if(active.kind=="GIF"){OutlinedButton(onClick={assetTarget=active.id;gifPicker.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text("Import animated GIF")};Text("Animated editor preview only. Home screen displays the first frame.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
@@ -398,6 +452,24 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
     }
     if(tab=="Widget"){
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Text("Separate Fold layouts",Modifier.weight(1f))
+            Switch(source.wideAt>0,{enabled->
+                wideEdit=false
+                onChange(source.copy(wideAt=if(enabled)360 else 0))
+            },modifier=Modifier.testTag("fold_layouts"))
+        }
+        if(source.wideAt>0){
+            Text("Edit Cover and Unfolded above. Positions and sizes are separate. Content stays shared.",fontSize=12.sp)
+            Text("Android selects the layout by widget width. Make the unfolded widget wider than the cover widget.",fontSize=12.sp)
+            LayerSlider("Unfolded from · dp",source.wideAt,160..640,true,{onChange(source.copy(wideAt=it))},{})
+            TextButton(onClick={onChange(source.copy(layers=source.layers.map{it.copy(wideBox=null)}))}){Text("Copy cover positions to unfolded")}
+        }
+        Row(Modifier.fillMaxWidth()){
+            TextButton(onClick={checkpoint();changed(QuickStyles.apply(current,"Transparent").copy(borderWidth=0))}){Text("Transparent")}
+            TextButton(onClick={checkpoint();changed(QuickStyles.apply(current,"Frosted").copy(borderWidth=1))}){Text("Frosted")}
+        }
+        Text("For photo glass, add a Photo layer, move it to the back and adjust Blur.",fontSize=12.sp)
         OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Glass","Solid","Clear","Gradient").forEach{t->FilterChip(selected=p.glassStyle==t,onClick={changed(current.copy(glassStyle=t))},label={Text(t)})}}
         if(p.glassStyle=="Gradient"){
@@ -451,7 +523,13 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         Button(onClick=onApply,modifier=Modifier.weight(1f)){Text(if(installed)"Apply changes" else "Add to home screen")}
     }
     }
-    if(fullPreview){Dialog(onDismissRequest={fullPreview=false},properties=DialogProperties(usePlatformDefaultWidth=false)){Surface(color=MaterialTheme.colorScheme.background){Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){val ratio=when(previewSize){"Small","Large"->1f;"Wide"->2.2f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f};val b=remember(p,clock){CanvasArt.render(context,p,600,(600/ratio).toInt().coerceIn(100,900),1.6f)};Image(b.asImageBitmap(),"Fullscreen widget preview",modifier=Modifier.weight(1f).fillMaxWidth(),contentScale=ContentScale.Fit);Button(onClick={fullPreview=false}){Text("Done")}}}}}
+    if(componentsOpen)ComponentShelf(source,selection,store,{componentsOpen=false}){component->
+        val parts=StudioParts.copies(component.layers)
+        checkpoint()
+        onChange(source.copy(layers=source.layers+parts))
+        selection=parts.map{it.id}.toSet();selected=selection.firstOrNull();componentsOpen=false;tab="Layers"
+    }
+    if(fullPreview)InteractivePreview(source,previewSize,wide,clock){fullPreview=false}
     if(iconLibrary&&active!=null)AlertDialog(onDismissRequest={iconLibrary=false},title={Text("Icon library")},text={Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState())){OutlinedTextField(glyphSearch,{glyphSearch=it},label={Text("Search icons")},singleLine=true);OutlinedButton(onClick={iconPackPicker.launch(arrayOf("image/*","image/svg+xml","application/octet-stream","text/xml"))},modifier=Modifier.fillMaxWidth()){Text("Import local icon set")};if(importedIcons.isNotEmpty()){Text("Imported",fontWeight=FontWeight.Medium);importedIcons.filter{it.first.contains(glyphSearch,true)}.chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{item->Column(Modifier.weight(1f).clickable{edit(active.copy(glyph="",iconFile=item.second));iconLibrary=false}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){CanvasArt.localImage(context,item.second)?.let{Image(it.asImageBitmap(),item.first,modifier=Modifier.size(30.dp))};Text(item.first,fontSize=11.sp,maxLines=2)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}};Text("Built-in",fontWeight=FontWeight.Medium);StudioIcons.names.filter{it.contains(glyphSearch,true)}.chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{name->Column(Modifier.weight(1f).clickable{edit(active.copy(glyph=name,iconFile=""));iconLibrary=false}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){StudioIcons.bitmap(name)?.let{Image(it.asImageBitmap(),name,modifier=Modifier.size(30.dp))};Text(name,fontSize=11.sp)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}}},confirmButton={TextButton(onClick={iconLibrary=false}){Text("Cancel")}})
     if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("Add element")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){OutlinedTextField(elementSearch,{elementSearch=it},label={Text("Search elements")},singleLine=true,modifier=Modifier.fillMaxWidth());(recent+CanvasLayer.kinds).distinct().filter{it.contains(elementSearch,true)}.forEach{k->TextButton(onClick={checkpoint();val l=CanvasLayer.create(k);changed(current.copy(layers=current.layers+l));selected=l.id;selection=setOf(l.id);actionOpen=k=="Button"||k=="App shortcut";tab="Properties";recent=(listOf(k)+recent).distinct().take(5);adding=false},modifier=Modifier.fillMaxWidth()){Text(k)}}}},confirmButton={TextButton(onClick={adding=false}){Text("Cancel")}})
     if(choosingApp&&active!=null){val apps=remember{val i=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);context.packageManager.queryIntentActivities(i,0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(context.packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={choosingApp=false},title={Text("Choose app")},text={Column{OutlinedTextField(search,{search=it},singleLine=true,label={Text("Search")});Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(context.packageManager).toString().contains(search,true)}.forEach{a->TextButton(onClick={edit(active.copy(app=a.activityInfo.packageName,action="Open app"));choosingApp=false}){Text(a.loadLabel(context.packageManager).toString())}}}}},confirmButton={TextButton(onClick={choosingApp=false}){Text("Cancel")}})}
