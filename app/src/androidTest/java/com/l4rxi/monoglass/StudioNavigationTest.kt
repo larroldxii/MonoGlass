@@ -3,6 +3,9 @@ package com.l4rxi.monoglass
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import android.os.ParcelFileDescriptor
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -20,14 +23,61 @@ class StudioNavigationTest {
     }
 
     private fun navigate(page: String) {
-        compose.onNodeWithTag("nav_"+page,useUnmergedTree=true).assertIsDisplayed().performTouchInput{click()}
+        val tab=compose.onNodeWithTag("nav_"+page,useUnmergedTree=true)
         val expected=when(page){"Gallery"->"gallery_page";"Library"->"library_page";"Create"->"create_page";else->"settings_page"}
-        compose.waitUntil(timeoutMillis=8000){compose.onAllNodesWithTag(expected,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
+        try{
+            tab.assertIsDisplayed().performTouchInput{click()}
+            waitForTag(expected)
+            tab.assertIsSelected()
+            compose.onNodeWithTag(expected,useUnmergedTree=true).assertIsDisplayed()
+        }catch(t:Throwable){
+            runCatching{compose.onRoot(useUnmergedTree=true).printToLog("MonoGlassNav")}
+            throw AssertionError("Touch navigation to $page did not show $expected",t)
+        }
+    }
+
+    private fun waitForTag(tag:String){
+        compose.waitUntil(timeoutMillis=10000){compose.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
         compose.waitForIdle()
     }
 
+    private fun shell(command:String):String{
+        val descriptor=InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().use{it.readText()}
+    }
+
+    @Test fun liveWindowResizePreservesClockDraft(){
+        // Never override the display dimensions on a personal phone; CI opts in explicitly.
+        assumeTrue(InstrumentationRegistry.getArguments().getString("monoglassResizeTest")=="true")
+        val original=Regex("Override size: (\\d+x\\d+)").find(shell("wm size"))?.groupValues?.get(1)
+        try{
+            shell("wm size 800x1600")
+            compose.waitUntil(timeoutMillis=10000){compose.activity.resources.configuration.screenWidthDp<600}
+            navigate("Create")
+            compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+            waitForTag("editor_compact")
+            val name=compose.onNodeWithTag("preset_name")
+            name.performScrollTo().performTextReplacement("Live fold test")
+            shell("wm size 1600x1600")
+            compose.waitUntil(timeoutMillis=10000){compose.activity.resources.configuration.screenWidthDp>=600}
+            waitForTag("editor_split")
+            name.performScrollTo().assert(hasText("Live fold test"))
+            compose.onNodeWithTag("header_settings",useUnmergedTree=true).performTouchInput{click()}
+            assertSettings()
+            shell("wm size 800x1600")
+            compose.waitUntil(timeoutMillis=10000){compose.activity.resources.configuration.screenWidthDp<600}
+            assertSettings()
+            compose.onNodeWithText("Return to widget editor").performScrollTo().performTouchInput{click()}
+            waitForTag("editor_compact")
+            name.performScrollTo().assert(hasText("Live fold test"))
+            compose.onNodeWithTag("nav_Settings",useUnmergedTree=true).assertIsDisplayed()
+        }finally{
+            shell(if(original==null)"wm size reset" else "wm size $original")
+        }
+    }
+
     private fun assertSettings() {
-        compose.onNodeWithTag("settings_page").assertIsDisplayed()
+        compose.onNodeWithTag("settings_page",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Software update",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("nav_Settings").assertIsDisplayed()
         compose.onNodeWithTag("nav_Explore").assertDoesNotExist()
@@ -49,8 +99,11 @@ class StudioNavigationTest {
         navigate("Create")
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
         compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertIsDisplayed()
-        compose.onNodeWithTag(if(compose.activity.resources.configuration.screenWidthDp>=600)"editor_split" else "editor_compact",useUnmergedTree=true).assertIsDisplayed()
-        compose.onNodeWithTag("header_settings").assertIsDisplayed().performClick()
+        val bounds=compose.onNodeWithTag("adaptive_editor",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+        val density=compose.activity.resources.displayMetrics.density
+        val split=StudioLayout.split((bounds.width/density).toInt(),(bounds.height/density).toInt())
+        compose.onNodeWithTag(if(split)"editor_split" else "editor_compact",useUnmergedTree=true).assertIsDisplayed()
+        compose.onNodeWithTag("header_settings",useUnmergedTree=true).assertIsDisplayed().performTouchInput{click()}
         assertSettings()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
@@ -67,25 +120,25 @@ class StudioNavigationTest {
     @Test fun draftNameSurvivesActivityRecreation(){
         navigate("Create")
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
-        compose.onNodeWithText("Preset name",useUnmergedTree=true).performScrollTo()
-        val name=compose.onNode(hasSetTextAction() and hasText("Preset name"),useUnmergedTree=false)
-        name.performTextReplacement("Fold test draft")
+        val name=compose.onNodeWithTag("preset_name")
+        name.performScrollTo().performTextReplacement("Fold test draft")
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithText("Fold test draft",substring=false,useUnmergedTree=true).assertExists()
+        compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertExists()
+        name.performScrollTo().assert(hasText("Fold test draft"))
         compose.onNodeWithTag("nav_Settings",useUnmergedTree=true).assertIsDisplayed()
     }
 
     @Test fun customEditorsShareNavigationAndSettings() {
         navigate("Gallery")
         compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
-        compose.onNodeWithTag("header_settings").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("header_settings",useUnmergedTree=true).assertIsDisplayed().performTouchInput{click()}
         assertSettings()
         compose.onNodeWithText("Return to widget editor").performScrollTo().performClick()
         compose.onNodeWithText("Advanced",substring=false).assertIsDisplayed().performClick()
-        compose.onNodeWithTag("header_settings").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("header_settings",useUnmergedTree=true).assertIsDisplayed().performTouchInput{click()}
         assertSettings()
-        compose.onNodeWithText("Return to widget editor").performClick()
+        compose.onNodeWithText("Return to widget editor").performScrollTo().performClick()
         compose.onNodeWithText("Advanced editor",substring=false).assertIsDisplayed()
         navigate("Library")
         compose.onNodeWithText("My widgets").assertIsDisplayed()
