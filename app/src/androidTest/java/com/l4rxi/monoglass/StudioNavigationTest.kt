@@ -405,7 +405,11 @@ class StudioNavigationTest {
         add("Switch")
         waitForTag("local_switch")
         compose.onNodeWithTag("local_switch").performScrollTo().performClick().assertIsOn()
-        compose.onNodeWithText("Position").performScrollTo().performClick()
-        compose.onNodeWithTag("nudge_Right").performScrollTo().performClick()
+        compose.onNodeWithTag("layer_position",useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+        waitForTag("nudge_Right")
+        val coordinates=compose.onNodeWithTag("layer_coordinates",useUnmergedTree=true)
+        coordinates.assert(hasText("X 10.0%   Y 10.0%"))
+        compose.onNodeWithTag("nudge_Right",useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+        coordinates.assert(hasText("X 10.5%   Y 10.0%"))
     }
 }
