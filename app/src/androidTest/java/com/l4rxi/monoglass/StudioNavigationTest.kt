@@ -190,4 +190,46 @@ class StudioNavigationTest {
         navigate("Library")
         compose.onNodeWithText("My widgets").assertIsDisplayed()
     }
+
+    @Test fun favoritesAndAccentSurviveRecreation(){
+        val star=compose.onNodeWithTag("favorite_Time / mono",useUnmergedTree=true)
+        star.performScrollTo()
+        val wasFavorite=star.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ToggleableState] == androidx.compose.ui.state.ToggleableState.On
+        if(!wasFavorite) star.performTouchInput{click()}
+        compose.onNodeWithTag("category_Favorites").performScrollTo().performClick()
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        compose.onNodeWithTag("category_Favorites").assertIsSelected()
+        star.performScrollTo().assertIsOn()
+        if(!wasFavorite) star.performClick()
+        compose.onNodeWithTag("category_All").performScrollTo().performClick()
+        navigate("Settings")
+        val previous=StudioPreferences(compose.activity).accent
+        val next=if(previous=="Mint") "Ice" else "Mint"
+        compose.onNodeWithTag("accent_"+next).performScrollTo().performClick()
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        compose.onNodeWithTag("accent_"+next).assertIsSelected()
+        compose.onNodeWithTag("accent_"+previous).performScrollTo().performClick()
+    }
+
+    @Test fun clockHistoryCompareAndRecent(){
+        navigate("Create")
+        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        val field=compose.onNodeWithTag("preset_name")
+        field.performScrollTo().performTextReplacement("Studio sample")
+        compose.onNodeWithTag("edit_undo").performScrollTo().performClick()
+        field.assert(hasText("Black clock"))
+        compose.onNodeWithTag("edit_redo").performScrollTo().performClick()
+        field.assert(hasText("Studio sample"))
+        compose.onNodeWithTag("edit_compare").performScrollTo().performClick()
+        compose.onNodeWithText("Before · Black clock").assertExists()
+        compose.onNodeWithText("After · Studio sample").assertExists()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Save").performClick()
+        navigate("Gallery")
+        compose.onNodeWithText("Recently edited").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Studio sample",useUnmergedTree=true).performScrollTo().performTouchInput{click()}
+        field.performScrollTo().assert(hasText("Studio sample"))
+    }
 }
