@@ -118,6 +118,45 @@ internal fun studioColors(theme: String, accent: String): ColorScheme {
     }
 }
 
+// Retain the active editor across a display handoff without putting 40 snapshots in the saved-state Bundle.
+internal class EditorSession : androidx.lifecycle.ViewModel() {
+    private var history: StudioHistory? = null
+    fun historyFor(draft: Preset, editing: Boolean): StudioHistory {
+        if (!editing) {
+            history = null
+            return StudioHistory(draft)
+        }
+        return history?.takeIf { it.original.id == draft.id }
+            ?: StudioHistory(draft).also { history = it }
+    }
+}
+
+@Composable internal fun liveCanvasImage(p: Preset, size: String, revision: Int = 0): android.graphics.Bitmap {
+    val context = LocalContext.current
+    val foreground = foregroundPreview()
+    val live = p.layers.any { !it.hidden && (it.accent || it.kind in listOf(
+        "Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist",
+        "Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock",
+        "Agenda","Screen time","Network","Music bars")) }
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(foreground, live) {
+        if (foreground && live) while (true) {
+            kotlinx.coroutines.delay(2000)
+            tick++
+        }
+    }
+    return remember(p, size, revision, foreground, tick) {
+        val ratio = when (size) {
+            "Wide" -> 2.2f
+            "Small", "Large" -> 1f
+            "Custom" -> p.canvasWidth.toFloat() / p.canvasHeight.coerceAtLeast(1)
+            else -> 1.5f
+        }.coerceIn(.25f, 6f)
+        val width = minOf(480, (700 * ratio).toInt())
+        CanvasArt.render(context, p, width, (width / ratio).toInt().coerceIn(80,700), width / 370f)
+    }
+}
+
 // Keep history in memory. Group continuous slider movements and typing into a single edit.
 internal class StudioHistory(val original: Preset) {
     private val past = mutableStateListOf<Preset>()
@@ -160,19 +199,12 @@ internal class StudioHistory(val original: Preset) {
 }
 
 @Composable internal fun CompareDesigns(before: Preset, after: Preset, size: String, close: () -> Unit) {
-    val context = LocalContext.current
-    AlertDialog(onDismissRequest = close, title = { Text("Compare changes") }, text = {
+    AlertDialog(modifier = Modifier.testTag("compare_dialog"), onDismissRequest = close, title = { Text("Compare changes") }, text = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf("Before" to before, "After" to after).forEach { (label, preset) ->
-                Text(label + " · " + preset.name, style = MaterialTheme.typography.titleSmall)
+                Text(label + " · " + preset.name, modifier = Modifier.testTag("compare_" + label), style = MaterialTheme.typography.titleSmall)
                 if (preset.type == "Custom") {
-                    val ratio = when(size) {
-                        "Wide" -> 2.2f
-                        "Small", "Large" -> 1f
-                        "Custom" -> preset.canvasWidth.toFloat() / preset.canvasHeight.coerceAtLeast(1)
-                        else -> 1.5f
-                    }
-                    val image = remember(preset, size) { CanvasArt.render(context, preset, 480, (480 / ratio).toInt().coerceIn(80,700), 1.3f) }
+                    val image = liveCanvasImage(preset, size)
                     Image(image.asImageBitmap(), label, Modifier.fillMaxWidth().heightIn(max = 260.dp)
                         .background(Color(0xFF29292E), RoundedCornerShape(18.dp)).padding(12.dp))
                 } else Preview(preset, size)
