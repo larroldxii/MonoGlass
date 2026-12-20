@@ -26,7 +26,7 @@ object StudioArchive {
         val installed=GlassWidget.ids(c).asSequence().mapNotNull{store.widget(it)}.toList()
         return saved+installed.filter{p->saved.none{it.json().toString()==p.json().toString()}}.map{it.copy(id=UUID.randomUUID().toString(),name=(it.name+" (installed)").take(80))}
     }
-    fun write(c:Context,out:OutputStream,presets:List<Preset>,theme:String?=null){
+    fun write(c:Context,out:OutputStream,presets:List<Preset>,theme:String?=null,previews:Boolean=false){
         require(presets.size in 1..250){"Archive must contain 1–250 designs"}
         val files=presets.flatMap{assets(it)}.distinct().map{File(c.filesDir,it)}.filter{it.isFile}
         require(files.size<=1000&&files.sumOf{it.length()}<=LIMIT){"Backup exceeds 128 MB"}
@@ -35,12 +35,29 @@ object StudioArchive {
         val bytes=header.toString().toByteArray(Charsets.UTF_8);require(bytes.size<=4*1024*1024)
         ZipOutputStream(BufferedOutputStream(out)).use{zip->
             zip.putNextEntry(ZipEntry("manifest.json"));zip.write(bytes);zip.closeEntry()
+            if(previews){
+                var left=LIMIT-files.sumOf{it.length()}
+                presets.forEachIndexed{index,p->
+                    if(p.type=="Custom" && left>0){
+                        val preview=p.copy(layers=p.layers.map{l->
+                            if(l.kind in listOf("Shape","Photo","Text","Icon","Button") && !Expressions.active(l))l.copy(accent=false)
+                            else CanvasLayer.create("Text").copy(x=l.x,y=l.y,width=l.width,height=l.height,hidden=l.hidden,value=l.kind,size=11)
+                        })
+                        val out=ByteArrayOutputStream()
+                        CanvasArt.render(c,preview,360,240,1f).compress(android.graphics.Bitmap.CompressFormat.PNG,100,out)
+                        if(out.size()<=left){
+                            zip.putNextEntry(ZipEntry("previews/"+index+".png"));zip.write(out.toByteArray());zip.closeEntry()
+                            left-=out.size()
+                        }
+                    }
+                }
+            }
             files.forEach{f->zip.putNextEntry(ZipEntry("assets/"+f.name));f.inputStream().use{it.copyTo(zip)};zip.closeEntry()}
         }
     }
-    fun write(c:Context,uri:Uri,presets:List<Preset>,theme:String?=null){
+    fun write(c:Context,uri:Uri,presets:List<Preset>,theme:String?=null,previews:Boolean=false){
         val out=c.contentResolver.openOutputStream(uri,"wt")?:error("Cannot open destination")
-        out.use{write(c,it,presets,theme)}
+        out.use{write(c,it,presets,theme,previews)}
     }
     fun read(c:Context,uri:Uri):Restored {
         val temp=File(c.cacheDir,"restore-"+UUID.randomUUID()).apply{mkdirs()}
@@ -50,10 +67,10 @@ object StudioArchive {
             val source=c.contentResolver.openInputStream(uri)?:error("Cannot open archive")
             ZipInputStream(BufferedInputStream(source)).use{zip->
                 while(true){
-                    val e=zip.nextEntry?:break;count++;require(count<=1001&&!e.isDirectory){"Invalid archive"}
+                    val e=zip.nextEntry?:break;count++;require(count<=1251&&!e.isDirectory){"Invalid archive"}
                     val name=e.name
-                    require(name=="manifest.json"||(name.startsWith("assets/")&&name.removePrefix("assets/").matches(safeName))){"Unexpected archive entry"}
-                    val file=File(temp,if(name=="manifest.json")name else name.removePrefix("assets/"))
+                    require(name.matches(Regex("previews/[0-9]{1,3}[.]png"))||name=="manifest.json"||(name.startsWith("assets/")&&name.removePrefix("assets/").matches(safeName))){"Unexpected archive entry"}
+                    val file=File(temp,if(name.startsWith("previews/"))"preview-"+name.substringAfter("/") else if(name=="manifest.json")name else name.removePrefix("assets/"))
                     require(!file.exists()){"Duplicate archive entry"}
                     val cap=if(name=="manifest.json")4L*1024*1024 else 15L*1024*1024
                     var size=0L
