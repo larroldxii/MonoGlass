@@ -5,6 +5,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun editionSetsFitBothScreens(){
+        assertEquals(listOf(6,6),BlackEdition.designs.groupBy{it.category}.values.map{it.size})
+        for(card in BlackEdition.designs){
+            val p=Preset.parse(card.build().json())
+            assertTrue(p.layers.all{it.wideBox!=null})
+            for(width in listOf(180,280,359,360,440,600)){
+                val layers=StudioParts.forWidth(p,width).layers.filter{it.kind!="Shape"}
+                for((i,a) in layers.withIndex()){
+                    assertTrue(card.title,a.x>=0 && a.y>=0 && a.x+a.width<=1.001f && a.y+a.height<=1.001f)
+                    for(b in layers.drop(i+1)){
+                        assertTrue(card.title+" "+a.kind+" "+b.kind,a.x+a.width<=b.x+.001f ||
+                            b.x+b.width<=a.x+.001f || a.y+a.height<=b.y+.001f || b.y+b.height<=a.y+.001f)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun interactiveDecksAndFocusRoundTrip(){
         for(card in InteractiveCards.designs){
             val p=Preset.parse(card.build().json())

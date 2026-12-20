@@ -83,8 +83,10 @@ internal object MusicDeck {
                         val projected=StudioParts.forWidth(SmartRules.effective(c,p),if(wide)440 else 280)
                         CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=ms)
                     }
-                    Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=400.dp),contentScale=ContentScale.Fit)
+                    Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=520.dp),contentScale=ContentScale.Fit)
                     OutlinedButton(onClick={preview=true},modifier=Modifier.fillMaxWidth().testTag("try_template")){Text("Try on wallpaper")}
+                    OutlinedButton(onClick={edit(p.copy(id=java.util.UUID.randomUUID().toString(),name=(p.name.take(32)+" copy")),size)},
+                        modifier=Modifier.fillMaxWidth().testTag("custom_copy")){Text("Duplicate and customize")}
                     LookPanel(design,style){styleKey=it.joinToString(",")}
                     LockPreview(p)
                     Text(p.layers.map{it.kind}.distinct().joinToString("  ·  "))
@@ -99,6 +101,35 @@ internal object MusicDeck {
                     OutlinedButton(onClick=close){Text("Back")}
                     Button(onClick={edit(p,size)},modifier=Modifier.weight(1f)){Text("Use design")}
                 }
+            }
+        }
+    }
+}
+
+@Composable internal fun TemplatePair(cards:List<StudioLibrary.Design>,startWide:Boolean,close:()->Unit,use:(StudioLibrary.Design,Boolean)->Unit){
+    val c=LocalContext.current
+    var wide by rememberSaveable{mutableStateOf(startWide)}
+    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.fillMaxSize().testTag("gallery_pair")){
+            Column(Modifier.systemBarsPadding().padding(14.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)){
+                Text("Compare designs",style=MaterialTheme.typography.headlineSmall)
+                Options(listOf("Cover","Unfolded"),if(wide)"Unfolded" else "Cover"){wide=it=="Unfolded"}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    cards.forEach{card->
+                        val base=remember(card.title){card.build()}
+                        val bitmap=remember(base,wide){
+                            val projected=StudioParts.forWidth(SmartRules.effective(c,base),if(wide)440 else 280)
+                            CanvasArt.render(c,projected,560,if(wide)256 else 560,if(wide)1.27f else 2f)
+                        }
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                            Image(bitmap.asImageBitmap(),card.title,Modifier.fillMaxWidth().aspectRatio(if(wide)2.1875f else 1f))
+                            Text(card.title,style=MaterialTheme.typography.titleMedium)
+                            Button(onClick={use(card,wide)},modifier=Modifier.fillMaxWidth()){Text("Edit copy")}
+                            Text(card.description,style=MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                OutlinedButton(onClick=close,modifier=Modifier.fillMaxWidth()){Text("Choose another")}
             }
         }
     }
