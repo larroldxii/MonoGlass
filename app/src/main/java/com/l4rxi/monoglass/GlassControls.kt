@@ -35,10 +35,11 @@ import kotlin.math.roundToInt
                     edit(live.copy(gradientAngle=((angle+360).roundToInt()%360),highlight=live.highlight.coerceAtLeast(20)))
                 }
             })
+    Text("Angle · "+p.gradientAngle+"°",modifier=Modifier.testTag("light_angle"))
     Text("Drag the reflection to change the lighting angle. The background colors are a preview.",fontSize=12.sp)
     Row(Modifier.horizontalScroll(rememberScrollState())){
         listOf("Liquid","Smoke","Ice","Clear").forEach{look->
-            TextButton(onClick={change(when(look){
+            TextButton(modifier=Modifier.testTag("look_"+look),onClick={change(when(look){
                 "Clear"->QuickStyles.apply(p,"Transparent").copy(borderWidth=0)
                 "Smoke"->p.copy(glassStyle="Glass",opacity=86,highlight=18,innerShade=58,edgeGlow=9,frost=20)
                 "Ice"->p.copy(glassStyle="Glass",opacity=47,highlight=70,innerShade=14,edgeGlow=48,frost=31,glowColor="#95CEFF")
