@@ -13,13 +13,15 @@ object StudioThemes {
         surface=when(name){"AMOLED"->Color(0xFF131315);"Midnight"->Color(0xFF1B2331);"Warm glass"->Color(0xFF29211D);else->Color(0xFF202024)},
         onBackground=Color(0xFFF0F0F2),onSurface=Color(0xFFF0F0F2),secondary=Color(0xFFAAAAAF),outline=Color(0xFF66666C))
     fun apply(p:Preset,name:String):Preset {
-        val c=accent(name)
+        val c="#FFFFFF"
         return p.copy(color=c,layers=p.layers.map{if(it.kind in listOf("Photo","Album art","Slideshow","Icon","App shortcut","Shape"))it else it.copy(color=c)})
     }
 }
 
 object StudioLibrary {
-    data class Design(val title:String,val description:String,val category:String,val wide:Boolean,val build:()->Preset)
+    class Design(val title:String,val description:String,val category:String,val wide:Boolean,private val create:()->Preset){
+        fun build()=BlackStyle.display(create())
+    }
     private fun layer(k:String,x:Float,y:Float,w:Float,h:Float,size:Int=24,value:String="",color:String="#FFFFFF",option:String="",align:String="Left",bold:Boolean=false):CanvasLayer =
         CanvasLayer.create(k).copy(x=x,y=y,width=w,height=h,size=size,value=value,color=color,option=option,align=align,bold=bold).fitted()
     private fun design(name:String,layers:List<CanvasLayer>)=Preset(name=name,type="Custom",radius=24,border=15,opacity=90,layers=layers,folder="Gallery")
