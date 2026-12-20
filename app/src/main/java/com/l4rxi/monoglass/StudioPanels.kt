@@ -94,10 +94,26 @@ internal object StudioChecks {
             if(p.kit.pages.any{it !in ids})add("A stack page is missing or unavailable. Edit the widget stack.")
         }
         if(p.type=="Custom"&&p.layers.none{!it.hidden})add("No visible layers. Unhide a layer in the editor.")
+        if(p.type=="Custom"){
+            val layouts=if(p.wideAt>0)listOf("Cover" to 1,"Unfolded" to p.wideAt) else listOf("Widget" to 1)
+            layouts.forEach{(name,width)->
+                val closed=StudioParts.forWidth(p,width,false).layers.filterNot{it.hidden}
+                val open=StudioParts.forWidth(p,width,true).layers.filterNot{it.hidden}
+                if(closed.isEmpty() && p.layers.any{!it.hidden})add("$name · No visible layers when collapsed.")
+                if(open!=closed && (closed.none{it.action=="Toggle details"} || open.none{it.action=="Toggle details"}))
+                    add("$name · Add a Details button visible in both states.")
+            }
+        }
         if(p.type=="Photo" && (p.photo.isBlank()||!File(c.filesDir,p.photo).isFile))add("Choose a photo.")
         p.layers.filterNot{it.hidden}.forEach{l->
             if(l.action=="Open app"&&c.packageManager.getLaunchIntentForPackage(l.app)==null)add("Choose an installed app for "+l.label)
-            if(l.action=="Open URL"&&android.net.Uri.parse(l.url).scheme !in listOf("https","http"))add("Check link for "+l.label)
+            if(l.action=="Open URL"){
+                val uri=android.net.Uri.parse(l.url)
+                if(uri.scheme !in listOf("https","http") || uri.host.isNullOrBlank())add("Check link for "+l.label)
+            }
+            if(l.kind=="Checklist" && UtilityElements.tasks(l.value).isEmpty())add("Add a task to "+l.label)
+            if(l.kind=="Button" && l.action=="None")add("Choose a tap action for "+l.label)
+            if(l.kind=="HA control" && l.action!="Home Assistant")add("Restore the Home Assistant tap action for "+l.label)
             if((l.kind=="Photo"&&l.photo.isBlank())||listOf(l.photo,l.iconFile,l.fontFile,l.gifFile).any{it.isNotEmpty()&&!File(c.filesDir,it).isFile})add("Replace missing file for "+l.label)
         }
     }.distinct()
