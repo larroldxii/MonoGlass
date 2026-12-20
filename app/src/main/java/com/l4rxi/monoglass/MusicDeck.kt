@@ -1,0 +1,75 @@
+package com.l4rxi.monoglass
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+
+internal object MusicDeck {
+    val designs=listOf("Afterglow","Turntable","Midnight radio").mapIndexed{index,name->
+        StudioLibrary.Design(name,listOf("Soft album backdrop and fading glass","Spinning record in preview","Minimal player with a waveform")[index],"Hi-Fi",false){
+            val disc=index==1
+            fun layer(kind:String,compact:LayerBox,wide:LayerBox,size:Int=16)=CanvasLayer.create(kind)
+                .copy(x=compact.x,y=compact.y,width=compact.width,height=compact.height,wideBox=wide,size=size)
+            val art=layer("Album art",LayerBox(.27f,.04f,.46f,.46f),LayerBox(.035f,.10f,.36f,.8f))
+                .copy(spin=disc,mask=if(disc)"Circle" else "Rounded",radius=18)
+            val items=buildList{
+                if(index!=2)add(CanvasLayer.create("Album art").copy(x=0f,y=0f,width=1f,height=1f,blur=13,opacity=34,radius=24))
+                add(art)
+                if(disc)add(layer("Shape",LayerBox(.47f,.24f,.06f,.06f),LayerBox(.185f,.435f,.06f,.13f)).copy(shapeStyle="Circle",color="#121214"))
+                add(layer("Track title",LayerBox(.06f,.51f,.88f,.095f),LayerBox(.43f,.09f,.53f,.17f),19).copy(weight=700))
+                add(layer("Artist",LayerBox(.06f,.61f,.88f,.07f),LayerBox(.43f,.265f,.53f,.13f),13).copy(opacity=80))
+                add(layer(if(index==2)"Music bars" else "Progress",LayerBox(.08f,.69f,.63f,.075f),LayerBox(.45f,.42f,.34f,.11f)).copy(stroke=4,progressStyle="Dot"))
+                add(layer("Text",LayerBox(.72f,.69f,.23f,.075f),LayerBox(.80f,.42f,.17f,.11f),12).copy(value="{remaining}",font="Mono"))
+                listOf("Previous","Play / pause","Next").forEachIndexed{i,k->
+                    add(layer(k,LayerBox(.08f+i*.28f,.78f,.28f,.19f),LayerBox(.42f+i*.18f,.58f,.18f,.34f),22))
+                }
+            }
+            Preset(type="Custom",name=name,folder="Hi-Fi",opacity=94,radius=24,smart=SmartRule(mode="Album artwork"),layers=items,wideAt=360)
+        }
+    }
+}
+
+@Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,edit:(Preset,String)->Unit){
+    val c=LocalContext.current
+    val p=remember(design.title){design.build()}
+    var wide by rememberSaveable(design.title){mutableStateOf(design.wide)}
+    val size=if(wide)"Wide" else "Large"
+    val active=foregroundPreview()
+    val spin=p.layers.any{it.spin}
+    var ms by remember{mutableLongStateOf(0L)}
+    LaunchedEffect(spin,active){if(spin&&active)while(true){ms=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
+    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text(design.category.uppercase(),color=MaterialTheme.colorScheme.primary,letterSpacing=2.sp)
+                    Text(design.title,style=MaterialTheme.typography.headlineLarge,modifier=Modifier.testTag("template_detail"))
+                    Text(design.description)
+                    Options(listOf("Square","Wide"),if(wide)"Wide" else "Square"){wide=it=="Wide"}
+                    val image=remember(p,wide,ms){
+                        val projected=StudioParts.forWidth(SmartRules.effective(c,p),if(wide)440 else 280)
+                        CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=ms)
+                    }
+                    Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=400.dp),contentScale=ContentScale.Fit)
+                    Text(p.layers.map{it.kind}.distinct().joinToString("  ·  "))
+                    if(p.wideAt>0)Text("Changes layout at "+p.wideAt+" dp of widget width.")
+                    if(WidgetHealth.media(p))Text("Allow notification access for music and start playback.")
+                    if(Weather.locations(p).isNotEmpty())Text("Set your coordinates in Content before placing.")
+                    if(spin)Text("Record animation plays in the preview. The launcher shows still artwork.")
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    OutlinedButton(onClick=close){Text("Back")}
+                    Button(onClick={edit(p,size)},modifier=Modifier.weight(1f)){Text("Use design")}
+                }
+            }
+        }
+    }
+}
