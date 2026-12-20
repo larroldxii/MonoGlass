@@ -59,7 +59,7 @@ internal object Expressions {
         val r=Reader(s.trim(),vars)
         r.compare(0).also{require(it.isFinite()&&r.at==r.s.length)}
     }.getOrNull()
-    val token=Regex("""\{([^{}]{1,120})}""")
+    val token=Regex("""\{([^{}]{1,120})\}""")
     fun format(s:String,vars:Map<String,Double>,labels:Map<String,String>):String=token.replace(s){m->
         val raw=m.groupValues[1]
         val name=raw.substringBefore(':').trim()
