@@ -639,6 +639,21 @@ class StudioNavigationTest {
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
+    @Test fun savedStyleCanBeAppliedFromEditor(){
+        val key="Test-"+java.util.UUID.randomUUID().toString().take(6)
+        val prefs=compose.activity.getSharedPreferences("personal_styles_v1",0)
+        try{
+            navigate("Create")
+            compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+            compose.onNodeWithTag("personal_styles").performScrollTo().performClick()
+            compose.onNodeWithTag("style_name").performScrollTo().performTextReplacement(key)
+            compose.onNodeWithText("Save personal style").performScrollTo().performClick()
+            compose.onNodeWithText("Apply · "+key).performScrollTo().performClick()
+            compose.onNodeWithText("Applied "+key).assertExists()
+            check(prefs.contains(key))
+        }finally{prefs.edit().remove(key).apply()}
+    }
+
     @Test fun personalStylesPreserveDataAndSeparateFoldLayouts(){
         val layer=CanvasLayer.create("Text").copy(value="private words",weight=200)
         val a=LayoutStyle(65,70,8,10,600,3,true)

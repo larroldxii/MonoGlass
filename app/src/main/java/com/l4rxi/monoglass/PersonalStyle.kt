@@ -45,7 +45,7 @@ internal object PersonalStyle {
         glassStyle=from.glassStyle,gradientAngle=from.gradientAngle,highlight=from.highlight,
         frost=from.frost,innerShade=from.innerShade,edgeGlow=from.edgeGlow,glowColor=BlackStyle.tone(from.glowColor),
         finish=to.finish.copy(start=from.finish.start,end=from.finish.end,corners=from.finish.corners),
-        padding=from.padding,font=from.font,layout=from.layout,wideLayout=from.wideLayout)
+        padding=from.padding,font=from.font,color=BlackStyle.tone(from.color),layout=from.layout,wideLayout=from.wideLayout)
     fun encode(p:Preset)=copy(p,Preset(id="",name="")).json().toString()
     fun apply(raw:String,to:Preset)=copy(Preset.parse(JSONObject(raw)),to)
 }
@@ -72,7 +72,7 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
     return out
 }
 
-@Composable internal fun StylePanel(p:Preset,change:(Preset)->Unit){
+@Composable internal fun StylePanel(p:Preset,unfolded:Boolean=false,onLayout:(Boolean)->Unit={},change:(Preset)->Unit){
     val c=LocalContext.current
     val prefs=remember{c.getSharedPreferences("personal_styles_v1",0)}
     var open by rememberSaveable(p.id){mutableStateOf(false)}
@@ -82,15 +82,14 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
     if(!open)return
     val live by rememberUpdatedState(p)
     val edit by rememberUpdatedState(change)
-    var unfolded by rememberSaveable(p.id){mutableStateOf(false)}
     val custom=p.type=="Custom"
     val separate=custom && p.wideAt>0
     val wide=separate && unfolded
     if(separate){
         Text("Choose which layout to style. Glass settings are shared.")
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            FilterChip(!wide,{unfolded=false},{Text("Cover")})
-            FilterChip(wide,{unfolded=true},{Text("Unfolded")})
+            FilterChip(!wide,{onLayout(false)},{Text("Cover")})
+            FilterChip(wide,{onLayout(true)},{Text("Unfolded")})
         }
         if(wide)TextButton(onClick={edit(live.copy(wideLayout=if(live.wideLayout==null)live.layout else null))}){
             Text(if(p.wideLayout==null)"Customize unfolded separately" else "Use cover settings")

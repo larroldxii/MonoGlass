@@ -555,7 +555,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             Text("Set the black fade in Glass preview.")
             LayerSlider("Gradient angle",p.gradientAngle,0..360,true,{changed(current.copy(gradientAngle=it))},{})
         }
-        StylePanel(p){changed(it)}
+        StylePanel(p,wide,{onSize(if(it)"Wide" else "Large")}){changed(it)}
         GlassControls(p){changed(it)}
         LayerSlider("Background opacity",p.opacity,0..100,true,{changed(current.copy(opacity=it))},{})
         LayerSlider("Rounded corners",p.radius,0..40,true,{changed(current.copy(radius=it))},{})

@@ -156,7 +156,7 @@ object CanvasArt {
                 val factor=p.layout.icons/100f
                 r.inset(r.width()*(1f-factor)/2,r.height()*(1f-factor)/2)
             }
-                        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l)}
+            val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l)}
             c.save()
             if(!native(l)&&l.rotation!=0)c.rotate(l.rotation.toFloat(),r.centerX(),r.centerY())
             if(l.kind=="Shape"&&l.shadow>0){val shadow=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(l.opacity*130/100,0,0,0);maskFilter=BlurMaskFilter((l.shadow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.NORMAL)};val bounds=RectF(r).apply{offset(l.shadowX*scale,l.shadowY*scale)};c.drawPath(GlassEffects.shape(bounds,l.shapeStyle,l.radius*scale),shadow)}
