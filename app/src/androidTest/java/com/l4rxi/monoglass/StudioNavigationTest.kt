@@ -343,6 +343,20 @@ class StudioNavigationTest {
         val image=WidgetImages.background(120,80,1f,battery)
         check(image===WidgetImages.background(120,80,1f,battery))
         check(image!==WidgetImages.background(120,80,1f,battery.copy(opacity=35)))
+        StudioDiagnostics.trimImages()
+        check(!image.isRecycled && image!==WidgetImages.background(120,80,1f,battery))
+        val root=battery.copy(kit=Kit(pages=listOf("clock")))
+        check(!WidgetHealth.onMediaChange(root,battery))
+        check(WidgetHealth.onMediaChange(root.copy(kit=root.kit.copy(mode="Playing")),battery))
+        check(WidgetHealth.onMediaChange(root,Preset(type="Music")))
+        check(!WidgetHealth.needsProgress(battery))
+        check(WidgetHealth.needsProgress(Preset(type="Custom",layers=listOf(CanvasLayer.create("Progress")))))
+        val broken=Preset(type="Custom",wideAt=360,layers=listOf(
+            CanvasLayer.create("Button").copy(action="Open URL",url="https://"),
+            CanvasLayer.create("Text").copy(showWhen="Expanded",displayOn="Unfolded")))
+        val issues=StudioChecks.issues(c,broken)
+        check(issues.any{it.contains("Check link")} && issues.any{it.startsWith("Unfolded")})
+        check(!WidgetHealth.repair(c,-999))
     }
 
     @Test fun interactiveLayerStateAndEffectsRoundTrip(){
@@ -388,6 +402,25 @@ class StudioNavigationTest {
                     if(i>0)check(row.top==bounds.getChildAt(i-1).bottom)
                 }
             }
+        }
+    }
+
+    @Test fun focusToolbarAndInspectorRestore(){
+        navigate("Create")
+        compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
+        waitForTag("toggle_inspector")
+        compose.onNodeWithTag("toggle_inspector").performScrollTo().performClick()
+        waitForTag("floating_tools")
+        compose.onNodeWithTag("move_toolbar").performScrollTo().performClick()
+        compose.activityRule.scenario.recreate()
+        waitForTag("floating_tools")
+        compose.onNodeWithTag("move_toolbar").performScrollTo().assert(hasText("Dock below"))
+        compose.onNodeWithTag("toggle_inspector").performScrollTo().performClick()
+        compose.onNodeWithText("Layers").assertExists()
+        val cfg=compose.activity.resources.configuration
+        if(StudioLayout.split(cfg.screenWidthDp,cfg.screenHeightDp)){
+            compose.onNodeWithTag("balance_panes").performScrollTo().performClick()
+            compose.onNodeWithTag("balance_panes").assert(hasText("Wider panel"))
         }
     }
 
@@ -707,7 +740,8 @@ class StudioNavigationTest {
         val c=compose.activity
         val manager=android.appwidget.AppWidgetManager.getInstance(c)
         assumeTrue(manager.isRequestPinAppWidgetSupported)
-        val p=Preset(name="Switch trial",type="Custom",layers=listOf(CanvasLayer.create("Switch").copy(label="Fold test switch",height=.45f,showWhen="Expanded"),
+        val p=Preset(name="Switch trial",type="Custom",layers=listOf(CanvasLayer.create("Switch").copy(label="Fold test switch",y=.01f,height=.26f,showWhen="Expanded"),
+            CanvasLayer.create("Checklist").copy(value="[ ] Repair trial",y=.29f,height=.29f,showWhen="Expanded"),
             CanvasLayer.create("Button").copy(value="Show test details",action="Toggle details",y=.60f,height=.36f)))
         val store=Store(c)
         val token=java.util.UUID.randomUUID().toString()
@@ -787,7 +821,24 @@ class StudioNavigationTest {
             val end=android.os.SystemClock.elapsedRealtime()+10000
             while(android.os.SystemClock.elapsedRealtime()<end){
                 val newId=GlassWidget.ids(c).firstOrNull{it !in previous}
-                if(newId!=null && store.widget(newId)?.layers?.firstOrNull()?.value=="On")return
+                if(newId!=null && store.widget(newId)?.layers?.firstOrNull()?.value=="On"){
+                    tap("Checklist"){it=="Open, Repair trial"}
+                    fun awaitRow(value:String){
+                        val deadline=android.os.SystemClock.elapsedRealtime()+10000
+                        while(android.os.SystemClock.elapsedRealtime()<deadline){
+                            if(store.widget(newId)?.layers?.get(1)?.value==value)return
+                            Thread.sleep(150)
+                        }
+                        error("Checklist value did not persist")
+                    }
+                    awaitRow("[x] Repair trial")
+                    instrumentation.waitForIdleSync()
+                    check(WidgetHealth.repair(c,newId))
+                    check(Store(c).widget(newId)?.layers?.first()?.value=="On")
+                    tap("Repaired checklist"){it=="Completed, Repair trial"}
+                    awaitRow("[ ] Repair trial")
+                    return
+                }
                 Thread.sleep(200)
             }
             error("Launcher tap did not persist")
