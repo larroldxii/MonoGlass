@@ -561,4 +561,28 @@ class StudioNavigationTest {
         compose.onNodeWithTag("stack_controls").performScrollTo().performClick()
         compose.onNodeWithText("Interval").performScrollTo().assertExists()
     }
+
+    @Test fun previousSaveRestoresAsAnIndependentCopy(){
+        val c=compose.activity.applicationContext
+        val prefix="test_vault_"+java.util.UUID.randomUUID().toString()
+        val isolated=object:android.content.ContextWrapper(c){
+            override fun getSharedPreferences(name:String,mode:Int)=c.getSharedPreferences(prefix+name,mode)
+        }
+        try{
+            val store=Store(isolated)
+            val first=Preset(name="Original",type="Custom",layers=listOf(CanvasLayer.create("Text")))
+            store.save(first)
+            store.save(first.copy(name="Current"))
+            val older=Preset.parse(Vault.versions(isolated).first().getJSONObject("design"))
+            val duplicate=StudioParts.duplicate(older)
+            store.save(duplicate)
+            check(store.presets().any{it.id==first.id && it.name=="Current"})
+            check(store.presets().any{it.id!=first.id && it.name=="Original copy"})
+            check(!WidgetHealth.periodic(first))
+            check(WidgetHealth.periodic(first.copy(layers=listOf(CanvasLayer.create("Text").copy(value="{storage}%")))))
+        }finally{
+            c.deleteSharedPreferences(prefix+"monoglass")
+            c.deleteSharedPreferences(prefix+"local_history")
+        }
+    }
 }
