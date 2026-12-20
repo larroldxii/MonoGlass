@@ -17,10 +17,10 @@ internal object DesignLibrary {
         "Dual Panel|Command Center|Expandable|Desktop|Media Station|Everything")
     private val descriptions=listOf(
         "Floating digital clock|Fine time and date|Battery ring with time|Small date and clock|Stacked hours and minutes|Overlapping moon and power gauge",
-        "Clear clock with lit edges|Black glass analog dial|Frosted calendar|Silver power bands|Prismatic date and clock|Smoked world clocks",
+        "Clear clock with lit edges|Black glass analog dial|Frosted calendar|Silver power bands|Edge-lit date and clock|Smoked world clocks",
         "Spinning record and transport|Twin reel player|Disc with metal display|Disc and remaining time|Animated bars and track|Wide art and transport",
-        "Dotted clock panel|LCD time and power|Cyan stereo meter|Amber time and temperature|Green uptime terminal|Split flip clock",
-        "Power and memory dials|Luminous clock|Segmented storage panel|Blue orbital time|Geometric analog dial|Orbiting system gauges",
+        "Dotted clock panel|LCD time and power|Stereo meter|Time and temperature|Uptime terminal|Split flip clock",
+        "Power and memory dials|Luminous clock|Segmented storage panel|Orbital time|Geometric analog dial|Orbiting system gauges",
         "Instant print with date|Rotating slideshow|Photo and date stamp|Three film frames|Asymmetric photo mosaic|Full photo with time",
         "Segmented battery level|RAM and disk gauges|Battery temperature|Connection and Wi-Fi shortcut|Screen usage and uptime|Charge state and power",
         "Lights, switch and scene|Two-room switches|Brightness and color|Temperature and humidity|Four scene shortcuts|Night scene and dimmer",
