@@ -636,6 +636,32 @@ class StudioNavigationTest {
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
+    @Test fun blackOnlyGalleryAndLegacyRendering(){
+        fun neutral(hex:String)=hex.length==7 && hex.substring(1,3)==hex.substring(3,5) && hex.substring(3,5)==hex.substring(5,7)
+        StudioLibrary.designs.forEachIndexed{i,d->
+            val original=d.build()
+            val styled=GalleryLook.apply(original,listOf(i%4,i%30,i%15,i%10,90))
+            for(p in listOf(original,styled)){
+                check(p.gradientStart=="#000000" && p.gradientEnd=="#000000") { d.title }
+                check(neutral(p.color) && neutral(p.glowColor) && neutral(p.kit.ink))
+                check(p.layers.all{!it.accent && neutral(it.color) && neutral(it.outlineColor) &&
+                    (it.fillEnd.isEmpty() || neutral(it.fillEnd)) && (it.glowInk.isEmpty() || neutral(it.glowInk))})
+            }
+        }
+        val legacy=Preset(type="Custom",opacity=100,glassStyle="Gradient",gradientStart="#FA1000",gradientEnd="#19DDED",
+            glowColor="#00FF00",layers=listOf(CanvasLayer.create("Text").copy(color="#F07300",value="Test",accent=true)))
+        val before=legacy.json().toString()
+        val b=CanvasArt.render(compose.activity,legacy,240,160,1f)
+        check(b.getPixel(120,120)==android.graphics.Color.BLACK)
+        for(y in 0 until b.height)for(x in 0 until b.width){
+            val rgb=b.getPixel(x,y)
+            check(android.graphics.Color.red(rgb)==android.graphics.Color.green(rgb) && android.graphics.Color.green(rgb)==android.graphics.Color.blue(rgb))
+        }
+        check(legacy.json().toString()==before)
+        check(BlackStyle.display(legacy).layers.single().id==legacy.layers.single().id)
+        check(QuietWidget.safe(legacy).gradientStart=="#000000")
+    }
+
     @Test fun newGalleryStylesAndHabitRollover(){
         val designs=DesignLibrary.designs
         check(designs.size==60 && designs.groupBy{it.category}.size==10)

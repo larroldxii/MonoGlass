@@ -75,9 +75,9 @@ object GlassArt {
         val rect=RectF(1f,1f,w-1f,h-1f)
         if(p.glassStyle=="Gradient"){
             val angle=Math.toRadians(p.gradientAngle.toDouble());val dx=kotlin.math.cos(angle).toFloat()*w/2;val dy=kotlin.math.sin(angle).toFloat()*h/2
-            fun tint(hex:String,opacity:Int)=(Color.parseColor(hex) and 0x00FFFFFF) or ((a*opacity/100) shl 24)
-            paint.shader=LinearGradient(w/2f-dx,h/2f-dy,w/2f+dx,h/2f+dy,intArrayOf(tint(p.gradientStart,p.finish.start),tint(p.gradientEnd,p.finish.end)),null,Shader.TileMode.CLAMP)
-        }else paint.shader=LinearGradient(0f,0f,w*.7f,h.toFloat(),intArrayOf(Color.argb(a,if(p.glassStyle=="Solid")7 else 28,if(p.glassStyle=="Solid")7 else 28,if(p.glassStyle=="Solid")9 else 30),Color.argb(a,7,7,9)),null,Shader.TileMode.CLAMP)
+            fun tint(opacity:Int)=(a*opacity/100) shl 24
+            paint.shader=LinearGradient(w/2f-dx,h/2f-dy,w/2f+dx,h/2f+dy,intArrayOf(tint(p.finish.start),tint(p.finish.end)),null,Shader.TileMode.CLAMP)
+        }else paint.color=Color.argb(a,0,0,0)
         c.drawPath(p.finish.outline(rect,r,density),paint)
         paint.shader=null
         GlassEffects.decorate(c,rect,r,density,p)

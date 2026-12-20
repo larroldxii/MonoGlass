@@ -37,7 +37,7 @@ internal object MusicDeck {
     }
     val designs=originals+listOf("Plexamp","Spotify").mapIndexed{index,player->
         val name=if(index==0)"Plexamp · Vinyl" else "Spotify · Horizon"
-        StudioLibrary.Design(name,"Album-tinted glass and transport controls for "+player,"Hi-Fi",false){
+        StudioLibrary.Design(name,"Black glass and transport controls for "+player,"Hi-Fi",false){
             val base=originals[1-index].build()
             val tone=if(index==0)"#FFCA74" else "#74EDA8"
             val layers=base.layers.filterNot{it.kind=="Album art" && it.blur>0}.map{l->

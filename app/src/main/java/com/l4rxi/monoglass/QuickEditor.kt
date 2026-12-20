@@ -78,8 +78,8 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                     val sample=remember(style){GlassArt.background(180,75,1f,QuickStyles.apply(Preset(),style))}
                     Card(onClick={changed(QuickStyles.apply(current,style));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)},modifier=Modifier.weight(1f)){Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Image(sample.asImageBitmap(),style,modifier=Modifier.fillMaxWidth().height(42.dp),contentScale=ContentScale.FillBounds);Text(style,fontSize=13.sp)}}
                 };repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
-                Text("Text and accent color",fontSize=14.sp,fontWeight=FontWeight.Medium)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("#FFFFFF","#BFC5CD","#A9C7F3","#E6C8AB","#C6E4CB").forEach{hex->Box(Modifier.size(42.dp).background(Color(android.graphics.Color.parseColor(hex)),RoundedCornerShape(12.dp)).border(if(p.color==hex)3.dp else 1.dp,if(p.color==hex)Color(0xFF80ADFF)else Color.Gray,RoundedCornerShape(12.dp)).clickable{changed(QuickStyles.color(current,hex))})}}
+                Text("Text brightness",fontSize=14.sp,fontWeight=FontWeight.Medium)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)){BlackStyle.ink.forEach{hex->Box(Modifier.size(42.dp).background(Color(android.graphics.Color.parseColor(hex)),RoundedCornerShape(12.dp)).border(if(p.color==hex)3.dp else 1.dp,if(p.color==hex)Color(0xFF80ADFF)else Color.Gray,RoundedCornerShape(12.dp)).clickable{changed(QuickStyles.color(current,hex))})}}
                 GlassControls(p){changed(it)}
                 QuickSlider("Transparency",100-p.opacity,0..100){changed(current.copy(opacity=100-it,glassStyle=if(current.glassStyle=="Clear"&&it<100)"Glass" else current.glassStyle))}
                 QuickSlider("Rounded corners",p.radius,0..40){changed(current.copy(radius=it))}

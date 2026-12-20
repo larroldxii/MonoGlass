@@ -50,7 +50,7 @@ import java.io.File
     if(p.type=="Custom"){
         Text("Shared style · link layers in Edit element")
         Options(Kit.fonts,k.face){update(k.copy(face=it))}
-        Options(listOf("#B0DFFF","#FFFFFF","#FFCE91","#ACF4CC","#EDBFFF","#222222"),k.ink){update(k.copy(ink=it))}
+        Options(BlackStyle.ink,k.ink){update(k.copy(ink=it))}
         OutlinedTextField(k.vars,{update(k.copy(vars=it.take(480)))},label={Text("Variables · one per line")},modifier=Modifier.fillMaxWidth())
         Text("Example   free = 100 - storage\nUse {free:1}% in a text layer. Up to 16 variables.",fontSize=12.sp)
     }

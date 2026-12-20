@@ -14,36 +14,35 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 internal object GalleryLook {
-    val colors="FFFFFF D5D9E2 A7B1C6 7892B2 263146 0D111B FFDFB8 FFB775 FF8A57 FF606D FFA3CB E176B6 F3D4FF C89CFF 987CFF 788CFF 85B6FF 90DEFF 38DBEB 60F3D0 90FFAD B5EF68 E2FF70 FFE483 FFBF36 DAA578 C4B6A1 AAAAAA 7ECAAE E2E5FF".split(" ").map{"#"+it}
-    val gradients=listOf("Midnight","Orchid","Tide","Peach","Lagoon","Forest","Smoke","Solar","Cobalt","Cherry","Lime","Clay","Lavender","Storm","Ink")
-    private val stops="24395B-090B18 59286C-1C1136 144960-081522 854937-3C1628 17716A-052637 265334-091F23 444851-0D0E14 985A14-471F22 2346A8-130D39 7C183C-240C20 556B24-13271D 815041-28212B 625681-271D48 34445B-17202E 181821-000000".split(" ")
+    // Keep the index ranges so favorites from older builds remain usable.
+    val colors=List(30){i->"#"+(255-3*i).toString(16).uppercase().repeat(3)}
+    val gradients=List(15){i->listOf("Soft","Medium","Deep")[i/5]+" "+listOf("right","down","diagonal","left","up")[i%5]}
     val finishes=listOf("Crystal","Obsidian","Frozen","Mercury","Prism","Smoke","Dew","Pearl","Onyx","Mist")
     fun glass(p:Preset,i:Int):Preset{
         val fade=listOf(34,95,72,90,68,82,44,67,99,54)[i]
-        val hue=listOf("#CFECFF","#646678","#AFF0FF","#ECEFFF","#CE97FF","#A1AABB","#93FEC6","#FFE6E1","#787C88","#D8D0FF")[i]
-        val pair=stops[listOf(2,14,13,6,1,6,4,11,14,12)[i]].split("-")
-        return p.copy(glassStyle=if(i in listOf(3,4,6,7))"Gradient" else "Glass",gradientStart="#"+pair[0],
-            gradientEnd=if(i==4)"#116470" else "#"+pair[1],opacity=fade,highlight=listOf(74,12,63,70,55,18,46,61,6,37)[i],
-            frost=listOf(2,4,48,18,6,24,9,12,1,46)[i],edgeGlow=if(i==4)72 else 40-i*3,
-            glowColor=hue,innerShade=14+i*5,borderWidth=if(i==0)2 else 1,gradientAngle=115+i*23)
+        return p.copy(glassStyle="Glass",gradientStart=BlackStyle.black,gradientEnd=BlackStyle.black,
+            opacity=fade,highlight=listOf(42,8,36,40,34,12,28,30,4,22)[i],
+            frost=listOf(2,4,48,18,6,24,9,12,1,46)[i],edgeGlow=if(i==4)52 else 40-i*3,
+            glowColor="#FFFFFF",innerShade=14+i*5,borderWidth=if(i==0)2 else 1,gradientAngle=115+i*23)
     }
-    // [appearance, accent, gradient, finish, opacity]. Negative means inherit.
     val original=listOf(0,-1,-1,-1,-1)
-    val modes=listOf("Original","Light","Dark","AMOLED")
+    val modes=listOf("Original","Black glass","Matte black","AMOLED")
     fun apply(base:Preset,s:List<Int>):Preset{
         var p=if(s[3]>=0)glass(base,s[3]) else base
         if(s[2]>=0){
-            val pair=stops[s[2]].split("-")
-            p=p.copy(glassStyle="Gradient",gradientStart="#"+pair[0],gradientEnd="#"+pair[1])
+            val i=s[2]
+            p=p.copy(glassStyle="Gradient",gradientAngle=listOf(0,90,45,180,270)[i%5],
+                finish=p.finish.copy(start=100,end=listOf(85,65,40)[i/5]))
         }
-        when(s[0]){
-            1->p=QuickStyles.color(p,"#192339").copy(glassStyle="Gradient",gradientStart="#FFFFFF",gradientEnd="#D8E2F2",opacity=96)
-            2->p=QuickStyles.color(p,"#EDF1FB").copy(glassStyle="Solid",opacity=94)
-            3->p=QuickStyles.color(p,"#FFFFFF").copy(glassStyle="Gradient",gradientStart="#000000",gradientEnd="#000000",opacity=100,highlight=0,edgeGlow=0,frost=0,borderWidth=0,innerShade=0)
+        p=when(s[0]){
+            1->QuickStyles.apply(p,"Black glass")
+            2->QuickStyles.apply(p,"Solid black")
+            3->QuickStyles.apply(p,"Solid black").copy(borderWidth=0)
+            else->p
         }
         if(s[1]>=0)p=QuickStyles.color(p,colors[s[1]]).copy(glowColor=colors[s[1]])
         if(s[4]>=0)p=p.copy(opacity=s[4])
-        return p
+        return BlackStyle.display(p)
     }
     fun decode(key:String):List<Int>?{
         val a=key.split(",").mapNotNull{it.toIntOrNull()}
@@ -63,7 +62,8 @@ internal object GalleryLook {
         val next=style.toMutableList()
         next[index]=v
         if(index in 2..3){next[0]=0;next[4]=-1}
-        if(index==3)next[2]=-1
+        if(index==3 || index==0)next[2]=-1
+        if(index==0)next[4]=-1
         change(next)
     }
     Row(Modifier.horizontalScroll(rememberScrollState())){
@@ -73,14 +73,14 @@ internal object GalleryLook {
     }
     if(!open)return
     Options(GalleryLook.modes,GalleryLook.modes[style[0]]){set(0,GalleryLook.modes.indexOf(it))}
-    Text("Accent · "+(GalleryLook.colors.getOrNull(style[1])?:"Original"))
+    Text("Text brightness · "+(GalleryLook.colors.getOrNull(style[1])?:"Original"))
     val scroll=rememberScrollState()
     Column(Modifier.horizontalScroll(scroll)){
         GalleryLook.colors.chunked(10).forEachIndexed{r,row->
             Row{
                 row.forEachIndexed{k,hex->
                     val idx=r*10+k
-                    Box(Modifier.size(42.dp).clip(CircleShape).clickable(onClickLabel="Accent "+hex){set(1,if(style[1]==idx)-1 else idx)}
+                    Box(Modifier.size(42.dp).clip(CircleShape).clickable(onClickLabel="Text brightness "+hex){set(1,if(style[1]==idx)-1 else idx)}
                         .padding(4.dp).border(if(style[1]==idx)3.dp else 1.dp,MaterialTheme.colorScheme.primary,CircleShape)
                         .padding(4.dp).background(Color(android.graphics.Color.parseColor(hex)),CircleShape))
                 }
@@ -89,7 +89,7 @@ internal object GalleryLook {
     }
     Text("Glass finish")
     Options(GalleryLook.finishes,GalleryLook.finishes.getOrNull(style[3]).orEmpty()){set(3,GalleryLook.finishes.indexOf(it))}
-    Text("Gradient")
+    Text("Black opacity fade")
     Options(GalleryLook.gradients,GalleryLook.gradients.getOrNull(style[2]).orEmpty()){set(2,GalleryLook.gradients.indexOf(it))}
     val opacity=remember(style,design.title){GalleryLook.apply(design.build(),style).opacity}
     Text("Opacity · "+opacity+"%")
@@ -114,6 +114,7 @@ internal object GalleryLook {
                 val item=GalleryLook.apply(it.build(),look)
                 QuickStyles.color(item,target.color).copy(folder=folder,glassStyle=target.glassStyle,opacity=target.opacity,
                     gradientStart=target.gradientStart,gradientEnd=target.gradientEnd,highlight=target.highlight,
+                    gradientAngle=target.gradientAngle,finish=item.finish.copy(start=target.finish.start,end=target.finish.end),
                     innerShade=target.innerShade,frost=target.frost,edgeGlow=target.edgeGlow,glowColor=target.glowColor)
             })
             Vault.changed(c)

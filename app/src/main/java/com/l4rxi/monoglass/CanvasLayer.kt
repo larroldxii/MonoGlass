@@ -96,7 +96,7 @@ object CanvasArt {
         c.drawText(text,x,baseline,paint)
     }
     private fun image(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,b:Bitmap,tinted:Boolean=false,angle:Float=0f) {
-        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=l.opacity*255/100;if(tinted)colorFilter=PorterDuffColorFilter(Color.parseColor(l.color),PorterDuff.Mode.SRC_IN)}
+        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=l.opacity*255/100;if(tinted)colorFilter=PorterDuffColorFilter(Color.parseColor(l.color),PorterDuff.Mode.SRC_IN) else if(l.kind=="Icon"||l.kind=="App shortcut")colorFilter=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(0f)})}
         val z=max(r.width()/b.width,r.height()/b.height)*l.cropZoom/100f;val dw=b.width*z;val dh=b.height*z
         val x=r.centerX()+(dw-r.width())*l.cropX/200f;val y=r.centerY()+(dh-r.height())*l.cropY/200f
         val path=GlassEffects.shape(r,l.mask,l.radius*scale)
@@ -104,15 +104,15 @@ object CanvasArt {
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
     fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0):Bitmap {
-        val p=if(nativeClock)p else Expressions.resolve(ctx,p)
+        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,p))
         val bitmap=if(nativeClock)WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
             else GlassArt.background(w,h,scale,p)
         val c=Canvas(bitmap)
         val ctrl=if(p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")||(it.kind=="Ring"&&it.option=="Music"))})Music.controller(ctx,p.kit.player)else null
         val meta=ctrl?.metadata;val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
-        val now=java.util.Date();val art=Music.art(ctrl);val accent=if(p.layers.any{it.accent})AdvancedElements.artworkColor(art)else null;val musicFraction=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
+        val now=java.util.Date();val art=Music.art(ctrl);val musicFraction=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
         p.layers.filterNot{it.hidden}.forEach{layer->
-            val l=if(layer.accent&&accent!=null)layer.copy(color=accent)else layer
+            val l=layer
             val r=rect(l,w.toFloat(),h.toFloat());val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l)}
             c.save()
             if(!native(l)&&l.rotation!=0)c.rotate(l.rotation.toFloat(),r.centerX(),r.centerY())
@@ -138,7 +138,7 @@ object CanvasArt {
                     if(l.spin && l.mask=="Circle"){
                         val radius=min(r.width(),r.height())*.5f
                         val vinyl=Paint(Paint.ANTI_ALIAS_FLAG)
-                        vinyl.shader=SweepGradient(r.centerX(),r.centerY(),intArrayOf(0xff111115.toInt(),0xff44444a.toInt(),0xff131316.toInt(),0xff393940.toInt(),0xff111115.toInt()),null)
+                        vinyl.shader=SweepGradient(r.centerX(),r.centerY(),intArrayOf(0xff111111.toInt(),0xff444444.toInt(),0xff131313.toInt(),0xff393939.toInt(),0xff111111.toInt()),null)
                         vinyl.alpha=l.opacity*255/100
                         c.drawCircle(r.centerX(),r.centerY(),radius,vinyl)
                         vinyl.shader=null;vinyl.style=Paint.Style.STROKE;vinyl.strokeWidth=.7f
@@ -222,7 +222,7 @@ object CanvasArt {
         };return bitmap
     }
     fun views(ctx:Context,id:Int,p:Preset,wdp:Int,hdp:Int,previewOnly:Boolean=false):RemoteViews {
-        val p=Expressions.resolve(ctx,p)
+        val p=BlackStyle.display(Expressions.resolve(ctx,p))
         val density=ctx.resources.displayMetrics.density;val scale=min(density,480f/max(wdp,hdp));val w=(wdp*scale).roundToInt().coerceAtLeast(1);val h=(hdp*scale).roundToInt().coerceAtLeast(1)
         val v=RemoteViews(ctx.packageName,R.layout.custom_widget);v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,w,h,scale,true))
         val edit=Intent(ctx,WidgetEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("editing",true).setData(Uri.parse("monoglass://edit/$id"))

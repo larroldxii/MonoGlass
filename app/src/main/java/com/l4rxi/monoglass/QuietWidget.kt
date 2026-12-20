@@ -23,10 +23,10 @@ class QuietWidget:AppWidgetProvider(){
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){update(c,m,id)}
     companion object{
         // Rebuild from a small set of appearance fields. No layers, actions, text or credentials.
-        fun safe(p:Preset)=Preset(id="quiet",name="Quiet",color=p.color,glassStyle=p.glassStyle,
-            opacity=p.opacity,radius=p.radius,border=p.border,borderWidth=p.borderWidth,glowColor=p.glowColor,
+        fun safe(p:Preset)=Preset(id="quiet",name="Quiet",color=BlackStyle.tone(p.color),glassStyle=p.glassStyle,
+            opacity=p.opacity,radius=p.radius,border=p.border,borderWidth=p.borderWidth,glowColor=BlackStyle.tone(p.glowColor),
             highlight=p.highlight,edgeGlow=p.edgeGlow,frost=p.frost,innerShade=p.innerShade,
-            gradientAngle=p.gradientAngle,gradientStart=p.gradientStart,gradientEnd=p.gradientEnd,finish=p.finish)
+            gradientAngle=p.gradientAngle,gradientStart=BlackStyle.black,gradientEnd=BlackStyle.black,finish=p.finish)
         fun prefs(c:Context)=c.getSharedPreferences("quiet_style",0)
         fun saved(c:Context)=runCatching{safe(Preset.parse(org.json.JSONObject(prefs(c).getString("look","{}")!!)))}.getOrElse{safe(Preset())}
         fun ids(c:Context)=AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,QuietWidget::class.java))
@@ -80,7 +80,7 @@ class QuietWidget:AppWidgetProvider(){
     Options(listOf("Midnight","Forest","Sand"),wall){wall=it}
     Options(listOf("Left","Center","Right"),position){position=it}
     Options(listOf("Clock only","Date","Battery"),info){info=it}
-    Text("MonoGlass Quiet uses your colors and glass. Only the clock and optional date or battery are visible. All tap actions are disabled.",style=MaterialTheme.typography.bodySmall)
+    Text("MonoGlass Quiet uses your black glass style. Only the clock and optional date or battery are visible. All tap actions are disabled.",style=MaterialTheme.typography.bodySmall)
     Button(onClick={
         prefs.edit().putString("look",look.json().toString()).putString("info",info).putString("position",position).apply()
         QuietWidget().onUpdate(c,AppWidgetManager.getInstance(c),QuietWidget.ids(c))
