@@ -50,6 +50,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     var fullPreview by rememberSaveable(source.id){mutableStateOf(false)};var copiedStyle by remember{mutableStateOf<CanvasLayer?>(null)};var gestureTransform by remember{mutableStateOf(false)}
     var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
     var selection by rememberSaveable(p.id,stateSaver=androidx.compose.runtime.saveable.Saver<Set<String>,ArrayList<String>>(save={ArrayList(it)},restore={it.toSet()})){mutableStateOf<Set<String>>(selected?.let{setOf(it)}?:emptySet())}
+    var compactTools by rememberSaveable{mutableStateOf(false)}
     var componentsOpen by rememberSaveable{mutableStateOf(false)}
     var multi by rememberSaveable{mutableStateOf(false)}
     var tab by rememberSaveable{mutableStateOf("Layers")}
@@ -104,7 +105,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val active=p.layers.find{it.id==selected}
     LaunchedEffect(p.layers){selection=selection.intersect(p.layers.map{it.id}.toSet());if(selected==null||!selection.contains(selected.orEmpty()))selected=selection.firstOrNull()}
     var clock by remember{mutableIntStateOf(0)}
-    val live=p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
+    val live=p.layers.any{!it.hidden&&(Expressions.active(it)||it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
     val animated=p.layers.any{!it.hidden&&(it.kind=="GIF"||it.kind=="Music bars"||it.kind=="Album art"&&it.spin)}
     val foreground=foregroundPreview()
     LaunchedEffect(foreground,live,animated,animate){if(foreground&&(live||animated&&animate))while(true){delay(if(animated&&animate)125L else 2000L);clock++}}
@@ -121,7 +122,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         TextButton(onClick=onSimple){Text("Simple")}
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        FilledTonalButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
+        if(!compactTools)FilledTonalButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
         TextButton(onClick=onCompare,modifier=Modifier.testTag("edit_compare")){Text("Compare")}
         TextButton(enabled=history.isNotEmpty(),onClick={redo=(redo+current).takeLast(40);changed(history.last());history=history.dropLast(1)}){Text("↶ Undo")}
         TextButton(enabled=redo.isNotEmpty(),onClick={history=(history+current).takeLast(40);changed(redo.last());redo=redo.dropLast(1)}){Text("↷ Redo")}
@@ -391,6 +392,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         LayerSlider("Width",(active.width*100).roundToInt(),6..100,!active.locked,{replace(active.copy(width=it/100f))},{checkpoint()})
         LayerSlider("Height",(active.height*100).roundToInt(),6..100,!active.locked,{replace(active.copy(height=it/100f))},{checkpoint()})
         }
+        FormulaPanel(active){replace(it)}
         TextButton(onClick={styleOpen=!styleOpen}){Text(if(styleOpen)"▾ Colors, text and effects" else "› Colors, text and effects")}
         if(styleOpen){
         if(active.kind!="Analog clock"&&active.kind!="Clock"&&active.kind!="Date"){Row(verticalAlignment=Alignment.CenterVertically){Text("Color from album artwork",Modifier.weight(1f));Switch(active.accent,{edit(active.copy(accent=it))})}}
@@ -418,6 +420,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             LayerSlider("Crop horizontal",active.cropX,-100..100,true,{replace(active.copy(cropX=it))},{checkpoint()})
             LayerSlider("Crop vertical",active.cropY,-100..100,true,{replace(active.copy(cropY=it))},{checkpoint()})
         }
+        if(active.kind=="Album art")LayerSlider("Artwork blur",active.blur,0..24,true,{replace(active.copy(blur=it))},{checkpoint()})
         if(active.kind=="Album art"){Row(verticalAlignment=Alignment.CenterVertically){Text("Spin artwork in editor",Modifier.weight(1f));Switch(active.spin,{edit(active.copy(spin=it))})}}
         if(active.kind=="Progress"){
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Rounded","Square","Segments","Dot").forEach{t->FilterChip(selected=active.progressStyle==t,onClick={edit(active.copy(progressStyle=t))},label={Text(t)})}}
@@ -500,6 +503,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         OutlinedButton(onClick=onShare,modifier=Modifier.fillMaxWidth()){Text("Share design with assets")}
         OutlinedButton(onClick=onExport,modifier=Modifier.fillMaxWidth()){Text("Export layout JSON")}
         }
+        KitPanel(p){checkpoint();changed(it)}
         SmartRulePanel(p){checkpoint();changed(it)}
         if(!installed)TextButton(onClick=onManual){Text("Need help adding to home screen?")}
         Text("Share includes local images and fonts, but removes weather coordinates, URL actions and Home Assistant entity IDs. JSON exports contain settings only.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
@@ -510,7 +514,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val config=androidx.compose.ui.platform.LocalConfiguration.current
     if(StudioLayout.split(config.screenWidthDp,config.screenHeightDp)) {
         Row(Modifier.fillMaxWidth().weight(1f).testTag("canvas_split"),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            canvasContent(Modifier.weight(1.25f).fillMaxHeight().clipToBounds())
+            canvasContent(Modifier.weight(if(config.screenWidthDp>=840)1.48f else 1.12f).fillMaxHeight().clipToBounds())
             inspector(Modifier.weight(1f).fillMaxHeight())
         }
     }else{
@@ -518,6 +522,20 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         inspector(Modifier.fillMaxWidth().weight(1f))
     }
     HorizontalDivider()
+    Surface(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=4.dp),shape=RoundedCornerShape(24.dp),tonalElevation=6.dp,shadowElevation=5.dp){
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=6.dp)){
+            TextButton(onClick={compactTools=!compactTools}){Text(if(compactTools)"Expand" else "One hand")}
+            if(compactTools){
+                TextButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
+                TextButton(onClick={fullPreview=true}){Text("View")}
+                TextButton(enabled=history.isNotEmpty(),onClick={redo=(redo+current).takeLast(40);changed(history.last());history=history.dropLast(1)}){Text("Undo")}
+            }else{
+                TextButton(onClick={tab="Layers"}){Text("Order")}
+                TextButton(onClick={tab="Properties";styleOpen=true}){Text("Style tools")}
+            }
+            TextButton(onClick={tab="Widget"}){Text("Stack")}
+        }
+    }
     Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         if(!installed)OutlinedButton(onClick=onSave){Text("Save")}
         Button(onClick=onApply,modifier=Modifier.weight(1f)){Text(if(installed)"Apply changes" else "Add to home screen")}
