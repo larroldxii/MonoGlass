@@ -29,6 +29,11 @@ internal object WidgetHealth {
         fun uses(s:String)=s.contains("playing")||s.contains("progress")||s.contains("remaining")
         return uses(p.kit.vars)||p.layers.any{!it.hidden && (uses(it.condition)||uses(it.meter)||uses(it.value))}
     }
+    fun onMediaChange(root:Preset,visible:Preset)=
+        (root.kit.mode=="Playing" && root.kit.pages.isNotEmpty()) || media(visible) || musicExpression(visible)
+    fun needsProgress(p:Preset)=p.type=="Music" && p.showProgress || musicExpression(p) ||
+        p.type=="Custom" && p.layers.any{!it.hidden && it.meter.isBlank() &&
+            (it.kind=="Progress" || it.kind=="Ring" && it.option=="Music")}
     fun refreshBatteryIfNeeded(c:Context){
         val store=Store(c)
         val now=System.currentTimeMillis()
@@ -41,6 +46,20 @@ internal object WidgetHealth {
     fun media(p:Preset)=p.type=="Music" || p.smart.mode=="Album artwork" || p.layers.any {
         !it.hidden && (it.accent || it.kind in setOf("Artist","Album art","Track title","Music bars","Play / pause","Progress")
             || (it.kind=="Ring" && it.option=="Music"))
+    }
+    // Recreate the launcher views and their PendingIntents without replacing the binding
+    // or resetting the active page, expanded controls, or checklist values.
+    fun repair(c:Context,id:Int):Boolean{
+        if(id !in GlassWidget.ids(c))return false
+        val saved=Store(c).widget(id)?:return false
+        return runCatching{
+            Weather.schedule(c)
+            GlassWidget.render(c,id)
+            val visible=SmartRules.effective(c,StackEngine.resolve(c,id,saved).design)
+            if(HomeAssistant.needsRefresh(visible))Weather.refreshOne(c,id,true)
+            StudioDiagnostics.record(c,"Widget repair submitted")
+            true
+        }.getOrElse{StudioDiagnostics.record(c,"Widget repair failed",it);false}
     }
     private fun prefs(c:Context)=c.getSharedPreferences("widget_health",Context.MODE_PRIVATE)
     fun remove(c:Context,id:Int){
@@ -103,20 +122,37 @@ private fun stamp(time:Long)=if(time<=0L)"None yet" else
                         if(home.any{HomeAssistant.status(c,it).startsWith("Stale")||HomeAssistant.status(c,it)=="Check entity"})Text("Some readings are outdated or unavailable.")
                         OutlinedButton(onClick={launch(Intent(c,HomeAssistantActivity::class.java).putExtra("settings",true))}){Text(if(HomeAssistant.configured(c))"Home Assistant connection" else "Connect Home Assistant")}
                     }
-                    val issues=remember(now){StudioChecks.issues(c,saved?:p)}
+                    val issues=remember(now){
+                        (StudioChecks.issues(c,saved?:p)+if(saved!=p)StudioChecks.issues(c,p) else emptyList()).distinct()
+                    }
                     issues.forEach{Text(it,color=MaterialTheme.colorScheme.error)}
                     Text("Last update · "+stamp(last),style=MaterialTheme.typography.bodySmall)
                     Weather.oldest(c,p)?.let{Text("Weather data · "+stamp(it),style=MaterialTheme.typography.bodySmall)}
                     if(WidgetHealth.media(p)){
                         val enabled=Settings.Secure.getString(c.contentResolver,"enabled_notification_listeners")
                             .orEmpty().split(':').any{ComponentName.unflattenFromString(it)==ComponentName(c,MusicListener::class.java)}
+                        if(!enabled)Text("Notification access is off. Playback controls and album art need this permission.")
                         if(!enabled)OutlinedButton(onClick={launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Allow music notification access")}
-                        else if(Music.controller(c)==null)Text("No active music session")
+                        else if(Music.controller(c,p.kit.player)==null)Text(if(p.kit.player=="Auto")"No active music session. Start playback in your music app." else "Start playback in "+p.kit.player+" or select Auto in the editor.")
                     }
                     if(p.layers.any{!it.hidden && it.kind=="Agenda"} && c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)
                         OutlinedButton(onClick={launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+c.packageName)))}){Text("Allow calendar in Permissions")}
                     if(p.layers.any{!it.hidden && it.kind=="Screen time"} && !UtilityElements.hasUsage(c))
                         OutlinedButton(onClick={launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")}
+                    var repairing by remember{mutableStateOf(false)}
+                    var feedback by remember{mutableStateOf("")}
+                    LaunchedEffect(repairing){
+                        if(repairing){
+                            val ok=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){WidgetHealth.repair(c.applicationContext,id)}
+                            now=System.currentTimeMillis()
+                            feedback=if(ok)"Rebuilt controls and sent the widget to your launcher. Check any remaining settings above." else "Repair failed. Open the editor to check this widget."
+                            repairing=false
+                        }
+                    }
+                    OutlinedButton(enabled=!repairing,onClick={repairing=true},modifier=Modifier.testTag("repair_$id")){
+                        Text(if(repairing)"Repairing…" else "Repair widget")
+                    }
+                    if(feedback.isNotEmpty())Text(feedback,style=MaterialTheme.typography.bodySmall)
                     var requested by remember{mutableLongStateOf(0L)}
                     val waiting=requested>last && now-requested<60000L
                     Button(onClick={

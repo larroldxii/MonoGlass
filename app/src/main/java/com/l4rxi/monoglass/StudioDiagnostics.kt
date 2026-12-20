@@ -38,9 +38,22 @@ object StudioDiagnostics {
         return "MonoGlass "+version+"\nWindow "+cfg.screenWidthDp+"×"+cfg.screenHeightDp+" dp · font "+cfg.fontScale+" · "+cfg.densityDpi+" dpi\n"+sizes+"\nAndroid API "+Build.VERSION.SDK_INT+"\nInstalled widgets: "+GlassWidget.ids(c).size+"\nDirect pin supported: "+m.isRequestPinAppWidgetSupported+"\nBattery saver: "+(c.getSystemService(PowerManager::class.java)?.isPowerSaveMode==true)+"\n\n"+prefs(c).getString("events","No local events yet.").orEmpty()
     }
     fun clear(c:Context){prefs(c).edit().clear().apply()}
+    fun trimImages(){
+        StudioThumbnails.clearCache()
+        PhotoSoftener.clearCache()
+        CanvasArt.clearCache()
+        WidgetImages.clearCache()
+    }
     fun install(c:Context){
         if(!installed.compareAndSet(false,true))return
         val app=c.applicationContext;val previous=Thread.getDefaultUncaughtExceptionHandler()
+        app.registerComponentCallbacks(object:android.content.ComponentCallbacks2{
+            override fun onConfigurationChanged(newConfig:android.content.res.Configuration){}
+            override fun onLowMemory(){trimImages()}
+            override fun onTrimMemory(level:Int){
+                if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)trimImages()
+            }
+        })
         Thread.setDefaultUncaughtExceptionHandler{thread,error->
             runCatching{record(app,"Uncaught application error",error)}
             previous?.uncaughtException(thread,error)?:android.os.Process.killProcess(android.os.Process.myPid())
