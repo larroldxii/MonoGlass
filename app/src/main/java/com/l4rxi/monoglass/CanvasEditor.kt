@@ -121,8 +121,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         TextButton(onClick={fullPreview=true}){Text("Preview")}
         TextButton(onClick=onSimple){Text("Simple")}
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        if(!compactTools)FilledTonalButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
+    if(!compactTools)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        FilledTonalButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
         TextButton(onClick=onCompare,modifier=Modifier.testTag("edit_compare")){Text("Compare")}
         TextButton(enabled=history.isNotEmpty(),onClick={redo=(redo+current).takeLast(40);changed(history.last());history=history.dropLast(1)}){Text("↶ Undo")}
         TextButton(enabled=redo.isNotEmpty(),onClick={history=(history+current).takeLast(40);changed(redo.last());redo=redo.dropLast(1)}){Text("↷ Redo")}
@@ -524,6 +524,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     HorizontalDivider()
     Surface(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=4.dp),shape=RoundedCornerShape(24.dp),tonalElevation=6.dp,shadowElevation=5.dp){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=6.dp)){
+            if(!installed)TextButton(onClick=onSave){Text("Save")}
+            Button(onClick=onApply){Text(if(installed)"Apply changes" else "Add to home screen")}
             TextButton(onClick={compactTools=!compactTools}){Text(if(compactTools)"Expand" else "One hand")}
             if(compactTools){
                 TextButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
@@ -536,10 +538,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             TextButton(onClick={tab="Widget"}){Text("Stack")}
         }
     }
-    Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        if(!installed)OutlinedButton(onClick=onSave){Text("Save")}
-        Button(onClick=onApply,modifier=Modifier.weight(1f)){Text(if(installed)"Apply changes" else "Add to home screen")}
-    }
+
     }
     if(componentsOpen)ComponentShelf(source,selection,store,{componentsOpen=false}){component->
         val parts=StudioParts.copies(component.layers)
