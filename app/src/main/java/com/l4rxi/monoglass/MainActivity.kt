@@ -132,11 +132,12 @@ open class MainActivity:ComponentActivity(){
         val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(draft.copy(photo=it))}.onFailure{notice="Could not load photo"}}
         val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)runCatching{contentResolver.openOutputStream(uri)?.use{it.write(draft.json().toString(2).toByteArray())}?:error("No output")}.onSuccess{notice="Preset exported (local images and fonts not included)"}.onFailure{notice="Export failed"}}
         val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)runCatching{val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("No input");require(raw.length<100000);Preset.parse(JSONObject(raw)).let{p->p.copy(id=UUID.randomUUID().toString(),photo="",layers=p.layers.map{it.copy(photo="",fontFile="",iconFile="",gifFile="",photos=emptyList())})}}.onSuccess{draft=it;screen="editor";notice="Imported; select local images and fonts again"}.onFailure{notice="Invalid preset JSON"}}
+        var galleryFormat by rememberSaveable{mutableStateOf("Cover")}
         var detail by rememberSaveable{mutableStateOf<String?>(null)}
         var packFolder by rememberSaveable{mutableStateOf<String?>(null)}
         var confirmPack by rememberSaveable{mutableStateOf(false)}
         detail?.let{key->StudioLibrary.designs.find{it.title==key}?.let{design->
-            TemplatePage(design,{detail=null;saved=store.presets()}){item,size->detail=null;draft=item;previewSize=size;screen="editor"}
+            TemplatePage(design,{detail=null;saved=store.presets()},galleryFormat=="Unfolded"){item,size->detail=null;draft=item;previewSize=size;screen="editor"}
         }}
         val packExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
             if(uri!=null&&!busy){
@@ -238,14 +239,13 @@ open class MainActivity:ComponentActivity(){
                     OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi","Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
                     var catalogPage by rememberSaveable(galleryCategory,gallerySearch){mutableIntStateOf(0)}
-                    var format by rememberSaveable{mutableStateOf("Cover")}
                     val matches=StudioLibrary.designs.filter{(galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}
                     if(matches.isEmpty()) Text(if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the star on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
                     val limit=if(galleryCategory=="Favorites")matches.size.coerceAtLeast(1) else 12
                     val pages=((matches.size+limit-1)/limit).coerceAtLeast(1)
                     val currentPage=catalogPage.coerceIn(0,pages-1)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        listOf("Cover","Unfolded").forEach{f->FilterChip(selected=format==f,onClick={format=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
+                        listOf("Cover","Unfolded").forEach{f->FilterChip(selected=galleryFormat==f,onClick={galleryFormat=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
                         if(pages>1){
                             TextButton(enabled=currentPage>0,onClick={catalogPage=currentPage-1}){Text("‹")}
                             Text("${currentPage+1} / $pages")
@@ -254,7 +254,7 @@ open class MainActivity:ComponentActivity(){
                     }
                     matches.drop(currentPage*limit).take(limit).chunked(columns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
                         val template=remember(design.title,theme){if(design in DesignLibrary.designs || design.category in listOf("Carbon","Mist","Ember","Hi-Fi")) design.build() else StudioThemes.apply(design.build(),theme)}
-                        val wide=if(template.wideAt>0)format=="Unfolded" else design.wide
+                        val wide=if(template.wideAt>0)galleryFormat=="Unfolded" else design.wide
                         val image=remember(template,wide){StudioThumbnails.get(this@MainActivity,design.title+"|"+theme+"|"+wide,StudioParts.forWidth(template,if(wide)440 else 280),wide)}
                         Card(onClick={draft=if(design in DesignLibrary.designs || design.category in listOf("Carbon","Mist","Ember","Hi-Fi")) design.build() else StudioThemes.apply(design.build(),theme);previewSize=if(wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
                             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height((StudioLayout.galleryHeight(displayWidth)+32).dp).background(Color(0xFF303036),RoundedCornerShape(16.dp)).padding(10.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize())};Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);TemplateTitle(design.title,preferences);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);TextButton(onClick={detail=design.title},modifier=Modifier.testTag("detail_"+design.title)){Text("Details  ›")}}
