@@ -74,14 +74,14 @@ import androidx.compose.ui.window.DialogProperties
                     if(p.type=="Custom"){
                         val bitmap=remember(p,ratio,tick){
                             val px=minOf(840,(900*ratio).toInt())
-                            CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f))
+                            CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f),animationMs=tick*125L)
                         }
                         Image(bitmap.asImageBitmap(),"Interactive preview",contentScale=ContentScale.FillBounds,
                             modifier=Modifier.size(w,w/ratio).testTag("interactive_preview").pointerInput(p){
                             detectTapGestures { point->
                                 val x=point.x/size.width
                                 val y=point.y/size.height
-                                val l=p.layers.lastOrNull{!it.hidden && (it.action!="None"||it.kind in listOf("Checklist","Switch")) &&
+                                val l=Expressions.resolve(context,p).layers.lastOrNull{!it.hidden && (it.action!="None"||it.kind in listOf("Checklist","Switch")) &&
                                     x in it.x..it.x+it.width && y in it.y..it.y+it.height}
                                 if(l==null)hint="No action at this position"
                                 else if(l.kind=="Switch"||l.kind=="Checklist"){
