@@ -65,6 +65,7 @@ object Weather {
 
     fun update(c:Context,target:Int=0,manual:Boolean=false,periodic:Boolean=false):Boolean{
         val store=Store(c)
+        val entities=mutableMapOf<String,Boolean>()
         val outcomes=mutableMapOf<Pair<String,String>,Boolean>()
         var ok=true
         for(id in GlassWidget.ids(c)){
@@ -73,6 +74,12 @@ object Weather {
             if(periodic && !WidgetHealth.periodic(original))continue
             runCatching {
                 val p=SmartRules.effective(c,StackEngine.resolve(c,id,original).design)
+                if(HomeAssistant.configured(c)){
+                    for(layer in p.layers.filter{HomeAssistant.readable(it)}){
+                        val read=entities.getOrPut(layer.value){entities.size<24 && HomeAssistant.refresh(c,layer,manual)}
+                        if(!read)ok=false
+                    }
+                }
                 val places=locations(p)
                 val fresh=places.map { location ->
                     outcomes.getOrPut(location){
