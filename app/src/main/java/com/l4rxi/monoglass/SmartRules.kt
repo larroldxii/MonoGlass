@@ -40,7 +40,14 @@ object SmartRules{
                 val hex=accent?.let{String.format(java.util.Locale.ROOT,"#%06X",it and 0xffffff)}?:if(dark)"#FFFFFF" else "#D0D0D0"
                 QuickStyles.color(p,hex)
             }
-            "Album artwork"->AdvancedElements.artworkColor(Music.art(Music.controller(c)))?.let{QuickStyles.color(p,it)}?:p
+            "Album artwork"->AdvancedElements.artworkColor(Music.art(Music.controller(c,p.kit.player)))?.let{accent->
+                val tinted=QuickStyles.color(p,accent).copy(glowColor=accent)
+                if(p.glassStyle!="Gradient")tinted else {
+                    val color=android.graphics.Color.parseColor(accent)
+                    val dark=android.graphics.Color.rgb(android.graphics.Color.red(color)/3,android.graphics.Color.green(color)/3,android.graphics.Color.blue(color)/3)
+                    tinted.copy(gradientStart=String.format(java.util.Locale.ROOT,"#%06X",dark and 0xffffff))
+                }
+            }?:p
             "Scheduled design"->if(scheduled&&rule.alternate!=p.id)Store(c).presets().find{it.id==rule.alternate&&it.layers.none{l->l.kind in listOf("Checklist","Switch","HA control")}}?.copy(smart=SmartRule())?:p else p
             else->p
         }
