@@ -49,7 +49,8 @@ import androidx.compose.ui.window.DialogProperties
     var draft by remember(source){mutableStateOf(source)}
     var hint by remember{mutableStateOf("Try checklist rows and switches. Other taps show their action.")}
     val effective=remember(draft,simulate,tick){if(simulate)SmartRules.effective(context,draft) else draft}
-    val p=if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective
+    var expanded by rememberSaveable(source.id){mutableStateOf(false)}
+    val p=StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
     val ratio=when{
         source.wideAt>0 -> if(wide)2.2f else 1f
         sizeName=="Wide"->2.2f
@@ -66,7 +67,7 @@ import androidx.compose.ui.window.DialogProperties
                         FilterChip(selected=wide,onClick={wide=true},label={Text("Unfolded")})
                     }
                     if(source.smart.mode!="Off")FilterChip(selected=simulate,onClick={simulate=!simulate},label={Text("Smart appearance")})
-                    TextButton(onClick={draft=source;hint="Preview reset"}){Text("Reset")}
+                    TextButton(onClick={draft=source;expanded=false;hint="Preview reset"}){Text("Reset")}
                     Button(onClick=close){Text("Done")}
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
@@ -90,7 +91,10 @@ import androidx.compose.ui.window.DialogProperties
                                     val action=if(l.kind=="Switch")"switch:"+l.id else "task:"+l.id+":"+index
                                     val next=WidgetInteraction.applyTap(draft,action)
                                     if(next!=null){draft=next;hint="Preview only · "+l.kind+" updated"}else hint="No active row"
-                                }else hint="Tap action · "+l.action+when(l.action){
+                                }else if(l.action=="Toggle details"){
+                    expanded=!expanded
+                    hint=if(expanded)"Expanded" else "Collapsed"
+                }else hint="Tap action · "+l.action+when(l.action){
                                     "Open app"->" · "+l.app
                                     "Open settings"->" · "+l.option
                                     else->""
