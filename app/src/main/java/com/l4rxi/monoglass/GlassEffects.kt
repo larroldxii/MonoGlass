@@ -54,7 +54,7 @@ object GlassEffects {
             c.drawPath(p.finish.outline(shadowBounds,radius,scale),paint);paint.maskFilter=null;paint.style=Paint.Style.FILL
         }
         if(p.edgeGlow>0){
-            val color=Color.parseColor(p.glowColor);paint.style=Paint.Style.STROKE
+            val color=Color.parseColor(BlackStyle.tone(p.glowColor));paint.style=Paint.Style.STROKE
             paint.color=color;paint.alpha=p.edgeGlow*145/100
             paint.strokeWidth=max(1f,scale*4f)
             paint.maskFilter=BlurMaskFilter(max(1f,scale*4f),BlurMaskFilter.Blur.NORMAL)
