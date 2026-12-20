@@ -51,6 +51,31 @@ import kotlin.math.roundToInt
         Text(title+" · "+value+"%",fontSize=13.sp)
         Slider(value.toFloat(),{edit(apply(it.roundToInt()))},valueRange=0f..100f)
     }
+    FilterChip(selected=p.finish.corners.isNotEmpty(),onClick={
+        change(p.copy(finish=p.finish.copy(corners=if(p.finish.corners.isEmpty())List(4){p.radius}else emptyList())))
+    },label={Text("Individual corners")},modifier=Modifier.testTag("corners"))
+    if(p.finish.corners.size==4){
+        listOf("Top left","Top right","Bottom right","Bottom left").forEachIndexed{i,title->
+            Text(title+" · "+p.finish.corners[i]+" dp")
+            Slider(p.finish.corners[i].toFloat(),{v->
+                val next=live.finish.corners.toMutableList()
+                if(next.size==4){next[i]=v.roundToInt();edit(live.copy(finish=live.finish.copy(corners=next)))}
+            },valueRange=0f..40f)
+        }
+    }
+    FilterChip(selected=p.glassStyle=="Gradient",onClick={change(p.copy(glassStyle=if(p.glassStyle=="Gradient")"Glass" else "Gradient"))},label={Text("Gradient fade")})
+    if(p.glassStyle=="Gradient"){
+        adjust("Start opacity",p.finish.start){live.copy(finish=live.finish.copy(start=it))}
+        adjust("End opacity",p.finish.end){live.copy(finish=live.finish.copy(end=it))}
+    }
+    if(p.type=="Photo"){
+        Text("Photo zoom · "+p.finish.zoom+"%")
+        Slider(p.finish.zoom.toFloat(),{edit(live.copy(finish=live.finish.copy(zoom=it.roundToInt())))},valueRange=100f..250f)
+        Text("Horizontal position")
+        Slider(p.finish.x.toFloat(),{edit(live.copy(finish=live.finish.copy(x=it.roundToInt())))},valueRange=-100f..100f)
+        Text("Vertical position")
+        Slider(p.finish.y.toFloat(),{edit(live.copy(finish=live.finish.copy(y=it.roundToInt())))},valueRange=-100f..100f)
+    }
     if(p.glassStyle!="Clear"){
         adjust("Reflection",p.highlight){live.copy(highlight=it)}
         adjust("Depth",p.innerShade){live.copy(innerShade=it)}

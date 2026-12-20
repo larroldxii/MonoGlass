@@ -106,7 +106,9 @@ open class MainActivity:ComponentActivity(){
             lifecycle.addObserver(observer)
             onDispose{lifecycle.removeObserver(observer)}
         }
-        fun save(){store.save(draft);preferences.record(draft.id);store.clearUnfinished(draft.id);unfinished=store.unfinished(); saved=store.presets(); if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){val previous=store.widget(widgetId)
+        fun save(){
+            if(!configuring && widgetId>0)draft=DesignSets.reconcile(history.original,draft,store.widget(widgetId))
+            store.save(draft);preferences.record(draft.id);store.clearUnfinished(draft.id);unfinished=store.unfinished(); saved=store.presets(); if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){val previous=store.widget(widgetId)
                 val rendered=runCatching{
                     check(AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider==ComponentName(this,GlassWidget::class.java))
                     store.bind(widgetId,draft)
@@ -144,7 +146,7 @@ open class MainActivity:ComponentActivity(){
                     val result=runCatching{withContext(Dispatchers.IO){
                         val ids=items.map{it.id}.toSet()
                         val pack=items.map{p->StudioArchive.shareCopy(p).copy(folder=p.folder,kit=p.kit.copy(pages=p.kit.pages.filter{it in ids}),
-                            smart=if(p.smart.mode=="Scheduled design" && p.smart.alternate !in ids)SmartRule() else p.smart)}
+                            smart=p.smart.remap(ids.associateWith{it}))}
                         StudioArchive.write(this@MainActivity,uri,pack,previews=true)
                     }}
                     busy=false;notice=if(result.isSuccess)"Widget pack saved" else "Could not save pack. Check storage and archive size."
@@ -247,6 +249,10 @@ open class MainActivity:ComponentActivity(){
                 }
                 if(page=="Library"){
                     Row(verticalAlignment=Alignment.CenterVertically){Text("My widgets",fontSize=21.sp,modifier=Modifier.weight(1f).testTag("library_page"));TextButton(onClick={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Text("JSON")};TextButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))}){Text("Import")}}
+                    CollectionBuilder(saved){copies,folder->
+                        store.merge(copies);Vault.changed(this@MainActivity);saved=store.presets();folderFilter=folder
+                        notice="Collection saved. Export this folder as a pack."
+                    }
                     val folders=saved.map{it.folder}.distinct().sorted()
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=folderFilter==null,onClick={folderFilter=null},label={Text("All")});folders.forEach{f->FilterChip(selected=folderFilter==f,onClick={folderFilter=f},label={Text(f.ifBlank{"Unfiled"})})}}
                     val visible=saved.filter{folderFilter==null||it.folder==folderFilter}
@@ -344,6 +350,7 @@ open class MainActivity:ComponentActivity(){
         }
         }
             }
+            if(editing)RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}
             StudioNavigation(selected=if(settingsOpen)"Settings" else if(editing)"Editor" else libraryTab,onNavigate={navigate(it)})
         }
         if(tutorial)AlertDialog(onDismissRequest={tutorial=false;store.seenTutorial()},title={Text("Welcome to MonoGlass")},text={Text("1. Explore a ready-made design.\n\n2. Choose a look, color and content.\n\n3. Tap Add to home screen and confirm.\n\nUse Advanced only when you want to edit individual layers.")},confirmButton={TextButton(onClick={tutorial=false;store.seenTutorial()}){Text("Get started")}})
@@ -361,11 +368,11 @@ private fun newPreset(t:String)=if(t=="Weather")Preset(name="Black weather",type
 private fun symbol(t:String)=when(t){"Clock"->"◷";"Photo"->"▧";"Apps","App grid"->"▦";"Music"->"♫";"Weather"->"☁";"Battery"->"▰";"Custom"->"⊞";else->"Aa"}
 @Composable private fun Setting(label:String,value:Int,range:IntRange,unit:String,onChange:(Int)->Unit){Column{Row(Modifier.fillMaxWidth()){Text(label,modifier=Modifier.weight(1f));Text("$value$unit",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)};Slider(value=value.toFloat(),onValueChange={onChange(it.toInt())},valueRange=range.first.toFloat()..range.last.toFloat())}}
 @Composable private fun Toggle(label:String,checked:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,modifier=Modifier.weight(1f));Switch(checked,onChange)}}
-@Composable internal fun Preview(p:Preset,previewSize:String){val c=LocalContext.current;val foreground=foregroundPreview();val color=Color(android.graphics.Color.parseColor(p.color));val shape=RoundedCornerShape(p.radius.dp);var time by remember{mutableStateOf(java.util.Date())};LaunchedEffect(foreground,p.type){if(foreground&&p.type in listOf("Clock","Music","Battery","Weather"))while(true){time=java.util.Date();delay(if(p.type=="Clock"||p.type=="Music")1000L else 5000L)}};val bitmap=remember(p.photo){if(p.photo.isNotBlank())CanvasArt.localImage(c,p.photo)else null}; val ctrl=remember(time,p.type){if(p.type=="Music")Music.controller(c) else null}; val music=ctrl?.metadata;val art=remember(music){Music.art(ctrl)}; val height=when(previewSize){"Small"->112;"Wide"->145;"Large"->300;else->200};val targetWidth=when(previewSize){"Small"->112;"Wide"->320;"Large"->300;else->300};val align=when(p.alignment){"Center"->Alignment.CenterHorizontally;"Right"->Alignment.End;else->Alignment.Start}
+@Composable internal fun Preview(p:Preset,previewSize:String){val c=LocalContext.current;val foreground=foregroundPreview();val color=Color(android.graphics.Color.parseColor(p.color));val shape=with(p.finish.corners.ifEmpty{List(4){p.radius}}){RoundedCornerShape(get(0).dp,get(1).dp,get(2).dp,get(3).dp)};var time by remember{mutableStateOf(java.util.Date())};LaunchedEffect(foreground,p.type){if(foreground&&p.type in listOf("Clock","Music","Battery","Weather"))while(true){time=java.util.Date();delay(if(p.type=="Clock"||p.type=="Music")1000L else 5000L)}};val bitmap=remember(p.photo,p.finish,p.radius,previewSize){if(p.photo.isNotBlank())GlassArt.photo(c,p,if(previewSize=="Small")168 else if(previewSize=="Wide")480 else 450,when(previewSize){"Small"->168;"Wide"->218;"Large"->450;else->300},1.5f)else null}; val ctrl=remember(time,p.type){if(p.type=="Music")Music.controller(c) else null}; val music=ctrl?.metadata;val art=remember(music){Music.art(ctrl)}; val height=when(previewSize){"Small"->112;"Wide"->145;"Large"->300;else->200};val targetWidth=when(previewSize){"Small"->112;"Wide"->320;"Large"->300;else->300};val align=when(p.alignment){"Center"->Alignment.CenterHorizontally;"Right"->Alignment.End;else->Alignment.Start}
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("live_preview_"+previewSize).height((height+32).dp).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xFF777780),Color(0xFF24242A),Color(0xFFA8A8AB),Color(0xFF16161B)))).padding(16.dp),contentAlignment=Alignment.Center){
         val width=minOf(maxWidth,targetWidth.dp)
         val scale=width.value / targetWidth
-        val background=remember(p.color,p.opacity,p.radius,p.border,p.borderWidth,p.glassStyle,p.gradientStart,p.gradientEnd,p.gradientAngle,p.highlight,p.frost,p.innerShade,p.edgeGlow,p.glowColor,targetWidth,height){
+        val background=remember(p.color,p.opacity,p.radius,p.border,p.borderWidth,p.glassStyle,p.gradientStart,p.gradientEnd,p.gradientAngle,p.highlight,p.frost,p.innerShade,p.edgeGlow,p.glowColor,p.finish,targetWidth,height){
             WidgetImages.background((targetWidth*1.5f).toInt(),(height*1.5f).toInt(),1.5f,p)
         }
         Box(Modifier.requiredSize(targetWidth.dp,height.dp).graphicsLayer{scaleX=scale;scaleY=scale}.clip(shape)){

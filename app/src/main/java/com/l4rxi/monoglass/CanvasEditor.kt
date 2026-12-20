@@ -458,6 +458,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(active.kind!="Analog clock"&&active.kind!="Clock"&&active.kind!="Date"){Row(verticalAlignment=Alignment.CenterVertically){Text("Color from album artwork",Modifier.weight(1f));Switch(active.accent,{edit(active.copy(accent=it))})}}
         if(active.kind !in listOf("Clock","Date","Analog clock","World clock","Checklist","Switch")){LayerSlider("Rotation · degrees",active.rotation,-180..180,!active.locked,{replace(active.copy(rotation=it))},{checkpoint()});if(active.action!="None"&&active.rotation!=0)Text("Tap area remains rectangular and unrotated.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)}
         if(active.kind !in listOf("Clock","Date","Analog clock","Calendar","Ring","Progress","Music bars","Photo","Album art","Slideshow","GIF","Icon","App shortcut")){
+            if(active.kind!="Shape")LayerSlider("Letter spacing",active.tracking,-5..30,true,{replace(active.copy(tracking=it))},{checkpoint()})
+            if(active.shadow>0)LayerSlider("Shadow horizontal",active.shadowX,-24..24,true,{replace(active.copy(shadowX=it))},{checkpoint()})
+            if(active.glow>0 && active.kind!="Shape")Options(listOf("Match","#FFFFFF","#9BFBD9","#E5BCFF","#FFC58D"),active.glowInk.ifBlank{"Match"}){edit(active.copy(glowInk=if(it=="Match")"" else it))}
             LayerSlider("Shadow",active.shadow,0..24,true,{replace(active.copy(shadow=it))},{checkpoint()})
             if(active.shadow>0)LayerSlider("Shadow offset",active.shadowY,-24..24,true,{replace(active.copy(shadowY=it))},{checkpoint()})
             LayerSlider("Glow",active.glow,0..24,true,{replace(active.copy(glow=it))},{checkpoint()})

@@ -46,6 +46,7 @@ object StudioDiagnostics {
     }
     fun install(c:Context){
         if(!installed.compareAndSet(false,true))return
+        DeviceChanges.install(c.applicationContext)
         val app=c.applicationContext;val previous=Thread.getDefaultUncaughtExceptionHandler()
         app.registerComponentCallbacks(object:android.content.ComponentCallbacks2{
             override fun onConfigurationChanged(newConfig:android.content.res.Configuration){}

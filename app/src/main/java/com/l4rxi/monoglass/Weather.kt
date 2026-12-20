@@ -43,6 +43,7 @@ object Weather {
         try{val wm=WorkManager.getInstance(c);wm.enqueueUniqueWork("monoglass-refresh-now",ExistingWorkPolicy.KEEP,OneTimeWorkRequestBuilder<WidgetRefreshWorker>().build());schedule(c)}finally{done?.invoke()}
     }
     fun schedule(c:Context){
+        DeviceChanges.install(c.applicationContext)
         val wm=WorkManager.getInstance(c)
         val store=Store(c)
         if(GlassWidget.ids(c).none{id->store.widget(id)?.let{WidgetHealth.periodic(it)}==true}){wm.cancelUniqueWork("monoglass-periodic");return}

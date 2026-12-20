@@ -18,8 +18,10 @@ import androidx.compose.ui.unit.sp
     Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Automatically change this widget",fontWeight=FontWeight.SemiBold)
         val labels=SmartRule.modes
-        labels.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{m->FilterChip(selected=rule.mode==m,onClick={onChange(p.copy(smart=rule.copy(mode=m)))},label={Text(m)},modifier=Modifier.weight(1f))};repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
-        if(rule.mode in listOf("Time range","Scheduled design","Day and night")){
+        labels.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{m->FilterChip(selected=rule.mode==m,onClick={onChange(p.copy(smart=if(m=="Home / work / night" && rule.mode!=m)rule.copy(mode=m,start=9,end=17) else rule.copy(mode=m)))},label={Text(m)},modifier=Modifier.weight(1f))};repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
+        val profiles=rule.mode=="Home / work / night"
+        if(profiles)Text("Home uses this widget. Set weekday work hours below. Night takes priority every day.")
+        if(profiles || rule.mode in listOf("Time range","Scheduled design","Day and night")){
             Text("Start hour: "+rule.start.toString().padStart(2,'0')+":00")
             Slider(value=rule.start.toFloat(),onValueChange={onChange(p.copy(smart=rule.copy(start=it.toInt())))},valueRange=0f..23f,steps=22)
             Text("End hour: "+rule.end.toString().padStart(2,'0')+":00")
@@ -34,13 +36,27 @@ import androidx.compose.ui.unit.sp
         }
         if(rule.mode=="Low battery"){Text("At or below "+rule.threshold+"%");Slider(value=rule.threshold.toFloat(),onValueChange={onChange(p.copy(smart=rule.copy(threshold=it.toInt())))},valueRange=5f..100f)}
         if(rule.mode in listOf("Time range","Low battery"))Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){QuickStyles.names.forEach{s->FilterChip(selected=rule.style==s,onClick={onChange(p.copy(smart=rule.copy(style=s)))},label={Text(s)})}}
-        if(rule.mode=="Scheduled design"){
+        if(rule.mode in SmartRule.switches){
             val items=remember(p.id){Store(context).presets().filter{it.id!=p.id&&it.layers.none{l->l.kind in listOf("Checklist","Switch","HA control")}}}
-            Text("Switch to a saved design during this time")
+            Text(when(rule.mode){
+                "Headphones"->"While a wired, USB or Bluetooth audio output is connected"
+                "Charging"->"While the battery is charging"
+                "Playing music"->"While playing · select a saved music widget"
+                "Home / work / night"->"Work design"
+                else->"Switch to a saved design during this time"
+            })
             if(items.isEmpty())Text("Save another design first. Checklists, switches and smart-home controls cannot be alternate designs.",fontSize=12.sp)
             items.forEach{s->FilterChip(selected=rule.alternate==s.id,onClick={onChange(p.copy(smart=rule.copy(alternate=s.id)))},label={Text(s.name)})}
+            if(profiles){
+                Text("Night starts · "+rule.nightStart+":00")
+                Slider(rule.nightStart.toFloat(),{onChange(p.copy(smart=rule.copy(nightStart=it.toInt())))},valueRange=0f..23f,steps=22)
+                Text("Night ends · "+rule.nightEnd+":00")
+                Slider(rule.nightEnd.toFloat(),{onChange(p.copy(smart=rule.copy(nightEnd=it.toInt())))},valueRange=0f..23f,steps=22)
+                Text("Night design")
+                items.forEach{s->FilterChip(selected=rule.night==s.id,onClick={onChange(p.copy(smart=rule.copy(night=s.id)))},label={Text(s.name)})}
+            }
         }
-        if(rule.mode=="Album artwork")TextButton(onClick={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Enable music access")}
+        if(rule.mode=="Album artwork" || rule.mode=="Playing music")TextButton(onClick={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Enable music access")}
         Text("Rules change the installed widget on periodic refresh (roughly every 15 minutes, sometimes later). The editor keeps the original design.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
     }}
 }

@@ -576,16 +576,55 @@ class StudioNavigationTest {
         check(page("Interval")==2 && page("Playing")==1 && page("Day / night")==1 && page("Low battery")==1)
         check(StackEngine.index(Kit(mode="Interval"),3,5000,4000,2,10,false,80)==2)
     }
+    @Test fun liveReconcileAppearanceAndRules(){
+        val original=Preset(type="Custom",layers=listOf(CanvasLayer.create("Switch")))
+        val latest=original.copy(layers=listOf(original.layers.first().copy(value="On")))
+        val draft=original.copy(opacity=33)
+        val merged=DesignSets.reconcile(original,draft,latest)
+        check(merged.opacity==33 && merged.layers.first().value=="On")
+        check(DesignSets.reconcile(original,latest,original)==latest)
+        val rule=SmartRule(mode="Home / work / night",start=9,end=17,alternate="desk",night="rest")
+        check(SmartRules.profile(rule,12,1)=="desk" && SmartRules.profile(rule,12,6)=="")
+        check(SmartRules.profile(rule,1,6)=="rest" && SmartRules.profile(rule,22,2)=="rest")
+        val p=original.copy(smart=rule,glassStyle="Gradient",opacity=100,borderWidth=0,gradientAngle=0,
+            finish=GlassFinish(listOf(32,0,0,0),100,0),layers=listOf(CanvasLayer.create("Text").copy(tracking=12,shadowX=4,glowInk="#FFFFFF")))
+        val restored=Preset.parse(p.json())
+        check(restored.finish==p.finish && restored.smart==rule && restored.layers.first().tracking==12)
+        val b=GlassArt.background(200,100,1f,restored)
+        check(android.graphics.Color.alpha(b.getPixel(10,50))>android.graphics.Color.alpha(b.getPixel(180,50)))
+        check(android.graphics.Color.alpha(b.getPixel(3,3))==0)
+        check(WidgetImages.background(200,100,1f,p)!==WidgetImages.background(200,100,1f,p.copy(finish=GlassFinish())))
+        check(StudioArchive.shareCopy(p).smart.night.isBlank())
+    }
+
+    @Test fun versionSavedAndRevertedInEditor(){
+        navigate("Create")
+        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("versions")
+        compose.onNodeWithTag("versions").performClick()
+        compose.onNodeWithTag("snapshot").performScrollTo().performClick()
+        compose.onNodeWithText("Version saved").assertExists()
+        compose.onNodeWithText("Done").performClick()
+        val field=compose.onNodeWithTag("preset_name")
+        field.performScrollTo().performTextReplacement("Temporary")
+        compose.onNodeWithText("Revert edits").performClick()
+        field.performScrollTo().assert(hasText("Black clock"))
+    }
+
     @Test fun packRemapsPagesAndBacksUpHistory(){
         val c=compose.activity.applicationContext
         val a=MusicDeck.designs.first().build()
-        val b=StudioLibrary.designs.first().build().copy(kit=Kit(pages=listOf(a.id)))
+        val b=StudioLibrary.designs.first().build().copy(kit=Kit(pages=listOf(a.id)),smart=SmartRule(mode="Home / work / night",alternate=a.id,night=a.id))
+        val copies=DesignSets.copies(listOf(a,b),"Dusk","Soft glow","#FFFFFF")
+        check(copies.first().id!=a.id && copies.last().smart.night==copies.first().id)
+        check(copies.all{it.folder=="Dusk" && it.edgeGlow==40} && copies.last().kit.pages.single()==copies.first().id)
         val file=java.io.File.createTempFile("roundtrip",".zip",c.cacheDir)
         try{
             file.outputStream().use{StudioArchive.write(c,it,listOf(a,b),previews=true)}
             java.util.zip.ZipFile(file).use{check(it.getEntry("previews/0.png")!=null)}
             val loaded=StudioArchive.read(c,android.net.Uri.fromFile(file)).presets
             check(loaded.first().id!=a.id && loaded.last().kit.pages.single()==loaded.first().id)
+            check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
     @Test fun renderAllGalleryDesignsInsideWidgetHost(){
@@ -833,6 +872,9 @@ class StudioNavigationTest {
                     }
                     awaitRow("[x] Repair trial")
                     instrumentation.waitForIdleSync()
+                    val saved=checkNotNull(store.widget(newId))
+                    GlassWidget.preview(c,newId,saved.copy(opacity=15))
+                    check(store.widget(newId)==saved)
                     check(WidgetHealth.repair(c,newId))
                     check(Store(c).widget(newId)?.layers?.first()?.value=="On")
                     tap("Repaired checklist"){it=="Completed, Repair trial"}
