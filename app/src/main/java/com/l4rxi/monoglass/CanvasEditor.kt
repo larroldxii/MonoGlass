@@ -455,12 +455,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         FormulaPanel(active){replace(it)}
         TextButton(onClick={styleOpen=!styleOpen}){Text(if(styleOpen)"▾ Colors, text and effects" else "› Colors, text and effects")}
         if(styleOpen){
-        if(active.kind!="Analog clock"&&active.kind!="Clock"&&active.kind!="Date"){Row(verticalAlignment=Alignment.CenterVertically){Text("Color from album artwork",Modifier.weight(1f));Switch(active.accent,{edit(active.copy(accent=it))})}}
         if(active.kind !in listOf("Clock","Date","Analog clock","World clock","Checklist","Switch")){LayerSlider("Rotation · degrees",active.rotation,-180..180,!active.locked,{replace(active.copy(rotation=it))},{checkpoint()});if(active.action!="None"&&active.rotation!=0)Text("Tap area remains rectangular and unrotated.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)}
         if(active.kind !in listOf("Clock","Date","Analog clock","Calendar","Ring","Progress","Music bars","Photo","Album art","Slideshow","GIF","Icon","App shortcut")){
             if(active.kind!="Shape")LayerSlider("Letter spacing",active.tracking,-5..30,true,{replace(active.copy(tracking=it))},{checkpoint()})
             if(active.shadow>0)LayerSlider("Shadow horizontal",active.shadowX,-24..24,true,{replace(active.copy(shadowX=it))},{checkpoint()})
-            if(active.glow>0 && active.kind!="Shape")Options(listOf("Match","#FFFFFF","#9BFBD9","#E5BCFF","#FFC58D"),active.glowInk.ifBlank{"Match"}){edit(active.copy(glowInk=if(it=="Match")"" else it))}
+            if(active.glow>0 && active.kind!="Shape")Options(listOf("Match")+BlackStyle.ink,active.glowInk.ifBlank{"Match"}){edit(active.copy(glowInk=if(it=="Match")"" else it))}
             LayerSlider("Shadow",active.shadow,0..24,true,{replace(active.copy(shadow=it))},{checkpoint()})
             if(active.shadow>0)LayerSlider("Shadow offset",active.shadowY,-24..24,true,{replace(active.copy(shadowY=it))},{checkpoint()})
             LayerSlider("Glow",active.glow,0..24,true,{replace(active.copy(glow=it))},{checkpoint()})
@@ -472,7 +471,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(active.kind=="Shape"){
             Text("Shape",fontWeight=FontWeight.Medium)
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle").forEach{t->FilterChip(selected=active.shapeStyle==t,onClick={edit(active.copy(shapeStyle=t))},label={Text(t)})}}
-            Row(verticalAlignment=Alignment.CenterVertically){Text("Gradient fill",Modifier.weight(1f));Switch(active.fillEnd.isNotEmpty(),{edit(active.copy(fillEnd=if(it)"#55555A" else ""))})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text("Gradient fill",Modifier.weight(1f));Switch(active.fillEnd.isNotEmpty(),{edit(active.copy(fillEnd=if(it)"#303030" else ""))})}
             if(active.fillEnd.isNotEmpty())LayerSlider("Fill angle",if(active.fillAngle<0)45 else active.fillAngle,0..360,true,{replace(active.copy(fillAngle=it))},{checkpoint()})
         if(active.fillEnd.isNotEmpty())HexInput("Gradient end",active.fillEnd){replace(active.copy(fillEnd=it))}
         }
@@ -492,9 +491,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         LayerSlider("Opacity",active.opacity,0..100,true,{replace(active.copy(opacity=it))},{checkpoint()})
         LayerSlider("Text size",active.size,8..100,true,{replace(active.copy(size=it))},{checkpoint()})
         LayerSlider("Corners",active.radius,0..50,true,{replace(active.copy(radius=it))},{checkpoint()})
-        var hex by remember(active.id,active.color){mutableStateOf(active.color)}
-        OutlinedTextField(hex,{hex=it.take(7);if(hex.matches(Regex("#[0-9a-fA-F]{6}")))replace(active.copy(color=hex))},label={Text("Color · #RRGGBB")},singleLine=true,modifier=Modifier.fillMaxWidth())
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("#FFFFFF","#B0B0B0","#353539","#000000","#8BA9D5","#E4BAA0").forEach{c->Box(Modifier.size(34.dp).background(Color(android.graphics.Color.parseColor(c)),RoundedCornerShape(8.dp)).border(1.dp,Color.Gray,RoundedCornerShape(8.dp)).clickable{edit(active.copy(color=c))})}}
+        Text(if(active.kind=="Shape")"Black fill" else "Text and icon brightness")
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){(if(active.kind=="Shape")BlackStyle.surfaces else BlackStyle.ink).forEach{c->Box(Modifier.size(34.dp).background(Color(android.graphics.Color.parseColor(c)),RoundedCornerShape(8.dp)).border(1.dp,Color.Gray,RoundedCornerShape(8.dp)).clickable{edit(active.copy(color=c))})}}
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=active.align==a,onClick={edit(active.copy(align=a))},label={Text(a)})}}
         if(active.kind!="Clock"&&active.kind!="Date"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Sans","Serif","Mono","Condensed").forEach{f->FilterChip(selected=active.font==f,onClick={edit(active.copy(font=f,fontFile=""))},label={Text(f)})}};Row(verticalAlignment=Alignment.CenterVertically){Text("Bold",Modifier.weight(1f));Switch(if(active.weight>0)active.weight>=600 else active.bold,{edit(active.copy(bold=it,weight=0))})}}
         if(active.kind in listOf("Text","Button","Switch","Checklist","Track title","Artist","Battery","Weather","Countdown","Settings shortcut","System info","Screen time","Network")){
@@ -550,8 +548,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Glass","Solid","Clear","Gradient").forEach{t->FilterChip(selected=p.glassStyle==t,onClick={changed(current.copy(glassStyle=t))},label={Text(t)})}}
         if(p.glassStyle=="Gradient"){
-            HexInput("Gradient start",p.gradientStart){changed(current.copy(gradientStart=it))}
-            HexInput("Gradient end",p.gradientEnd){changed(current.copy(gradientEnd=it))}
+            Text("Set the black fade in Glass preview.")
             LayerSlider("Gradient angle",p.gradientAngle,0..360,true,{changed(current.copy(gradientAngle=it))},{})
         }
         GlassControls(p){changed(it)}
@@ -660,7 +657,11 @@ private fun snapAxis(delta:Float,start:Float,end:Float,divisions:Int,nearby:List
     Column{Row(Modifier.fillMaxWidth()){Text(label,Modifier.weight(1f));Text(value.toString(),color=MaterialTheme.colorScheme.secondary)};Slider(value=value.toFloat().coerceIn(range.first.toFloat(),range.last.toFloat()),onValueChange={if(!editing){onStart();editing=true};onChange(it.roundToInt())},onValueChangeFinished={editing=false},enabled=enabled,valueRange=range.first.toFloat()..range.last.toFloat())}
 }
 
-@Composable private fun HexInput(label:String,value:String,onChange:(String)->Unit){var input by remember(value){mutableStateOf(value)};OutlinedTextField(input,{input=it.take(7);if(input.matches(Regex("#[0-9a-fA-F]{6}")))onChange(input)},label={Text(label+" · #RRGGBB")},singleLine=true,modifier=Modifier.fillMaxWidth())}
+@Composable private fun HexInput(label:String,value:String,onChange:(String)->Unit){
+    Text(label)
+    val surface=label=="Gradient end"
+    Options(if(surface)BlackStyle.surfaces else BlackStyle.ink,BlackStyle.tone(value,surface),onChange)
+}
 
 @Composable internal fun InteractiveFields(layer:CanvasLayer,update:(CanvasLayer)->Unit){
     if(layer.kind=="Button"){
