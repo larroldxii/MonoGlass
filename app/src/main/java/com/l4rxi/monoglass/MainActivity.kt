@@ -287,6 +287,7 @@ open class MainActivity:ComponentActivity(){
                     UpdatePanel()
                     Text("Studio theme",fontSize=21.sp,fontWeight=FontWeight.Medium)
                     TextButton(onClick={tutorial=true}){Text("Getting started")}
+                    LockPreview(Preset(),settings=true)
                     OutlinedButton(onClick={healthOpen=true},modifier=Modifier.fillMaxWidth().testTag("open_health")){Text("Widget health")}
                     PlayerPanel()
                     RecoveryPanel{saved=store.presets();folderFilter=null}
