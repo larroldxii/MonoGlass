@@ -63,7 +63,7 @@ import java.io.File
     FilterChip(selected=l.linked,onClick={update(l.copy(linked=!l.linked))},label={Text("Use shared color and font")})
     OutlinedTextField(l.condition,{update(l.copy(condition=it.take(120)))},label={Text("Show when · battery <= 20")},modifier=Modifier.fillMaxWidth())
     if(l.kind in listOf("Shape","Progress","Ring"))OutlinedTextField(l.meter,{update(l.copy(meter=it.take(120)))},label={Text("Fill % · 100 - storage")},modifier=Modifier.fillMaxWidth())
-    Text("Use battery, storage, ram, playing, progress, hour, minute or your own variables. Text accepts {network}, {remaining}, {battery}% and {ram:1}%. Blank conditions always show. Invalid conditions hide the layer.",fontSize=12.sp)
+    Text("Use battery, storage, ram, playing, progress, hour, minute or your own variables. Text accepts {network}, {elapsed}, {remaining}, {battery}% and {ram:1}%. Blank conditions always show. Invalid conditions hide the layer.",fontSize=12.sp)
 }
 
 @Composable internal fun PlayerPanel(){

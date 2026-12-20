@@ -26,7 +26,7 @@ internal object WidgetHealth {
         p.type=="Custom" && p.layers.any{l-> !l.hidden && (l.daily() || l.kind in dynamic || l.accent || l.kind=="Progress" ||
             l.condition.isNotBlank() || l.meter.isNotBlank() || Expressions.token.containsMatchIn(l.value))}
     fun musicExpression(p:Preset):Boolean{
-        fun uses(s:String)=s.contains("playing")||s.contains("progress")||s.contains("remaining")
+        fun uses(s:String)=s.contains("playing")||s.contains("progress")||s.contains("remaining")||s.contains("elapsed")
         return uses(p.kit.vars)||p.layers.any{!it.hidden && (uses(it.condition)||uses(it.meter)||uses(it.value))}
     }
     fun onMediaChange(root:Preset,visible:Preset)=
@@ -44,7 +44,7 @@ internal object WidgetHealth {
         }
     }
     fun mediaLayer(l:CanvasLayer)=!l.hidden && (l.accent ||
-        l.kind in mediaKinds || l.kind=="Progress" && l.meter.isBlank() || l.kind=="Ring" && l.option=="Music" && l.meter.isBlank())
+        l.action in PlayerTools.modes || l.action in setOf("Previous","Next","Play / pause","Back 10s","Forward 10s") || l.kind in mediaKinds || l.kind=="Progress" && l.meter.isBlank() || l.kind=="Ring" && l.option=="Music" && l.meter.isBlank())
     private val mediaKinds=setOf("Artist","Album art","Track title","Music bars","Play / pause")
     fun media(p:Preset)=p.smart.mode=="Playing music" || p.type=="Music" || p.smart.mode=="Album artwork" || p.layers.any(::mediaLayer)
     // Recreate the launcher views and their PendingIntents without replacing the binding
@@ -128,12 +128,20 @@ private fun stamp(time:Long)=if(time<=0L)"None yet" else
                     issues.forEach{Text(it,color=MaterialTheme.colorScheme.error)}
                     Text("Last update · "+stamp(last),style=MaterialTheme.typography.bodySmall)
                     Weather.oldest(c,p)?.let{Text("Weather data · "+stamp(it),style=MaterialTheme.typography.bodySmall)}
-                    if(WidgetHealth.media(p)){
+                    if(p.layers.any{!it.hidden && it.action in PlayerTools.timers} && !PlayerTools.hasClock(c))
+                        Text("Timer buttons need a Clock app that accepts timers.")
+                    if(WidgetHealth.media(p) || WidgetHealth.musicExpression(p)){
                         val enabled=Settings.Secure.getString(c.contentResolver,"enabled_notification_listeners")
                             .orEmpty().split(':').any{ComponentName.unflattenFromString(it)==ComponentName(c,MusicListener::class.java)}
                         if(!enabled)Text("Notification access is off. Playback controls and album art need this permission.")
                         if(!enabled)OutlinedButton(onClick={launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Allow music notification access")}
                         else if(Music.controller(c,p.kit.player)==null)Text(if(p.kit.player=="Auto")"No active music session. Start playback in your music app." else "Start playback in "+p.kit.player+" or select Auto in the editor.")
+                    }
+                    if(p.layers.any{!it.hidden && it.action in PlayerTools.modes}){
+                        Music.controller(c,p.kit.player)?.let{ctrl->
+                            val missing=p.layers.filterNot{it.hidden}.map{it.action}.distinct().filter{it in PlayerTools.modes && !PlayerTools.available(ctrl,it)}
+                            if(missing.isNotEmpty())Text("Unavailable in this session · "+missing.joinToString())
+                        }
                     }
                     if(p.layers.any{!it.hidden && it.kind=="Agenda"} && c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)
                         OutlinedButton(onClick={launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+c.packageName)))}){Text("Allow calendar in Permissions")}

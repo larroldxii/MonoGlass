@@ -132,6 +132,9 @@ class WidgetActions: BroadcastReceiver(){
             val page=StackEngine.resolve(c,id,store.widget(id)?:return)
             val original=page.design
             if(SmartRules.effective(c,original).id!=original.id)return
+            val expanded=StackEngine.expanded(c,id,original)
+            val visible=Expressions.resolve(c,original).layers
+            if(visible.none{it.id==action.split(":").getOrNull(1) && WidgetInteraction.active(it,expanded)})return
             val updated=WidgetInteraction.applyTap(original,action)?:return
             if(page.index==0)store.bind(id,updated) else StackEngine.storeTap(c,id,original,updated)
             runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Interactive widget update failed",it)}
@@ -139,13 +142,28 @@ class WidgetActions: BroadcastReceiver(){
         }
         if(action=="weather"){if(id in GlassWidget.ids(c))Weather.refreshOne(c,id,true) else Weather.refreshAll(c);return};if(id !in GlassWidget.ids(c))return
         val page=StackEngine.resolve(c,id,Store(c).widget(id)?:return)
-        val target=SmartRules.effective(c,page.design).kit.player
+        if(action=="noClock"){
+            android.widget.Toast.makeText(c,"Install or enable a Clock app with timer support.",android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val design=SmartRules.effective(c,page.design)
+        val mode=if(action.startsWith("mode:")){
+            val expanded=StackEngine.expanded(c,id,design)
+            Expressions.resolve(c,design).layers.singleOrNull{
+                it.action in PlayerTools.modes && WidgetInteraction.active(it,expanded) &&
+                    action=="mode:"+design.id+":"+it.id+":"+it.action
+            }?.action?:return
+        }else null
+        val target=design.kit.player
         val controller=Music.controller(c,target)
         if(controller==null){
             android.widget.Toast.makeText(c,"Start music or check notification access in Widget health.",android.widget.Toast.LENGTH_SHORT).show()
             return
         }
-        controller.let{ ctrl->runCatching{when(action){
+        controller.let{ ctrl->runCatching{
+            if(mode!=null){
+                if(!PlayerTools.send(ctrl,mode))android.widget.Toast.makeText(c,"$mode is unavailable in this player session.",android.widget.Toast.LENGTH_SHORT).show()
+            }else when(action){
             "seekBack","seekForward"->{
                 val duration=ctrl.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
                 val state=ctrl.playbackState
@@ -173,7 +191,9 @@ object Music {
         return list.firstOrNull{it.packageName==favorite && it.playbackState?.state==PlaybackState.STATE_PLAYING}?:list.firstOrNull{it.playbackState?.state==PlaybackState.STATE_PLAYING}?:list.firstOrNull{it.packageName==favorite}?:list.firstOrNull()}}
 class MusicListener: NotificationListenerService(){
     private var controllers=emptyList<MediaController>();private val handler=android.os.Handler(android.os.Looper.getMainLooper())
+    private var queued=false
     private val mediaRender=Runnable{
+        queued=false
         val store=Store(this)
         GlassWidget.ids(this).forEach{id->
             val root=store.widget(id)?:return@forEach
@@ -184,7 +204,7 @@ class MusicListener: NotificationListenerService(){
             }.onFailure{StudioDiagnostics.record(this,"Music update failed",it)}
         }
     }
-    private fun queueMediaRender(){handler.removeCallbacks(mediaRender);handler.postDelayed(mediaRender,250);handler.removeCallbacks(tick);handler.postDelayed(tick,15000)}
+    private fun queueMediaRender(){if(!queued)queued=handler.postDelayed(mediaRender,250);handler.removeCallbacks(tick);handler.postDelayed(tick,15000)}
     private val callback=object:MediaController.Callback(){override fun onMetadataChanged(metadata:MediaMetadata?){queueMediaRender()};override fun onPlaybackStateChanged(state:PlaybackState?){queueMediaRender()}}
     private val listener=MediaSessionManager.OnActiveSessionsChangedListener{connect()}
     private val tick=object:Runnable{
@@ -215,7 +235,7 @@ class MusicListener: NotificationListenerService(){
     }
     private fun connect(){controllers.forEach{it.unregisterCallback(callback)};controllers=Music.sessions(this);controllers.forEach{it.registerCallback(callback,handler)};queueMediaRender()}
     override fun onListenerConnected(){runCatching{Music.manager(this).addOnActiveSessionsChangedListener(listener,ComponentName(this,MusicListener::class.java),handler)};connect();handler.removeCallbacks(tick);handler.postDelayed(tick,15000)}
-    override fun onListenerDisconnected(){handler.removeCallbacks(tick);handler.removeCallbacks(mediaRender);runCatching{Music.manager(this).removeOnActiveSessionsChangedListener(listener)};controllers.forEach{it.unregisterCallback(callback)};controllers=emptyList()}
+    override fun onListenerDisconnected(){queued=false;handler.removeCallbacks(tick);handler.removeCallbacks(mediaRender);runCatching{Music.manager(this).removeOnActiveSessionsChangedListener(listener)};controllers.forEach{it.unregisterCallback(callback)};controllers=emptyList()}
 }
 
 // The cache only holds immutable render outputs. RemoteViews may still own an evicted bitmap.
@@ -256,6 +276,8 @@ internal object WidgetInteraction {
     fun seek(position:Long,duration:Long,forward:Boolean)=
         (position+(if(forward)10000L else -10000L)).coerceIn(0L,duration.coerceAtLeast(0L))
 
+    fun active(layer:CanvasLayer,expanded:Boolean)=!layer.hidden &&
+        (layer.showWhen=="Always" || layer.showWhen==(if(expanded)"Expanded" else "Collapsed"))
     fun applyTap(p:Preset,action:String):Preset? {
         val parts=action.split(":")
         val id=parts.getOrNull(1)?:return null

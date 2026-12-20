@@ -413,6 +413,21 @@ class StudioNavigationTest {
         check(kotlin.math.abs(resized.width-.6f)<.0001f)
     }
 
+    @Test fun expandedControlsInflateAtBothWidths(){
+        compose.activityRule.scenario.onActivity{c->
+            val host=android.appwidget.AppWidgetHostView(c)
+            for(card in InteractiveCards.designs)for(width in listOf(240,440)){
+                val p=StudioParts.forWidth(card.build(),width,true)
+                val root=CanvasArt.views(c,-1,p,width,220).apply(c,host)
+                val layers=root.findViewById<android.view.ViewGroup>(R.id.custom_layers)
+                val names=(0 until layers.childCount).mapNotNull{
+                    layers.getChildAt(it).findViewById<android.view.View>(R.id.layer_hit)?.takeIf{it.hasOnClickListeners()}?.contentDescription?.toString()
+                }
+                val labels=if(card.category=="Hi-Fi")PlayerTools.modes else listOf("5 min","15 min","25 min")
+                check(names.containsAll(labels)){names.toString()}
+            }
+        }
+    }
     @Test fun checklistRowsAreSeparateLauncherTargets(){
         compose.activityRule.scenario.onActivity{c->
             val layer=CanvasLayer.create("Checklist").copy(value=(1..8).joinToString("\n"){"Task "+it})
@@ -467,6 +482,8 @@ class StudioNavigationTest {
         waitForTag("task_input")
         compose.onNodeWithTag("task_preview_1").performScrollTo().performClick()
         compose.onNodeWithTag("task_input").assert(hasText("[ ] First task\n[x] Second task"))
+        compose.onNodeWithTag("task_reset").performScrollTo().performClick()
+        compose.onNodeWithTag("task_input").assert(hasText("[ ] First task\n[ ] Second task"))
         add("Switch")
         waitForTag("local_switch")
         compose.onNodeWithTag("local_switch").performScrollTo().performClick().assertIsOn()

@@ -40,7 +40,7 @@ data class CanvasLayer(
     }
     companion object {
         val kinds=listOf("Text","Button","Switch","Shape","Photo","Clock","Date","Battery","Track title","Artist","Album art","Progress","Previous","Play / pause","Next","App shortcut","Icon","Analog clock","Calendar","Countdown","Ring","System info","Weather","Slideshow","HA control","GIF","Music bars","World clock","Agenda","Checklist","Screen time","Network","Settings shortcut","Photo collage")
-        val actions=listOf("None","Edit widget","Open app","Open URL","Previous","Play / pause","Next","Back 10s","Forward 10s","Refresh","Home Assistant","Open settings","Toggle details")
+        val actions=listOf("None","Edit widget","Open app","Open URL","Previous","Play / pause","Next","Back 10s","Forward 10s","Refresh","Home Assistant","Open settings","Toggle details")+PlayerTools.modes+PlayerTools.timers.keys
         fun create(kind:String)=CanvasLayer(kind=kind,label=kind,value=when(kind){"Text"->"Your text";"Button"->"Refresh";"Switch"->"Off";"Countdown"->java.time.LocalDate.now().plusDays(7).toString();"HA control"->"light.example";"Checklist"->"[ ] First task\n[ ] Second task";else->""},width=if(kind in listOf("Previous","Next","Play / pause","Album art","App shortcut","Icon","Analog clock","Ring")) .35f else .8f,height=when(kind){"Calendar","Agenda","Checklist","Photo collage"->.8f;"Photo","Shape","Album art","App shortcut","Icon","Analog clock","Ring","Slideshow","GIF","Music bars"->.45f;else->.20f},color=if(kind=="Shape")"#353539" else "#FFFFFF",action=when(kind){"Button"->"Refresh";"Previous","Next","Play / pause"->kind;"App shortcut"->"Open app";"HA control"->"Home Assistant";"Settings shortcut"->"Open settings";"Agenda"->"Open settings";"Weather","Slideshow"->"Refresh";else->"None"},option=when(kind){"Ring"->"Battery";"System info"->"RAM used";"Weather"->"Temperature";"HA control"->"Toggle light";"World clock"->"UTC";"Settings shortcut"->"Wi-Fi";"Agenda"->"Calendar";else->""})
         fun parse(j:JSONObject):CanvasLayer {
             fun f(key:String,default:Double)=j.optDouble(key,default).let{if(it.isFinite())it.toFloat()else default.toFloat()}
@@ -210,7 +210,7 @@ object CanvasArt {
                     for(i in 0 until bars){val phase=if(playing&&!nativeClock)animationMs/180.0 else 0.0;val h=r.height()*(.12f+.80f*kotlin.math.abs(kotlin.math.sin(i*1.71+phase)).toFloat());val bar=RectF(r.left+i*step+step*.14f,r.centerY()-h/2,r.left+(i+1)*step-step*.14f,r.centerY()+h/2);c.drawRoundRect(bar,step*.3f,step*.3f,paint)}
                 }
                 "Progress"->{val part=l.meter.toFloatOrNull()?:musicFraction?:0f
-                    if(l.option=="Tape")BlackDetails.tape(c,r,l,part)
+                    if(l.option=="Tape")BlackDetails.tape(c,r,l,part,if(nativeClock)0f else (animationMs%3600L)/10f)
                     else if(l.option=="Dots")BlackDetails.dots(c,r,l,part,tint(l))
                     else {
                     val half=min(r.height()/2,l.stroke*scale/2).coerceAtLeast(.5f);val bar=RectF(r.left,r.centerY()-half,r.right,r.centerY()+half)
@@ -260,7 +260,9 @@ object CanvasArt {
                 "Slideshow"->{val b=AdvancedElements.slide(ctx,l);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Add photos")}
                 "Button"->{
                     c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(paint).apply{alpha=l.opacity*40/100})
-                    text(ctx,c,r,l,scale,l.value.ifBlank{l.action})
+                    val label=l.value.ifBlank{l.action}
+                    val disabled=nativeClock && l.action in PlayerTools.modes && !PlayerTools.available(ctrl,l.action)
+                    text(ctx,c,r,if(disabled)l.copy(opacity=l.opacity/2) else l,scale,if(disabled)"$label —" else label)
                 }
                 "Switch"->{
                     val on=l.value=="On"
@@ -352,6 +354,8 @@ object CanvasArt {
             }
             if(analog&&android.os.Build.VERSION.SDK_INT>=31){val color=android.content.res.ColorStateList.valueOf(tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));child.setColorStateList(target,"setDialTintList",color);child.setColorStateList(target,"setHourHandTintList",color);child.setColorStateList(target,"setMinuteHandTintList",color)}
             val pending=if(previewOnly)null else if(l.kind=="Switch")WidgetActions.pending(ctx,id,"switch:"+l.id) else when(l.action){
+                in PlayerTools.timers->PlayerTools.timerAction(ctx,id,l)
+                in PlayerTools.modes->WidgetActions.pending(ctx,id,"mode:"+p.id+":"+l.id+":"+l.action)
                 "Back 10s"->WidgetActions.pending(ctx,id,"seekBack")
                 "Forward 10s"->WidgetActions.pending(ctx,id,"seekForward")
                 "Toggle details"->WidgetActions.pending(ctx,id,"details:"+p.id)

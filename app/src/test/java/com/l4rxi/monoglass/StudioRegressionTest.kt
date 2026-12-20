@@ -5,6 +5,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun interactiveDecksAndFocusRoundTrip(){
+        for(card in InteractiveCards.designs){
+            val p=Preset.parse(card.build().json())
+            for(width in listOf(240,440)){
+                val small=StudioParts.forWidth(p,width,false)
+                val large=StudioParts.forWidth(p,width,true)
+                for(layout in listOf(small,large)){
+                    assertEquals(1,layout.layers.count{it.action=="Toggle details"})
+                    assertTrue(layout.layers.all{it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                }
+                if(card.category=="Hi-Fi"){
+                    assertTrue(WidgetHealth.needsProgress(small))
+                    assertEquals(3,large.layers.count{it.action in PlayerTools.modes})
+                    assertFalse(small.layers.any{it.action in PlayerTools.modes})
+                    assertTrue(small.layers.any{it.value=="{elapsed}"})
+                    assertTrue(large.layers.any{it.action=="Play / pause"})
+                    assertEquals(width>=360,large.layers.any{it.option in listOf("Deck","Tape")})
+                }else{
+                    val habit=small.layers.single{it.daily()}
+                    assertFalse(WidgetInteraction.active(habit,true))
+                    assertTrue(WidgetInteraction.active(habit,false))
+                    assertEquals(listOf(5,15,25),large.layers.mapNotNull{PlayerTools.timers[it.action]})
+                }
+            }
+        }
+    }
+    @Test fun modesAndResetsAreConservative(){
+        assertTrue(PlayerTools.matches("Shuffle","player.action.TOGGLE_SHUFFLE","Mix"))
+        assertTrue(PlayerTools.matches("Repeat","mode","Repeat"))
+        assertFalse(PlayerTools.matches("Favorite","player.like","Remove from favorites"))
+        assertFalse(PlayerTools.matches("Favorite","dislike","Dislike"))
+        assertFalse(PlayerTools.matches("Repeat","repeat_playlist_later","More"))
+        val rows="[x] one\n\ntwo\n3\n4\n5\n6\n7\n8\n[x] extra"
+        assertEquals(rows.replace("[x] one","[ ] one"),UtilityElements.resetVisible(rows))
+    }
+
     @Test fun oldPresetDefaultsAreCompatible(){
         val p=Preset.parse(JSONObject("""{"name":"Old clock","type":"Clock"}"""))
         assertEquals("Clock",p.type);assertEquals("Glass",p.glassStyle)
