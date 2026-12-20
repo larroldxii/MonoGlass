@@ -67,6 +67,7 @@ internal object PhotoSoftener {
     private val results=object:android.util.LruCache<String,Bitmap>(2*1024*1024){
         override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
     }
+    fun clearCache()=results.evictAll()
     fun apply(src:Bitmap,amount:Int):Bitmap {
         if(amount<=0)return src
         val key="${src.generationId}/${src.width}/${src.height}/$amount"
