@@ -491,6 +491,36 @@ class StudioNavigationTest {
         check(PhotoSoftener.apply(photo,2).getPixel(12,8)!=photo.getPixel(12,8))
     }
 
+    @Test fun spacingSnappingAndGalleryCache(){
+        val a=CanvasLayer.create("Text").copy(x=.05f,width=.2f)
+        val b=CanvasLayer.create("Text").copy(x=.27f,width=.1f)
+        val c=CanvasLayer.create("Text").copy(x=.75f,width=.2f)
+        val layers=listOf(c,b,a)
+        val moved=checkNotNull(CanvasGeometry.distribute(layers,true))
+        check(kotlin.math.abs(moved.getValue(b.id).x-.45f)<.0001f)
+        check(CanvasGeometry.distribute(listOf(a,b.copy(locked=true),c),true)==null)
+        val vertical=layers.map{it.copy(y=it.x,height=it.width)}
+        check(kotlin.math.abs(CanvasGeometry.distribute(vertical,false)!!.getValue(b.id).y-.45f)<.0001f)
+        val delta=CanvasGeometry.moveAxis(.177f,.27f,.37f,10,listOf(a,c),true,.012f)
+        check(kotlin.math.abs(delta-.18f)<.0001f)
+        val p=Preset(type="Custom",layers=listOf(CanvasLayer.create("Progress").copy(meter="battery")))
+        check(!WidgetHealth.media(p) && !WidgetHealth.needsProgress(p))
+        val thumb=StudioThumbnails.get(compose.activity,"test-cover",p,false)
+        check(thumb.width==360 && thumb===StudioThumbnails.get(compose.activity,"test-cover",p,false))
+        val cover=android.graphics.Bitmap.createBitmap(320,160,android.graphics.Bitmap.Config.ARGB_8888)
+        val cached=WidgetImages.art(cover)
+        check(cached.width==144 && cached.height==72)
+        WidgetImages.art(thumb)
+        check(cached===WidgetImages.art(cover))
+        cover.eraseColor(android.graphics.Color.WHITE)
+        check(cached!==WidgetImages.art(cover))
+        val timeline=CanvasTimeline()
+        repeat(45){timeline.mark(p.copy(name=it.toString()) to false)}
+        check(timeline.past.size==40)
+        timeline.mark(timeline.past.last())
+        check(timeline.past.size==40 && timeline.past.first().first.name=="5")
+    }
+
     @Test fun trySwitchInFullscreenWithoutChangingDraft(){
         navigate("Create")
         compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
@@ -500,6 +530,7 @@ class StudioNavigationTest {
         compose.onNodeWithTag("local_switch").assertIsOff()
         compose.onNodeWithText("Preview").performClick()
         waitForTag("interactive_preview")
+        compose.onNodeWithTag("choose_wallpaper").assertExists()
         compose.onNodeWithTag("interactive_preview").performTouchInput{
             click(androidx.compose.ui.geometry.Offset(width*.4f,height*.2f))
         }

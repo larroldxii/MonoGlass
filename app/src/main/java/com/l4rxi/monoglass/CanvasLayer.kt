@@ -146,9 +146,9 @@ object CanvasArt {
             else GlassArt.background(w,h,scale,p)
         val c=Canvas(bitmap)
         if(p.layout.alpha<100)c.saveLayerAlpha(0f,0f,w.toFloat(),h.toFloat(),p.layout.alpha*255/100)
-        val ctrl=if(p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")||(it.kind=="Ring"&&it.option=="Music"))})Music.controller(ctx,p.kit.player)else null
+        val ctrl=if(p.layers.any(WidgetHealth::mediaLayer))Music.controller(ctx,p.kit.player) else null
         val meta=ctrl?.metadata;val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
-        val now=java.util.Date();val art=Music.art(ctrl);val musicFraction=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
+        val now=java.util.Date();val art=if(p.layers.any{!it.hidden && it.kind=="Album art"})Music.art(ctrl) else null;val musicFraction=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
         p.layers.filterNot{it.hidden}.forEach{layer->
             val l=p.layout.typography(layer)
             val r=p.layout.box(l,w.toFloat(),h.toFloat())

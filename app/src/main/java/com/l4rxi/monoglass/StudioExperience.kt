@@ -145,9 +145,10 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
         "Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock",
         "Agenda","Screen time","Network","Music bars")) }
     var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(foreground, live) {
+    val interval=if(WidgetHealth.media(p)||WidgetHealth.musicExpression(p))2000L else 15000L
+    LaunchedEffect(foreground, live,interval) {
         if (foreground && live) while (true) {
-            kotlinx.coroutines.delay(2000)
+            kotlinx.coroutines.delay(interval)
             tick++
         }
     }
@@ -165,6 +166,7 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
 
 // Keep history in memory. Group continuous slider movements and typing into a single edit.
 internal class StudioHistory(val original: Preset) {
+    val canvas=CanvasTimeline()
     private val past = mutableStateListOf<Preset>()
     private val future = mutableStateListOf<Preset>()
     private var lastKey = ""
@@ -173,6 +175,7 @@ internal class StudioHistory(val original: Preset) {
     val canRedo get() = future.isNotEmpty()
     fun record(before: Preset, after: Preset, key: String) {
         if (before == after) return
+        if(key!="canvas")canvas.clear()
         val now = SystemClock.elapsedRealtime()
         if (key.isEmpty() || key != lastKey || now - lastTime > 550 || past.isEmpty()) {
             if (past.size >= 40) past.removeAt(0)
@@ -185,12 +188,14 @@ internal class StudioHistory(val original: Preset) {
     fun undo(current: Preset): Preset {
         if (!canUndo) return current
         lastKey = ""
+        canvas.clear()
         future.add(current)
         return past.removeAt(past.lastIndex)
     }
     fun redo(current: Preset): Preset {
         if (!canRedo) return current
         lastKey = ""
+        canvas.clear()
         past.add(current)
         return future.removeAt(future.lastIndex)
     }
@@ -217,4 +222,14 @@ internal class StudioHistory(val original: Preset) {
             }
         }
     }, confirmButton = { TextButton(onClick = close) { Text("Done") } })
+}
+
+class CanvasTimeline {
+    var past by mutableStateOf<List<Pair<Preset,Boolean>>>(emptyList())
+    var future by mutableStateOf<List<Pair<Preset,Boolean>>>(emptyList())
+    fun clear(){past=emptyList();future=emptyList()}
+    fun mark(snapshot:Pair<Preset,Boolean>){
+        if(past.lastOrNull()!=snapshot)past=(past+snapshot).takeLast(40)
+        future=emptyList()
+    }
 }

@@ -41,7 +41,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 @Composable
-fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String, onCompare:()->Unit={}) {
+fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String, onCompare:()->Unit={},timeline:CanvasTimeline=remember(p.id){CanvasTimeline()}) {
     val source=p
     val wide=source.wideAt>0 && (previewSize=="Wide" || (previewSize=="Custom" && source.canvasWidth>=source.wideAt))
     val base=if(source.wideAt>0)StudioParts.freezePositions(source) else source
@@ -75,20 +75,27 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     var search by rememberSaveable{mutableStateOf("")}
     var divisions by rememberSaveable{mutableIntStateOf(50)}
     var snap by rememberSaveable{mutableStateOf(true)}
-    var history by remember(p.id){mutableStateOf<List<Pair<Preset,Boolean>>>(emptyList())}
-    var redo by remember(p.id){mutableStateOf<List<Pair<Preset,Boolean>>>(emptyList())}
+    val history=timeline.past
+    val redo=timeline.future
     var photoTarget by rememberSaveable{mutableStateOf<String?>(null)}
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState<(Preset)->Unit>({next->onChange(if(wide)StudioParts.swap(next) else next)})
     fun replace(layer:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==layer.id)layer.fitted()else it}))}
     val snapshot by rememberUpdatedState(source to wide)
-    fun checkpoint(){history=(history+snapshot).takeLast(40);redo=emptyList()}
+    fun checkpoint(){timeline.mark(snapshot)}
     fun restoreEditor(entry:Pair<Preset,Boolean>){
         if(entry.first.wideAt>0 && wide!=entry.second)onSize(if(entry.second)"Wide" else "Large")
         onChange(entry.first)
     }
-    fun undoEdit(){redo=(redo+snapshot).takeLast(40);restoreEditor(history.last());history=history.dropLast(1)}
-    fun redoEdit(){history=(history+snapshot).takeLast(40);restoreEditor(redo.last());redo=redo.dropLast(1)}
+    fun undoEdit(){
+        val usable=history.dropLastWhile{it.first==snapshot.first}
+        if(usable.isNotEmpty()){
+            timeline.future=(redo+snapshot).takeLast(40)
+            restoreEditor(usable.last())
+        }
+        timeline.past=usable.dropLast(1)
+    }
+    fun redoEdit(){if(redo.isNotEmpty()){timeline.past=(history+snapshot).takeLast(40);restoreEditor(redo.last());timeline.future=redo.dropLast(1)}}
     fun edit(layer:CanvasLayer){checkpoint();replace(layer)}
     val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->assetNotice=if(granted)"Calendar connected" else "Calendar access denied";Weather.refreshAll(context)}
     val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){val layer=current.layers.find{it.id==photoTarget};if(layer!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(layer.copy(photo=it))}}}
@@ -229,8 +236,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                                 val ax=dx.coerceIn(-origins.minOf{it.x},1f-origins.maxOf{it.x+it.width})
                                 val ay=dy.coerceIn(-origins.minOf{it.y},1f-origins.maxOf{it.y+it.height})
                                 val left=origins.minOf{it.x};val right=origins.maxOf{it.x+it.width};val top=origins.minOf{it.y};val bottom=origins.maxOf{it.y+it.height}
-                                val others=visibleLayers.filter{it.id !in selection};val mx=if(snap)snapAxis(ax,left,right,divisions,others.flatMap{listOf(it.x,it.x+it.width/2,it.x+it.width)})else ax
-                                val my=if(snap)snapAxis(ay,top,bottom,divisions,others.flatMap{listOf(it.y,it.y+it.height/2,it.y+it.height)})else ay
+                                val others=visibleLayers.filter{it.id !in selection}
+                                val mx=if(snap)CanvasGeometry.moveAxis(ax,left,right,divisions,others,true,(6.dp.toPx()/(w*sx)).coerceAtMost(.03f))else ax
+                                val my=if(snap)CanvasGeometry.moveAxis(ay,top,bottom,divisions,others,false,(6.dp.toPx()/(h*sy)).coerceAtMost(.03f))else ay
                                 val moved=origins.associate{it.id to it.copy(x=it.x+mx.coerceIn(-left,1f-right),y=it.y+my.coerceIn(-top,1f-bottom)).fitted()}
                                 changed(current.copy(layers=current.layers.map{moved[it.id]?:it}))
                             }
@@ -259,7 +267,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             drawLine(line,Offset(0f,y),Offset(size.width,y),1f)
         }
         active?.takeIf{it in visibleLayers}?.let{a->
-            val edge=Color(0xFF65DCCA)
+            val edge=Color(0xFFECECEC)
             val others=visibleLayers.filter{it.id !in selection}
             for(x in listOf(a.x,a.x+a.width/2,a.x+a.width)){
                 if(others.any{b->listOf(b.x,b.x+b.width/2,b.x+b.width).any{kotlin.math.abs(it-x)<.001f}})
@@ -293,15 +301,33 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
         Row(verticalAlignment=Alignment.CenterVertically){Text("Elements · ${p.layers.size}",fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={layerMore=!layerMore}){Text(if(layerMore)"Less" else "Organize")}}
         if(layerMore||multi){Row(Modifier.horizontalScroll(rememberScrollState())){
-            TextButton(onClick={selection=current.layers.filterNot{it.locked||it.hidden}.map{it.id}.toSet();selected=selection.firstOrNull();multi=true}){Text("Select all")}
+            TextButton(onClick={selection=visibleLayers.filterNot{it.locked||it.hidden}.map{it.id}.toSet();selected=selection.firstOrNull();multi=true}){Text("Select all")}
             TextButton(onClick={selection=emptySet();selected=null}){Text("Clear")}
             TextButton(enabled=selection.isNotEmpty()&&p.layers.size+selection.size<=24,onClick={
                 val copies=StudioParts.copies(current.layers.filter{it.id in selection}).map{it.copy(x=it.x+.025f,y=it.y+.025f).fitted()}
                 checkpoint();changed(current.copy(layers=current.layers+copies))
                 selection=copies.map{it.id}.toSet();selected=selection.firstOrNull()
             }){Text("Duplicate")}
-            TextButton(enabled=selection.size>1,onClick={val g=UUID.randomUUID().toString();updateSelection{it.copy(group=g)}}){Text("Group")}
-            TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(group="")}}){Text("Ungroup")}
+            val members=visibleLayers.filter{it.id in selection}
+            val complete=members.size==selection.size && members.isNotEmpty()
+            val locked=members.all{it.locked}
+            TextButton(enabled=complete,onClick={
+                checkpoint()
+                changed(current.copy(layers=current.layers.map{if(it.id in selection)it.copy(locked=!locked) else it}))
+            }){Text(if(complete && locked)"Unlock selection" else "Lock selection")}
+            for(horizontal in listOf(true,false)){
+                TextButton(enabled=complete && members.size>=3 && members.none{it.locked},onClick={
+                    val result=CanvasGeometry.distribute(members,horizontal)
+                    if(result==null)assetNotice="Make more room between the outer edges first."
+                    else{
+                        assetNotice=""
+                        checkpoint()
+                        changed(current.copy(layers=current.layers.map{result[it.id]?:it}))
+                    }
+                }){Text(if(horizontal)"Space across" else "Space down")}
+            }
+            TextButton(enabled=complete && members.size>1 && members.none{it.locked},onClick={val g=UUID.randomUUID().toString();updateSelection{it.copy(group=g)}}){Text("Group")}
+            TextButton(enabled=complete && members.none{it.locked},onClick={updateSelection{it.copy(group="")}}){Text("Ungroup")}
             TextButton(enabled=selection.isNotEmpty(),onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id in selection&&!it.locked}));selection=emptySet();selected=null;selection=emptySet()}){Text("Delete")}
             TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val x=items.minOfOrNull{it.x};if(x!=null)updateSelection{it.copy(x=x)}}){Text("Align left")}
             TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val y=items.minOfOrNull{it.y};if(y!=null)updateSelection{it.copy(y=y)}}){Text("Align top")}
@@ -651,11 +677,6 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     if(iconLibrary&&active!=null)AlertDialog(onDismissRequest={iconLibrary=false},title={Text("Icon library")},text={Column(Modifier.heightIn(max=380.dp).verticalScroll(rememberScrollState())){OutlinedTextField(glyphSearch,{glyphSearch=it},label={Text("Search icons")},singleLine=true);OutlinedButton(onClick={iconPackPicker.launch(arrayOf("image/*","image/svg+xml","application/octet-stream","text/xml"))},modifier=Modifier.fillMaxWidth()){Text("Import local icon set")};if(importedIcons.isNotEmpty()){Text("Imported",fontWeight=FontWeight.Medium);importedIcons.filter{it.first.contains(glyphSearch,true)}.chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{item->Column(Modifier.weight(1f).clickable{edit(active.copy(glyph="",iconFile=item.second));iconLibrary=false}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){CanvasArt.localImage(context,item.second)?.let{Image(it.asImageBitmap(),item.first,modifier=Modifier.size(30.dp))};Text(item.first,fontSize=11.sp,maxLines=2)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}};Text("Built-in",fontWeight=FontWeight.Medium);StudioIcons.names.filter{it.contains(glyphSearch,true)}.chunked(3).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{name->Column(Modifier.weight(1f).clickable{edit(active.copy(glyph=name,iconFile=""));iconLibrary=false}.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){StudioIcons.bitmap(name)?.let{Image(it.asImageBitmap(),name,modifier=Modifier.size(30.dp))};Text(name,fontSize=11.sp)}};repeat(3-row.size){Spacer(Modifier.weight(1f))}}}}},confirmButton={TextButton(onClick={iconLibrary=false}){Text("Cancel")}})
     if(adding)AlertDialog(onDismissRequest={adding=false},title={Text("Add element")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){OutlinedTextField(elementSearch,{elementSearch=it},label={Text("Search elements")},singleLine=true,modifier=Modifier.fillMaxWidth());(recent+CanvasLayer.kinds).distinct().filter{it.contains(elementSearch,true)}.forEach{k->TextButton(onClick={checkpoint();val l=CanvasLayer.create(k);changed(current.copy(layers=current.layers+l));selected=l.id;selection=setOf(l.id);actionOpen=k=="Button"||k=="App shortcut";tab="Properties";recent=(listOf(k)+recent).distinct().take(5);adding=false},modifier=Modifier.fillMaxWidth()){Text(k)}}}},confirmButton={TextButton(onClick={adding=false}){Text("Cancel")}})
     if(choosingApp&&active!=null){val apps=remember{val i=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);context.packageManager.queryIntentActivities(i,0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(context.packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={choosingApp=false},title={Text("Choose app")},text={Column{OutlinedTextField(search,{search=it},singleLine=true,label={Text("Search")});Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(context.packageManager).toString().contains(search,true)}.forEach{a->TextButton(onClick={edit(active.copy(app=a.activityInfo.packageName,action="Open app"));choosingApp=false}){Text(a.loadLabel(context.packageManager).toString())}}}}},confirmButton={TextButton(onClick={choosingApp=false}){Text("Cancel")}})}
-}
-private fun snapAxis(delta:Float,start:Float,end:Float,divisions:Int,nearby:List<Float> = emptyList()):Float {
-    val candidates=listOf(-start,1f-end,.5f-(start+end)/2)+nearby.flatMap{listOf(it-start,it-end,it-(start+end)/2)}
-    val nearest=candidates.minByOrNull{kotlin.math.abs(it-delta)}
-    return if(nearest!=null&&kotlin.math.abs(nearest-delta)<.025f)nearest else ((start+delta)*divisions).roundToInt()/divisions.toFloat()-start
 }
 @Composable private fun LayerSlider(label:String,value:Int,range:IntRange,enabled:Boolean,onChange:(Int)->Unit,onStart:()->Unit) {
     var editing by remember{mutableStateOf(false)}
