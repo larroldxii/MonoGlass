@@ -66,9 +66,8 @@ internal object DesignLibrary {
             for(k in 0..1){
                 val x=5+k*47
                 val wide=box(5+k*47,9,43,82)
-                if(i==5)block(x,17,43,66,"#29292C",wide)
+                if(i==5)add("Shape",x,17,43,66,opt="Flap",wide=wide){it.copy(color="#171717")}
                 add("Clock",x,17,43,66,72,opt=if(k==0)"Hours" else "Minutes",wide=wide)
-                if(i==5)block(x,49,43,6,"#111113",box(x,48,43,6))
             }
         }
         fun player(){
@@ -115,7 +114,7 @@ internal object DesignLibrary {
                     p=p.copy(smart=SmartRule(mode="Album artwork"))
                     when(i){
                         0->art(spin=true)
-                        1->{block(6,4,88,42,"#666457");block(14,11,72,27,"#15151A");art(18,23,true);art(59,23,true)}
+                        1->add("Progress",5,3,90,44,opt="Tape")
                         2->{block(4,3,92,44,"#525560");art(8,40,true);add("Text",50,11,42,23,15,"MD · {remaining}"){it.copy(font="Mono")}}
                         3->{art(17,66,true);add("Text",67,26,30,15,13,"{remaining}")}
                         4->add("Music bars",6,6,88,39)
@@ -126,8 +125,8 @@ internal object DesignLibrary {
                 3->{
                     p=p.copy(gradientStart=if(i==1)"#CBD4A7" else "#111215",gradientEnd=if(i==1)"#8D9F79" else "#030405",radius=10)
                     when(i){
-                        0->{clock();for(j in 0..8)block(7+j*10,61,6,6,ink,shape="Circle");date(75)}
-                        1->{label("DIGITAL   •   24H",2);clock(16);line(55);add("Battery",6,69,88,22,21)}
+                        0->{add("Clock",4,8,92,36,55,opt="Matrix");add("Progress",30,51,40,30,opt="Dots"){it.copy(meter="battery")};date(82)}
+                        1->{label("DIGITAL   •   24H",2);add("Clock",5,15,90,33,50,opt="Segments");line(55);add("Battery",6,69,88,22,21)}
                         2->{add("Music bars",6,5,88,29);label("STEREO",36);add("Clock",6,57,88,35,42)}
                         3->{clock();label("BATTERY TEMP",55);add("System info",6,68,88,20,22,opt="Battery temperature")}
                         4->{label("> SYSTEM.UPTIME",5);add("System info",6,20,88,24,21,opt="Uptime");label("> NETWORK",55);add("Network",6,70,88,20)}
@@ -171,10 +170,10 @@ internal object DesignLibrary {
                 }
                 8->when(i){
                     0->{date(5);add("Clock",6,23,88,22,32);add("Agenda",5,53,90,43,14)}
-                    1->{label("FOCUS",6);tasks(21,72)}
-                    2->{date(5);add("Agenda",6,25,88,70,18,wide=box(50,5,47,90))}
+                    1->{label("FOCUS",6);add("Switch",9,27,82,19){it.copy(label="Quiet time")};tasks(53,43)}
+                    2->{date(5);add("Agenda",6,25,88,70,18,wide=box(50,5,47,90));add("Clock",6,27,88,18,30,wide=box(4,41,42,35)){it.copy(displayOn="Unfolded")}}
                     3->{label("UNTIL",6);add("Countdown",5,19,90,27,32);add("Calendar",6,53,88,44)}
-                    4->{label("TODAY’S HABITS",6);tasks(21,73,true)}
+                    4->{label("TODAY’S HABITS",7);date(28);tasks(51,45,true)}
                     5->{add("Calendar",5,6,90,38,opt="Week");add("Agenda",5,53,90,43,14)}
                 }
                 9->when(i){

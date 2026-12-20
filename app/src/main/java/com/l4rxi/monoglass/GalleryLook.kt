@@ -103,7 +103,7 @@ internal object GalleryLook {
             TextButton(onClick={change(saved)}){Text("★ "+(i+1)+" · "+(GalleryLook.gradients.getOrNull(saved[2])?:GalleryLook.modes[saved[0]]))}
         }}
     }
-    val group=DesignLibrary.designs.filter{it.category==design.category}
+    val group=(DesignLibrary.designs+PremiumGallery.designs).filter{it.category==design.category}
     if(group.size==6 && design in group){
         OutlinedButton(onClick={
             val store=Store(c)

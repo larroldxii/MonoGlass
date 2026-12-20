@@ -75,6 +75,31 @@ object CanvasArt {
     private fun native(l:CanvasLayer)=l.kind in listOf("Clock","Date","Analog clock","World clock")
     fun rect(l:CanvasLayer,w:Float,h:Float)=RectF(l.x*w,l.y*h,(l.x+l.width)*w,(l.y+l.height)*h)
     private fun tint(l:CanvasLayer):Int {val c=Color.parseColor(l.color);return Color.argb(l.opacity*255/100,Color.red(c),Color.green(c),Color.blue(c))}
+    private fun shortcutIcon(c:Canvas,r:RectF,name:String,paint:Paint,scale:Float){
+        val size=minOf(32*scale,r.width()*.78f,r.height()*.86f)/24f
+        c.save()
+        c.translate(r.centerX(),r.centerY())
+        c.scale(size,size)
+        paint.style=Paint.Style.STROKE
+        paint.strokeWidth=1.65f
+        paint.strokeCap=Paint.Cap.ROUND
+        paint.strokeJoin=Paint.Join.ROUND
+        when(name){
+            "Wi-Fi"->{
+                for(rad in listOf(5f,9f,13f))c.drawArc(-rad,7-rad,rad,7+rad,222f,96f,false,paint)
+                paint.style=Paint.Style.FILL
+                c.drawCircle(0f,7f,1.4f,paint)
+            }
+            "Bluetooth"->c.drawPath(Path().apply{
+                moveTo(-6f,-5f);lineTo(5f,5f);lineTo(0f,10f);lineTo(0f,-10f);lineTo(5f,-5f);lineTo(-6f,5f)
+            },paint)
+            else->{
+                c.drawCircle(0f,0f,4.5f,paint)
+                repeat(8){c.drawLine(0f,-8f,0f,-10f,paint);c.rotate(45f)}
+            }
+        }
+        c.restore()
+    }
     private fun face(ctx:Context,l:CanvasLayer):Typeface {
         if(l.kind=="Clock")when(l.option){
             "Matrix"->return ctx.resources.getFont(R.font.mg_matrix)
@@ -201,7 +226,14 @@ object CanvasArt {
                 "Photo collage"->UtilityElements.collage(ctx,c,r,l,scale)
                 "Screen time"->text(ctx,c,r,l,scale,UtilityElements.usage(ctx))
                 "Network"->text(ctx,c,r,l,scale,UtilityElements.network(ctx))
-                "Settings shortcut"->text(ctx,c,r,l,scale,l.option)
+                "Settings shortcut"->{
+                    if(l.value=="Pictogram" && l.option in listOf("Wi-Fi","Bluetooth","Display")){
+                        val iconOnly=r.height()<44*scale || r.width()<54*scale
+                        val cut=if(iconOnly)r.bottom else r.top+.61f*r.height()
+                        shortcutIcon(c,RectF(r.left,r.top,r.right,cut),l.option,paint,scale)
+                        if(!iconOnly)text(ctx,c,RectF(r.left,cut,r.right,r.bottom),l.copy(size=min(l.size,12)),scale,l.option)
+                    }else text(ctx,c,r,l,scale,l.option)
+                }
                 "System info"->text(ctx,c,r,l,scale,AdvancedElements.system(ctx,l.option))
                 "Weather"->{
                     val field=Weather.field(ctx,l)
