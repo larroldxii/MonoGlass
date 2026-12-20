@@ -105,7 +105,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val active=p.layers.find{it.id==selected}
     LaunchedEffect(p.layers){selection=selection.intersect(p.layers.map{it.id}.toSet());if(selected==null||!selection.contains(selected.orEmpty()))selected=selection.firstOrNull()}
     var clock by remember{mutableIntStateOf(0)}
-    val live=p.layers.any{!it.hidden&&(Expressions.active(it)||it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
+    val live=p.layers.any{!it.hidden&&(it.kind=="HA control"||Expressions.active(it)||it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
     val animated=p.layers.any{!it.hidden&&(it.kind=="GIF"||it.kind=="Music bars"||it.kind=="Album art"&&it.spin)}
     val foreground=foregroundPreview()
     LaunchedEffect(foreground,live,animated,animate){if(foreground&&(live||animated&&animate))while(true){delay(if(animated&&animate)125L else 2000L);clock++}}
@@ -356,7 +356,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
         if(active.kind=="Calendar")Text("Current month with today highlighted. Sunday-first layout.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         if(active.kind=="Analog clock")Text("Live native hour and minute hands. Custom tint on Android 12+.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
-        if(active.kind=="Ring"||active.kind=="System info"||active.kind=="Weather"||active.kind=="HA control"){
+        if(active.kind=="Ring"||active.kind=="System info"||active.kind=="Weather"){
             val options=when(active.kind){"Ring"->AdvancedElements.ringSources;"System info"->AdvancedElements.systemSources;"Weather"->AdvancedElements.weatherFields;else->AdvancedElements.haActions}
             Text("Data / action",fontWeight=FontWeight.Medium)
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){options.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o)})}}
@@ -377,11 +377,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             active.photos.forEachIndexed{index,name->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Photo "+(index+1),Modifier.weight(1f));TextButton(enabled=index>0,onClick={val list=active.photos.toMutableList();java.util.Collections.swap(list,index,index-1);edit(active.copy(photos=list))}){Text("↑")};TextButton(enabled=index<active.photos.lastIndex,onClick={val list=active.photos.toMutableList();java.util.Collections.swap(list,index,index+1);edit(active.copy(photos=list))}){Text("↓")};TextButton(onClick={edit(active.copy(photos=active.photos.filterIndexed{i,_->i!=index}))}){Text("Remove")}}}
             Text("Photos are stored locally; home-screen refreshes are approximate because Android schedules background work.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         }
-        if(active.kind=="HA control"){
-            OutlinedTextField(active.value,{replace(active.copy(value=it.take(250)))},label={Text("Entity ID · light.example")},singleLine=true,modifier=Modifier.fillMaxWidth())
-            OutlinedButton(onClick={context.startActivity(Intent(context,HomeAssistantActivity::class.java).putExtra("settings",true))},modifier=Modifier.fillMaxWidth()){Text("Home Assistant connection")}
-            Text("Use your HTTPS server and long-lived token. Tap the installed widget and confirm to run the selected action.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
-        }
+        if(active.kind=="HA control")HomeFields(active){replace(it)}
 
         if(active.accent||(active.kind=="Ring"&&active.option=="Music")||active.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Previous","Next","Music bars"))TextButton(onClick={context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Enable music access")}
         if(!layerMore)TextButton(onClick={layerMore=true}){Text("Rename, duplicate or delete element")}
@@ -480,6 +476,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             HexInput("Gradient end",p.gradientEnd){changed(current.copy(gradientEnd=it))}
             LayerSlider("Gradient angle",p.gradientAngle,0..360,true,{changed(current.copy(gradientAngle=it))},{})
         }
+        GlassControls(p){changed(it)}
         LayerSlider("Background opacity",p.opacity,0..100,true,{changed(current.copy(opacity=it))},{})
         LayerSlider("Rounded corners",p.radius,0..40,true,{changed(current.copy(radius=it))},{})
         TextButton(onClick={effectsMore=!effectsMore}){Text(if(effectsMore)"Hide advanced background options" else "More background options")}
