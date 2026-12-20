@@ -9,9 +9,11 @@ import java.io.File
 import java.util.UUID
 
 data class GlassFinish(val corners:List<Int> = emptyList(),val start:Int=100,val end:Int=100,
-    val zoom:Int=100,val x:Int=0,val y:Int=0){
+    val zoom:Int=100,val x:Int=0,val y:Int=0,
+    val material:String="Plain",val texture:Int=48,val relief:String="Flat",val bevel:Int=40){
     fun json()=JSONObject().put("corners",JSONArray(corners)).put("start",start).put("end",end)
         .put("zoom",zoom).put("x",x).put("y",y)
+        .put("material",material).put("texture",texture).put("relief",relief).put("bevel",bevel)
     fun outline(bounds:RectF,radius:Float,scale:Float)=Path().apply{
         if(corners.size!=4)addRoundRect(bounds,radius,radius,Path.Direction.CW)
         else addRoundRect(bounds,FloatArray(8){corners[it/2]*scale},Path.Direction.CW)
@@ -22,7 +24,9 @@ data class GlassFinish(val corners:List<Int> = emptyList(),val start:Int=100,val
             val a=j.optJSONArray("corners")
             return GlassFinish(if(a!=null && a.length()==4)List(4){a.optInt(it).coerceIn(0,40)}else emptyList(),
                 j.optInt("start",100).coerceIn(0,100),j.optInt("end",100).coerceIn(0,100),
-                j.optInt("zoom",100).coerceIn(100,250),j.optInt("x").coerceIn(-100,100),j.optInt("y").coerceIn(-100,100))
+                j.optInt("zoom",100).coerceIn(100,250),j.optInt("x").coerceIn(-100,100),j.optInt("y").coerceIn(-100,100),
+                j.optString("material").takeIf{it in BlackMaterials.names}?:"Plain",j.optInt("texture",48).coerceIn(0,100),
+                j.optString("relief").takeIf{it in BlackMaterials.reliefs}?:"Flat",j.optInt("bevel",40).coerceIn(0,100))
         }
     }
 }
@@ -46,7 +50,50 @@ class Store(private val ctx: Context) {
     fun clearUnfinished(id:String){if(unfinished()?.id==id)prefs.edit().remove("unfinished").apply()}
     fun hasSeenTutorial()=prefs.getBoolean("tutorialSeen",false)
     fun seenTutorial(){prefs.edit().putBoolean("tutorialSeen",true).apply()}
-    fun delete(id: String) { val old=presets().find{it.id==id};prefs.edit().putString("presets",JSONArray(presets().filterNot{it.id==id}.map{it.json()}).toString()).apply();Vault.changed(ctx,old) }
+    fun delete(id:String){moveToTrash(setOf(id))}
+    private fun library()=JSONArray(prefs.getString("presets","[]")).let{a->
+        List(a.length()){Preset.parse(a.getJSONObject(it))}
+    }
+    fun bulk(ids:Set<String>,change:(Preset)->Preset):Int{
+        val all=library()
+        val next=all.map{if(it.id in ids)change(it).also{edited->require(edited.id==it.id)} else it}
+        val count=all.indices.count{all[it]!=next[it]}
+        if(count>0){
+            prefs.edit().putString("presets",JSONArray(next.map{it.json()}).toString()).apply()
+            Vault.changed(ctx)
+        }
+        return count
+    }
+    fun deleted():List<Preset>{
+        val a=JSONArray(prefs.getString("deleted","[]"))
+        return List(a.length()){Preset.parse(a.getJSONObject(it))}
+    }
+    private fun replaceLists(saved:List<Preset>,removed:List<Preset>){
+        prefs.edit().putString("presets",JSONArray(saved.map{it.json()}).toString())
+            .putString("deleted",JSONArray(removed.map{it.json()}).toString()).apply()
+        Vault.changed(ctx)
+    }
+    fun moveToTrash(ids:Set<String>):Int{
+        val (removed,kept)=library().partition{it.id in ids}
+        if(removed.isNotEmpty())replaceLists(kept,removed+deleted())
+        return removed.size
+    }
+    fun recover(index:Int?=null):Int{
+        val all=library()
+        val trash=deleted()
+        val selected=trash.filterIndexed{i,_->index==null || i==index}
+        if(selected.isEmpty())return 0
+        val used=all.map{it.id}.toMutableSet()
+        val assigned=selected.map{if(used.add(it.id))it.id else UUID.randomUUID().toString().also{new->used.add(new)}}
+        val links=all.associate{it.id to it.id}.toMutableMap()
+        selected.indices.reversed().forEach{i->links[selected[i].id]=assigned[i]}
+        val copies=selected.mapIndexed{i,item->
+            item.copy(id=assigned[i],kit=item.kit.copy(pages=item.kit.pages.map{links[it]?:it}),
+                smart=item.smart.copy(alternate=links[item.smart.alternate]?:item.smart.alternate,night=links[item.smart.night]?:item.smart.night))
+        }
+        replaceLists(all+copies,trash.filterIndexed{i,_->index!=null && i!=index})
+        return copies.size
+    }
     fun bind(widget: Int, p: Preset) { prefs.edit().putString("widget:$widget",p.json().toString()).apply() }
     fun widget(id: Int): Preset? = prefs.getString("widget:$id",null)?.let{runCatching{Preset.parse(JSONObject(it))}.getOrNull()}
     fun setPending(p:Preset, token:String?=null){prefs.edit().putString("pinToken",token).putString("pendingPin",p.json().toString()).putLong("pendingTime",System.currentTimeMillis()).putStringSet("pendingExisting",GlassWidget.ids(ctx).map{it.toString()}.toSet()).apply()}

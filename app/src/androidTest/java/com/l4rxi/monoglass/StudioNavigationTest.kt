@@ -892,6 +892,68 @@ class StudioNavigationTest {
         compose.onNodeWithText("Interval").performScrollTo().assertExists()
     }
 
+    @Test fun materialsAreNeutralDistinctAndSaved(){
+        val p=Preset(opacity=100,borderWidth=0,glassStyle="Solid")
+        val images=BlackMaterials.names.map{name->
+            val item=p.copy(finish=GlassFinish(material=name,texture=90))
+            val stored=Preset.parse(item.json())
+            check(stored.finish==item.finish)
+            val b=WidgetImages.background(160,120,1f,stored)
+            for(y in 20..100 step 4)for(x in 20..140 step 4){
+                val v=b.getPixel(x,y)
+                check(android.graphics.Color.red(v)==android.graphics.Color.blue(v) && android.graphics.Color.red(v)==android.graphics.Color.green(v))
+            }
+            b
+        }
+        images.forEachIndexed{i,b->check(images.take(i).none{it.sameAs(b)})}
+        val raised=p.copy(finish=GlassFinish(relief="Raised",bevel=95))
+        val inset=raised.copy(finish=raised.finish.copy(relief="Recessed"))
+        check(!GlassArt.background(160,120,1f,raised).sameAs(GlassArt.background(160,120,1f,inset)))
+        check(BlackSeries.finish(raised,"OLED").finish.relief=="Flat")
+    }
+
+    @Test fun bulkManagementAndPrivateStyleBackups(){
+        val c=compose.activity.applicationContext
+        val prefix="library_"+java.util.UUID.randomUUID().toString()
+        val isolated=object:android.content.ContextWrapper(c){
+            override fun getSharedPreferences(name:String,mode:Int)=c.getSharedPreferences(prefix+name,mode)
+        }
+        val file=java.io.File(c.cacheDir,prefix+".zip")
+        val uri=android.net.Uri.fromFile(file)
+        try{
+            val store=Store(isolated)
+            val one=Preset(name="One",title="Keep this",finish=GlassFinish(zoom=150))
+            val two=Preset(name="Two",kit=Kit(pages=listOf(one.id)))
+            val other=Preset(name="Other")
+            store.merge(listOf(one,two,other))
+            val style=Preset(opacity=80,finish=GlassFinish(material="Carbon fiber",relief="Raised"))
+            val ids=setOf(one.id,two.id)
+            check(store.bulk(ids){PersonalStyle.copy(style,it).copy(folder="Audio")}==2)
+            val saved=store.presets()
+            check(saved.last()==other && saved.first().finish.zoom==150 && saved.first().title==one.title)
+            check(store.moveToTrash(ids)==2 && store.deleted().size==2 && store.presets()==listOf(other))
+            store.save(one.copy(name="Newer"))
+            check(store.recover()==2 && store.deleted().isEmpty())
+            val restored=store.presets()
+            val recovered=restored.single{it.name=="One"}
+            check(recovered.id!=one.id && recovered.folder=="Audio" && recovered.finish.material=="Carbon fiber")
+            check(restored.single{it.id==two.id}.kit.pages==listOf(recovered.id))
+            val prefs=isolated.getSharedPreferences("personal_styles_v1",0)
+            prefs.edit().putString("Night",PersonalStyle.encode(style)).apply()
+            file.outputStream().use{StudioArchive.write(isolated,it,listOf(one),previews=true)}
+            check(StudioArchive.read(isolated,uri).styles.isEmpty())
+            file.outputStream().use{StudioArchive.write(isolated,it,emptyList(),store.theme())}
+            val backup=StudioArchive.read(isolated,uri)
+            prefs.edit().putString("Night",PersonalStyle.encode(one)).apply()
+            check(backup.install(isolated)==1 && backup.install(isolated)==0)
+            check(PersonalStyle.apply(prefs.getString("Night (2)","")!!,one).finish.relief=="Raised")
+            check(prefs.getString("Night","")==PersonalStyle.encode(one))
+        }finally{
+            file.delete()
+            for(name in listOf("monoglass","local_history","personal_styles_v1"))c.deleteSharedPreferences(prefix+name)
+        }
+    }
+
     @Test fun previousSaveRestoresAsAnIndependentCopy(){
         val c=compose.activity.applicationContext
         val prefix="test_vault_"+java.util.UUID.randomUUID().toString()

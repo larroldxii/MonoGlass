@@ -57,6 +57,18 @@ import kotlin.math.roundToInt
                 modifier=Modifier.weight(1f).testTag("look_"+look),contentPadding=PaddingValues(1.dp)){Text(look)}
         }
     }
+    Text("Black material")
+    Options(BlackMaterials.names,p.finish.material){name->
+        val base=if(name!="Plain" && (live.glassStyle=="Clear" || live.opacity==0))live.copy(glassStyle="Glass",opacity=90) else live
+        edit(base.copy(finish=base.finish.copy(material=name)))
+    }
+    if(p.finish.material!="Plain")adjust("Texture",p.finish.texture){live.copy(finish=live.finish.copy(texture=it))}
+    Text("Surface depth")
+    Options(BlackMaterials.reliefs,p.finish.relief){mode->
+        val base=if(mode!="Flat" && (live.glassStyle=="Clear" || live.opacity==0))live.copy(glassStyle="Glass",opacity=90) else live
+        edit(base.copy(finish=base.finish.copy(relief=mode)))
+    }
+    if(p.finish.relief!="Flat")adjust("Bevel",p.finish.bevel){live.copy(finish=live.finish.copy(bevel=it))}
     adjust("Opacity",if(p.glassStyle=="Clear")0 else p.opacity){
         live.copy(opacity=it,glassStyle=if(live.glassStyle=="Clear")"Glass" else live.glassStyle)
     }
