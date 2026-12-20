@@ -56,13 +56,13 @@ internal object MusicDeck {
     }
 }
 
-@Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,edit:(Preset,String)->Unit){
+@Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,startWide:Boolean,edit:(Preset,String)->Unit){
     val c=LocalContext.current
     val base=remember(design.title){design.build()}
     var styleKey by rememberSaveable(design.title){mutableStateOf(GalleryLook.original.joinToString(","))}
     val style=GalleryLook.decode(styleKey)?:GalleryLook.original
     val p=remember(base,styleKey){GalleryLook.apply(base,style)}
-    var wide by rememberSaveable(design.title){mutableStateOf(design.wide)}
+    var wide by rememberSaveable(design.title){mutableStateOf(if(base.wideAt>0)startWide else design.wide)}
     val size=if(wide)"Wide" else "Large"
     val active=foregroundPreview()
     val spin=p.layers.any{it.spin}
