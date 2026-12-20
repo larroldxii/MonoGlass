@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 
 internal object MusicDeck {
-    val designs=listOf("Afterglow","Turntable","Midnight radio").mapIndexed{index,name->
+    private val originals=listOf("Afterglow","Turntable","Midnight radio").mapIndexed{index,name->
         StudioLibrary.Design(name,listOf("Soft album backdrop and fading glass","Spinning record in preview","Minimal player with a waveform")[index],"Hi-Fi",false){
             val disc=index==1
             fun layer(kind:String,compact:LayerBox,wide:LayerBox,size:Int=16)=CanvasLayer.create(kind)
@@ -35,6 +35,25 @@ internal object MusicDeck {
             Preset(type="Custom",name=name,folder="Hi-Fi",opacity=94,radius=24,smart=SmartRule(mode="Album artwork"),layers=items,wideAt=360)
         }
     }
+    val designs=originals+listOf("Plexamp","Spotify").mapIndexed{index,player->
+        val name=if(index==0)"Plexamp · Vinyl" else "Spotify · Horizon"
+        StudioLibrary.Design(name,"Album-tinted glass and transport controls for "+player,"Hi-Fi",false){
+            val base=originals[1-index].build()
+            val tone=if(index==0)"#FFCA74" else "#74EDA8"
+            val layers=base.layers.filterNot{it.kind=="Album art" && it.blur>0}.map{l->
+                when(l.kind){
+                    "Track title","Artist"->l.copy(align=if(index==1)"Left" else "Center")
+                    "Progress"->l.copy(progressStyle=if(index==0)"Dot" else "Segments",stroke=5,color=tone)
+                    "Play / pause"->l.copy(color=tone)
+                    "Album art"->if(index==0)l else l.copy(radius=12,outline=1,outlineColor=tone)
+                    else->l
+                }
+            }
+            base.copy(name=name,kit=Kit(player=player),layers=layers,glassStyle="Gradient",
+                gradientStart=if(index==0)"#51321F" else "#103A2D",gradientEnd="#090A10",
+                gradientAngle=125,highlight=28,innerShade=38,edgeGlow=35,glowColor=tone)
+        }
+    }
 }
 
 @Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,edit:(Preset,String)->Unit){
@@ -44,8 +63,9 @@ internal object MusicDeck {
     val size=if(wide)"Wide" else "Large"
     val active=foregroundPreview()
     val spin=p.layers.any{it.spin}
+    val motion=spin || p.layers.any{it.kind in listOf("Music bars","GIF")}
     var ms by remember{mutableLongStateOf(0L)}
-    LaunchedEffect(spin,active){if(spin&&active)while(true){ms=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
+    LaunchedEffect(motion,active){if(motion&&active)while(true){ms=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -63,6 +83,8 @@ internal object MusicDeck {
                     if(p.wideAt>0)Text("Changes layout at "+p.wideAt+" dp of widget width.")
                     if(WidgetHealth.media(p))Text("Allow notification access for music and start playback.")
                     if(Weather.locations(p).isNotEmpty())Text("Set your coordinates in Content before placing.")
+                    if(p.kit.player!="Auto")Text("Start "+p.kit.player+" to connect this widget. Change the player under Advanced → Background.")
+                    if(p.layers.any{it.kind=="HA control"})Text("Select a tile and browse rooms and devices to connect it.")
                     if(spin)Text("Record animation plays in the preview. The launcher shows still artwork.")
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){

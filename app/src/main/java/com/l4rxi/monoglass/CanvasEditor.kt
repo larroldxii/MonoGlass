@@ -161,6 +161,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }
     val inspectorScroll=rememberScrollState()
     LaunchedEffect(tab,selected){inspectorScroll.scrollTo(0)}
+    val transition=remember{androidx.compose.animation.core.Animatable(1f)}
+    LaunchedEffect(wide,details,previewSize){
+        transition.snapTo(.72f)
+        transition.animateTo(1f,androidx.compose.animation.core.tween(180))
+    }
     val canvasContent: @Composable (Modifier)->Unit = { modifier ->
     BoxWithConstraints(modifier.clipToBounds().background(Color(0xFF242428),RoundedCornerShape(12.dp)).pointerInput(panMode){awaitEachGesture{
         awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
@@ -176,11 +181,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         val aspect=when(previewSize){"Small"->1f;"Wide"->2.2f;"Large"->1f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f}
         val fittedWidth=minOf(viewportWidth,viewportHeight*aspect)
         val fittedHeight=fittedWidth/aspect
-        BoxWithConstraints(Modifier.align(Alignment.Center).size(fittedWidth,fittedHeight).graphicsLayer{scaleX=zoom;scaleY=zoom;translationX=panX;translationY=panY}.clipToBounds()) {
+        BoxWithConstraints(Modifier.align(Alignment.Center).size(fittedWidth,fittedHeight).graphicsLayer{alpha=transition.value;scaleX=zoom;scaleY=zoom;translationX=panX;translationY=panY}.clipToBounds()) {
         val cw=maxWidth;val ch=maxHeight;val d=LocalDensity.current
         val w=with(d){cw.toPx()}.coerceAtLeast(1f);val h=with(d){ch.toPx()}.coerceAtLeast(1f)
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
-        val b=remember(shown,clock,w,h,animate){CanvasArt.render(context,shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L)}
+        val b=remember(shown,clock,w,h,animate){CanvasArt.render(context,if(shown.smart.mode=="Album artwork")SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(p.layers.isEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Add a layer to start",color=MaterialTheme.colorScheme.secondary)}
         visibleLayers.forEach{l->
@@ -549,6 +554,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){StudioThemes.names.forEach{t->FilterChip(selected=false,onClick={checkpoint();changed(StudioThemes.apply(current,t))},label={Text(t)})}}
         OutlinedButton(onClick=onShare,modifier=Modifier.fillMaxWidth()){Text("Share design with assets")}
         OutlinedButton(onClick=onExport,modifier=Modifier.fillMaxWidth()){Text("Export layout JSON")}
+        }
+        if(WidgetHealth.media(p)){
+            Text("Music player")
+            Options(Kit.players,p.kit.player){checkpoint();changed(current.copy(kit=current.kit.copy(player=it)))}
+            Text("Auto follows playback. A named player controls only that app.",fontSize=12.sp)
         }
         KitPanel(p){checkpoint();changed(it)}
         SmartRulePanel(p){checkpoint();changed(it)}

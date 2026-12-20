@@ -57,7 +57,7 @@ object HomeAssistant {
     fun needsRefresh(p:Preset)=p.layers.any{readable(it)}||Weather.locations(p).isNotEmpty()
     fun readable(l:CanvasLayer)=l.kind=="HA control" && !l.hidden && valid(l) && l.option !in listOf("Activate scene","Run script")
     fun service(l:CanvasLayer):Pair<String,String>?=when(l.option){
-        "Brightness"->"light" to "turn_on";"Toggle light"->"light" to "toggle";"Toggle switch"->"switch" to "toggle";"Run script"->"script" to "turn_on";"Activate scene"->"scene" to "turn_on";else->null
+        "Light color","Brightness"->"light" to "turn_on";"Toggle light"->"light" to "toggle";"Toggle switch"->"switch" to "toggle";"Run script"->"script" to "turn_on";"Activate scene"->"scene" to "turn_on";else->null
     }
     fun valid(l:CanvasLayer):Boolean{
         val domain=if(sensor(l))"sensor" else service(l)?.first?:return false
@@ -72,6 +72,45 @@ object HomeAssistant {
         conn.readTimeout=5000
         conn.setRequestProperty("Authorization","Bearer "+auth.token)
         return conn
+    }
+    private fun request(auth:Connection,path:String,template:String?=null):String{
+        val conn=open(auth,path)
+        try{
+            if(template!=null){
+                conn.requestMethod="POST"
+                conn.doOutput=true
+                conn.setRequestProperty("Content-Type","application/json")
+                conn.outputStream.use{it.write(JSONObject().put("template",template).toString().toByteArray())}
+            }
+            if(conn.responseCode in listOf(401,403))throw SecurityException()
+            check(conn.responseCode==200)
+            return conn.inputStream.bufferedReader().use{reader->
+                val buf=CharArray(8192)
+                val out=StringBuilder()
+                while(true){
+                    val n=reader.read(buf)
+                    if(n<0)break
+                    require(out.length+n<=8388608)
+                    out.append(buf,0,n)
+                }
+                out.toString()
+            }
+        }finally{conn.disconnect()}
+    }
+    fun test(c:Context,address:String,entered:String):Boolean{
+        val base=origin(address)?:return false
+        val auth=if(entered.isBlank())connection(c).also{require(base==it.server)}
+            else Connection(base,entered.also{require(it.length<=8192 && it.none(Char::isWhitespace))})
+        return JSONObject(request(auth,"/api/")).has("message")
+    }
+    internal fun discover(c:Context):List<RoomEntity>{
+        val auth=connection(c)
+        val result=try{
+            RoomEntity.parse(request(auth,"/api/template",RoomEntity.query))
+        }catch(e:SecurityException){throw e}
+        catch(e:Exception){RoomEntity.parse(request(auth,"/api/states"))}
+        check(auth==connection(c))
+        return result
     }
     data class Reading(val display:String,val percent:Int?,val time:Long)
     fun parseReading(raw:JSONObject,now:Long):Reading {
@@ -131,15 +170,19 @@ object HomeAssistant {
         }
         return result.isSuccess
     }
-    fun command(l:CanvasLayer,percent:Int?):JSONObject{
+    fun command(l:CanvasLayer,percent:Int?,rgb:List<Int>?=null):JSONObject{
         require(valid(l)&&service(l)!=null)
         val body=JSONObject().put("entity_id",l.value)
-        if(l.option=="Brightness"){require(percent!=null && percent in 1..100);body.put("brightness_pct",percent)}
+        if(l.option=="Light color"){
+            require(rgb!=null && rgb.size==3 && rgb.all{it in 0..255})
+            body.put("rgb_color",org.json.JSONArray(rgb))
+        }
+        if(l.option=="Brightness"||l.option=="Light color"){require(percent!=null && percent in 1..100);body.put("brightness_pct",percent)}
         return body
     }
-    fun execute(c:Context,l:CanvasLayer,percent:Int?=null,expectedServer:String=server(c)){
+    fun execute(c:Context,l:CanvasLayer,percent:Int?=null,expectedServer:String=server(c),rgb:List<Int>?=null){
         val (domain,service)=service(l)?:error("Unsupported action")
-        val body=command(l,percent).toString().toByteArray(Charsets.UTF_8)
+        val body=command(l,percent,rgb).toString().toByteArray(Charsets.UTF_8)
         val auth=connection(c)
         require(auth.server==expectedServer)
         val conn=open(auth,"/api/services/$domain/$service")
@@ -163,7 +206,22 @@ class HomeAssistantActivity:Activity(){
         box.addView(state)
         var value=HomeAssistant.reading(this,layer)?.percent?.coerceIn(1,100)?:50
         var touched=false
-        val brightness=layer.option=="Brightness"
+        val color=layer.option=="Light color"
+        val brightness=layer.option=="Brightness" || color
+        val palette=listOf("Amber","Rose","Green","Sky","Blue","Violet","White")
+        val colors=listOf(0xffaa44,0xff4060,0x36ef89,0x48caff,0x3650ff,0xb342ff,0xffffff)
+        val choice=Spinner(this)
+        if(color){
+            val swatch=TextView(this).apply{height=(22*resources.displayMetrics.density).toInt()}
+            choice.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,palette)
+            choice.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
+                override fun onItemSelected(parent:AdapterView<*>?,view:android.view.View?,position:Int,id:Long){
+                    swatch.setBackgroundColor(colors[position] or android.graphics.Color.BLACK)
+                }
+                override fun onNothingSelected(parent:AdapterView<*>?){}
+            }
+            box.addView(choice);box.addView(swatch)
+        }
         val slider=SeekBar(this)
         val label=TextView(this)
         if(brightness){
@@ -181,11 +239,16 @@ class HomeAssistantActivity:Activity(){
         }
         val readOnly=HomeAssistant.sensor(layer)
         val dialog=AlertDialog.Builder(this).setTitle(layer.label)
-            .setMessage(layer.option+"\n"+layer.value+"\n"+expected).setView(box)
+            .setMessage(layer.option+"\n"+layer.value+"\n"+expected).setView(ScrollView(this).apply{addView(box)})
             .setOnCancelListener{finish()}
         if(!readOnly)dialog.setNegativeButton("Cancel"){_,_->finish()}
-        dialog.setPositiveButton(if(readOnly)"Done" else if(brightness)"Set brightness" else "Run"){_,_->
-            if(readOnly)finish() else runAction(id,layer,if(brightness)value else null,expected)
+        dialog.setPositiveButton(if(readOnly)"Done" else if(color)"Set color" else if(brightness)"Set brightness" else "Run"){_,_->
+            if(readOnly)finish() else {
+                val rgb=if(color)colors[choice.selectedItemPosition.coerceIn(colors.indices)].let{
+                    listOf(android.graphics.Color.red(it),android.graphics.Color.green(it),android.graphics.Color.blue(it))
+                }else null
+                runAction(id,layer,if(brightness)value else null,expected,rgb)
+            }
         }.show()
         if(HomeAssistant.readable(layer)){
             val executor=Executors.newSingleThreadExecutor()
@@ -203,7 +266,7 @@ class HomeAssistantActivity:Activity(){
             }
         }
     }
-    private fun runAction(id:Int,layer:CanvasLayer,percent:Int?,expected:String){
+    private fun runAction(id:Int,layer:CanvasLayer,percent:Int?,expected:String,rgb:List<Int>?){
         setContentView(ProgressBar(this))
         val executor=Executors.newSingleThreadExecutor()
         executor.execute{
@@ -212,7 +275,7 @@ class HomeAssistantActivity:Activity(){
                     val root=Store(this).widget(id)?:error("Removed")
                     check(id in GlassWidget.ids(this)&&StackEngine.resolve(this,id,root).index==0)
                     check(root.layers.any{it==layer})
-                    HomeAssistant.execute(this,layer,percent,expected)
+                    HomeAssistant.execute(this,layer,percent,expected,rgb)
                 }
                 if(result.isSuccess)Weather.refreshOne(this,id,true)
                 runOnUiThread{
@@ -230,6 +293,29 @@ class HomeAssistantActivity:Activity(){
         val address=EditText(this).apply{hint="https://your-ha.example.com";setText(HomeAssistant.server(this@HomeAssistantActivity));inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI;setSingleLine(true)}
         val token=EditText(this).apply{hint=if(HomeAssistant.configured(this@HomeAssistantActivity))"Token saved · blank to keep" else "Long-lived access token";inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD;setSingleLine(true)}
         form.addView(address);form.addView(token)
+        val result=TextView(this)
+        form.addView(Button(this).apply{
+            text="Test connection"
+            setOnClickListener{
+                val base=address.text.toString()
+                val secret=token.text.toString()
+                isEnabled=false
+                result.text="Checking…"
+                val worker=Executors.newSingleThreadExecutor()
+                worker.execute{
+                    val ok=runCatching{HomeAssistant.test(applicationContext,base,secret)}.getOrDefault(false)
+                    worker.shutdown()
+                    runOnUiThread{
+                        if(!isDestroyed && !isFinishing){
+                            isEnabled=true
+                            result.text=if(base!=address.text.toString() || secret!=token.text.toString())"Connection changed. Test again."
+                                else if(ok)"Connected · "+HomeAssistant.origin(base) else "Check the HTTPS address and token."
+                        }
+                    }
+                }
+            }
+        })
+        form.addView(result)
         form.addView(Button(this).apply{text="Save connection";setOnClickListener{runCatching{HomeAssistant.save(this@HomeAssistantActivity,address.text.toString(),token.text.toString())}.onSuccess{Weather.refreshAll(this@HomeAssistantActivity);Toast.makeText(this@HomeAssistantActivity,"Connection saved. Refreshing widgets.",Toast.LENGTH_SHORT).show();finish()}.onFailure{Toast.makeText(this@HomeAssistantActivity,"Enter a valid HTTPS origin and token.",Toast.LENGTH_LONG).show()}}})
         form.addView(Button(this).apply{text="Remove saved connection";setOnClickListener{HomeAssistant.clear(this@HomeAssistantActivity);Weather.refreshAll(this@HomeAssistantActivity);finish()}})
         form.addView(Button(this).apply{text="Back";setOnClickListener{finish()}})

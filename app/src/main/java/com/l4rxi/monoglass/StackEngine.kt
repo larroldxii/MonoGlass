@@ -6,10 +6,11 @@ import android.widget.RemoteViews
 import org.json.*
 
 data class Kit(val pages:List<String> = emptyList(),val mode:String="Tap",val minutes:Int=30,val indicator:String="Dots",
-    val vars:String="",val ink:String="#B0DFFF",val face:String="Sans"){
+    val vars:String="",val ink:String="#B0DFFF",val face:String="Sans",val player:String="Auto"){
     fun json()=JSONObject().put("pages",JSONArray(pages)).put("mode",mode).put("minutes",minutes)
-        .put("indicator",indicator).put("vars",vars).put("ink",ink).put("face",face)
+        .put("indicator",indicator).put("vars",vars).put("ink",ink).put("face",face).put("player",player)
     companion object{
+        val players=listOf("Auto","Plexamp","Spotify")
         val modes=listOf("Tap","Interval","Day / night","Playing","Low battery")
         val indicators=listOf("Dots","Numbers","Names")
         val fonts=listOf("Sans","Mono","Serif","Condensed")
@@ -20,7 +21,7 @@ data class Kit(val pages:List<String> = emptyList(),val mode:String="Tap",val mi
                 o.optString("mode").takeIf{it in modes}?:"Tap",o.optInt("minutes",30).coerceIn(15,1440),
                 o.optString("indicator").takeIf{it in indicators}?:"Dots",o.optString("vars").take(480),
                 o.optString("ink").takeIf{it.matches(Regex("#[a-fA-F0-9]{6}"))}?:"#B0DFFF",
-                o.optString("face").takeIf{it in fonts}?:"Sans")
+                o.optString("face").takeIf{it in fonts}?:"Sans",o.optString("player").takeIf{it in players}?:"Auto")
         }
     }
 }
@@ -59,7 +60,7 @@ internal object StackEngine {
         val last=if(same)sp.getLong("last",0) else if(kit.mode=="Interval")now else 0L
         val manual=if(same)sp.getInt("manual",0) else 0
         var i=index(kit,pages.size,now,last,manual,java.time.LocalTime.now().hour,
-            kit.mode=="Playing" && Music.controller(c)?.playbackState?.state==PlaybackState.STATE_PLAYING,
+            kit.mode=="Playing" && Music.controller(c,kit.player)?.playbackState?.state==PlaybackState.STATE_PLAYING,
             if(kit.mode=="Low battery")AdvancedElements.battery(c)?:100 else 100)
         if(previous)i=(i+pages.size-1)%pages.size else if(advance)i=(i+1)%pages.size
         if(advance || previous || !same)sp.edit().putString("key",key).putLong("last",if(advance || previous)now else last).putInt("manual",i).apply()

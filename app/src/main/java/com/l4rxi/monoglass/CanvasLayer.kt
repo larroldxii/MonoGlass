@@ -81,7 +81,7 @@ object CanvasArt {
     fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0):Bitmap {
         val p=if(nativeClock)p else Expressions.resolve(ctx,p)
         val bitmap=GlassArt.background(w,h,scale,p);val c=Canvas(bitmap)
-        val ctrl=if(p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")||(it.kind=="Ring"&&it.option=="Music"))})Music.controller(ctx)else null
+        val ctrl=if(p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")||(it.kind=="Ring"&&it.option=="Music"))})Music.controller(ctx,p.kit.player)else null
         val meta=ctrl?.metadata;val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
         val now=java.util.Date();val art=Music.art(ctrl);val accent=if(p.layers.any{it.accent})AdvancedElements.artworkColor(art)else null;val musicFraction=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
         p.layers.filterNot{it.hidden}.forEach{layer->
@@ -106,7 +106,27 @@ object CanvasArt {
                     if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
                 }
                 "Photo"->{val b=if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(b!=null)image(c,r,l,scale,PhotoSoftener.apply(b,l.blur))else text(ctx,c,r,l,scale,"Photo")}
-                "Album art"->{val b=art;if(b!=null)image(c,r,l,scale,PhotoSoftener.apply(b,l.blur),angle=if(l.spin&&!nativeClock)(animationMs%12000)*.03f else 0f)else text(ctx,c,r,l,scale,"♫")}
+                "Album art"->{
+                    val angle=if(l.spin&&!nativeClock)(animationMs%12000)*.03f else 0f
+                    if(l.spin && l.mask=="Circle"){
+                        val radius=min(r.width(),r.height())*.5f
+                        val vinyl=Paint(Paint.ANTI_ALIAS_FLAG)
+                        vinyl.shader=SweepGradient(r.centerX(),r.centerY(),intArrayOf(0xff111115.toInt(),0xff44444a.toInt(),0xff131316.toInt(),0xff393940.toInt(),0xff111115.toInt()),null)
+                        vinyl.alpha=l.opacity*255/100
+                        c.drawCircle(r.centerX(),r.centerY(),radius,vinyl)
+                        vinyl.shader=null;vinyl.style=Paint.Style.STROKE;vinyl.strokeWidth=.7f
+                        vinyl.color=Color.argb(l.opacity*36/100,255,255,255)
+                        for(i in 1..8)c.drawCircle(r.centerX(),r.centerY(),radius*(.60f+i*.045f),vinyl)
+                        val d=radius*.6f
+                        val label=RectF(r.centerX()-d,r.centerY()-d,r.centerX()+d,r.centerY()+d)
+                        if(art!=null)image(c,label,l,scale,art,angle=angle)
+                        else {
+                            c.save();c.rotate(angle,r.centerX(),r.centerY())
+                            text(ctx,c,label,l,scale,"♫");c.restore()
+                        }
+                    }else if(art!=null)image(c,r,l,scale,PhotoSoftener.apply(art,l.blur),angle=angle)
+                    else text(ctx,c,r,l,scale,"♫")
+                }
                 "Icon","App shortcut"->{
                     if(l.iconBackground)c.drawPath(GlassEffects.shape(r,l.mask,l.radius*scale),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(l.opacity*45/100,255,255,255)})
                     val iconRect=RectF(r).apply{if(l.iconBackground)inset(width()*.15f,height()*.15f)}

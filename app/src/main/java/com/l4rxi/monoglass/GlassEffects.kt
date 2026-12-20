@@ -33,7 +33,12 @@ object GlassEffects {
                 intArrayOf(hot,t,t,Color.argb(a/2,255,255,255)),floatArrayOf(0f,.25f,.72f,1f),Shader.TileMode.CLAMP)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f,scale*2.5f)
             c.drawRoundRect(r,radius,radius,paint)
-            paint.style=Paint.Style.FILL;paint.shader=null
+            paint.style=Paint.Style.FILL
+            // A broad, low-opacity reflection between the rim and the shaded interior.
+            paint.shader=LinearGradient(startX,startY,r.centerX()-x,r.centerY()-y,
+                intArrayOf(t,Color.argb(a/5,255,255,255),t),floatArrayOf(.08f,.28f,.42f),Shader.TileMode.CLAMP)
+            c.drawRect(r,paint)
+            paint.shader=null
         }
         if(p.frost>0&&p.glassStyle!="Clear"){
             paint.shader=BitmapShader(grain,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
@@ -43,9 +48,10 @@ object GlassEffects {
         if(p.innerShade>0){
             val inset=min(r.width(),r.height())*.12f
             paint.style=Paint.Style.STROKE;paint.strokeWidth=inset*2
-            paint.color=Color.argb(p.innerShade*135/100,0,0,0)
+            paint.color=Color.argb(p.innerShade*120/100,0,0,0)
+            val shadowBounds=RectF(r).apply{offset(0f,-inset*.28f)}
             paint.maskFilter=BlurMaskFilter(max(1f,inset*.92f),BlurMaskFilter.Blur.NORMAL)
-            c.drawRoundRect(r,radius,radius,paint);paint.maskFilter=null;paint.style=Paint.Style.FILL
+            c.drawRoundRect(shadowBounds,radius,radius,paint);paint.maskFilter=null;paint.style=Paint.Style.FILL
         }
         if(p.edgeGlow>0){
             val color=Color.parseColor(p.glowColor);paint.style=Paint.Style.STROKE

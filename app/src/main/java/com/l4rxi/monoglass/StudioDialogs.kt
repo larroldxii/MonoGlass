@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -51,6 +52,15 @@ import androidx.compose.ui.window.DialogProperties
     val effective=remember(draft,simulate,tick){if(simulate)SmartRules.effective(context,draft) else draft}
     var expanded by rememberSaveable(source.id){mutableStateOf(false)}
     val p=StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
+    val flash=remember{androidx.compose.animation.core.Animatable(0f)}
+    var hit by remember{mutableStateOf<CanvasLayer?>(null)}
+    var taps by remember{mutableIntStateOf(0)}
+    LaunchedEffect(taps){
+        if(taps>0){
+            flash.snapTo(.26f)
+            flash.animateTo(0f,androidx.compose.animation.core.tween(280))
+        }
+    }
     val ratio=when{
         source.wideAt>0 -> if(wide)2.2f else 1f
         sizeName=="Wide"->2.2f
@@ -78,12 +88,20 @@ import androidx.compose.ui.window.DialogProperties
                             CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f),animationMs=tick*125L)
                         }
                         Image(bitmap.asImageBitmap(),"Interactive preview",contentScale=ContentScale.FillBounds,
-                            modifier=Modifier.size(w,w/ratio).testTag("interactive_preview").pointerInput(p){
+                            modifier=Modifier.size(w,w/ratio).testTag("interactive_preview").drawWithContent{
+                                drawContent()
+                                hit?.let{l->if(flash.value>0f)drawRoundRect(
+                                    color=androidx.compose.ui.graphics.Color.White.copy(alpha=flash.value),
+                                    topLeft=androidx.compose.ui.geometry.Offset(size.width*l.x,size.height*l.y),
+                                    size=androidx.compose.ui.geometry.Size(size.width*l.width,size.height*l.height),
+                                    cornerRadius=androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))}
+                            }.pointerInput(p){
                             detectTapGestures { point->
                                 val x=point.x/size.width
                                 val y=point.y/size.height
                                 val l=Expressions.resolve(context,p).layers.lastOrNull{!it.hidden && (it.action!="None"||it.kind in listOf("Checklist","Switch")) &&
                                     x in it.x..it.x+it.width && y in it.y..it.y+it.height}
+                                hit=l;if(l!=null)taps++
                                 if(l==null)hint="No action at this position"
                                 else if(l.kind=="Switch"||l.kind=="Checklist"){
                                     val count=UtilityElements.tasks(l.value).size

@@ -80,7 +80,7 @@ internal object Expressions {
         if("ram" in code)AdvancedElements.fraction(c,"RAM used",null)?.let{vars["ram"]=it*100.0}
         if("network" in code)labels["network"]=UtilityElements.network(c)
         if("playing" in code || "progress" in code || "remaining" in code){
-            val ctrl=Music.controller(c)
+            val ctrl=Music.controller(c,p.kit.player)
             val duration=ctrl?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
             val position=Music.position(ctrl,duration)
             vars["playing"]=if(ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING)1.0 else 0.0

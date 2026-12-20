@@ -74,6 +74,7 @@ import kotlin.math.roundToInt
             delay(15000)
         }
     }
+    RoomPicker(layer,update)
     Options(AdvancedElements.haActions,layer.option){update(layer.copy(option=it,action="Home Assistant"))}
     OutlinedTextField(layer.label,{update(layer.copy(label=it.take(50)))},label={Text("Tile label")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(layer.value,{update(layer.copy(value=it.trim().take(160)))},label={Text("Entity ID")},singleLine=true,modifier=Modifier.fillMaxWidth())
