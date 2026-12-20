@@ -22,7 +22,20 @@ object StudioDiagnostics {
     fun report(c:Context):String {
         val m=android.appwidget.AppWidgetManager.getInstance(c)
         val version=runCatching{c.packageManager.getPackageInfo(c.packageName,0).versionName}.getOrNull()
-        return "MonoGlass "+version+"\nAndroid API "+Build.VERSION.SDK_INT+"\nInstalled widgets: "+GlassWidget.ids(c).size+"\nDirect pin supported: "+m.isRequestPinAppWidgetSupported+"\nBattery saver: "+(c.getSystemService(PowerManager::class.java)?.isPowerSaveMode==true)+"\n\n"+prefs(c).getString("events","No local events yet.").orEmpty()
+        val cfg=c.resources.configuration
+        val sizes=GlassWidget.ids(c).mapIndexed{index,id->
+            runCatching{
+                val options=m.getAppWidgetOptions(id)
+                val w=options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+                val h=options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+                val p=Store(c).widget(id)
+                val reported=if(Build.VERSION.SDK_INT>=31)options.getParcelableArrayList<android.util.SizeF>(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty() else emptyList()
+                val selected=FoldOptions.sizes(reported,p?.wideAt?:0)
+                val last=WidgetHealth.last(c,id)
+                "Widget "+(index+1)+" · "+(p?.type?:"unbound")+" · "+w+"×"+h+" dp · threshold "+(p?.wideAt?:0)+" · layouts "+selected.joinToString()+" · last send "+if(last==0L)"unknown" else ((System.currentTimeMillis()-last).coerceAtLeast(0L)/60000).toString()+" min ago"
+            }.getOrDefault("Widget "+(index+1)+" · details unavailable")
+        }.joinToString("\n")
+        return "MonoGlass "+version+"\nWindow "+cfg.screenWidthDp+"×"+cfg.screenHeightDp+" dp · font "+cfg.fontScale+" · "+cfg.densityDpi+" dpi\n"+sizes+"\nAndroid API "+Build.VERSION.SDK_INT+"\nInstalled widgets: "+GlassWidget.ids(c).size+"\nDirect pin supported: "+m.isRequestPinAppWidgetSupported+"\nBattery saver: "+(c.getSystemService(PowerManager::class.java)?.isPowerSaveMode==true)+"\n\n"+prefs(c).getString("events","No local events yet.").orEmpty()
     }
     fun clear(c:Context){prefs(c).edit().clear().apply()}
     fun install(c:Context){

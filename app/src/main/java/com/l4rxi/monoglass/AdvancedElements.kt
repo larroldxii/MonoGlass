@@ -19,7 +19,7 @@ object AdvancedElements {
     val ringSources=listOf("Battery","Music","RAM used","Storage used")
     val systemSources=listOf("RAM used","Storage used","Battery","Battery temperature","Charging status","Uptime")
     val weatherFields=listOf("Temperature","Feels like","Condition","Humidity","Wind","Today high / low","Rain chance")
-    val haActions=listOf("Toggle light","Toggle switch","Run script","Activate scene")
+    val haActions=listOf("Toggle light","Brightness","Temperature","Humidity","Sensor","Toggle switch","Run script","Activate scene")
     fun battery(ctx:Context):Int?=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf{it in 0..100}
     private fun memory(ctx:Context):Pair<Long,Long>?=runCatching{val m=ActivityManager.MemoryInfo();requireNotNull(ctx.getSystemService(ActivityManager::class.java)).getMemoryInfo(m);(m.totalMem-m.availMem).coerceAtLeast(0) to m.totalMem}.getOrNull()
     private fun storage(ctx:Context):Pair<Long,Long>?=runCatching{val s=StatFs(ctx.filesDir.path);(s.totalBytes-s.availableBytes).coerceAtLeast(0) to s.totalBytes}.getOrNull()

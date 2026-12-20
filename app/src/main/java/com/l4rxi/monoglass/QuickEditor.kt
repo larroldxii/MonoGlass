@@ -80,6 +80,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 };repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
                 Text("Text and accent color",fontSize=14.sp,fontWeight=FontWeight.Medium)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("#FFFFFF","#BFC5CD","#A9C7F3","#E6C8AB","#C6E4CB").forEach{hex->Box(Modifier.size(42.dp).background(Color(android.graphics.Color.parseColor(hex)),RoundedCornerShape(12.dp)).border(if(p.color==hex)3.dp else 1.dp,if(p.color==hex)Color(0xFF80ADFF)else Color.Gray,RoundedCornerShape(12.dp)).clickable{changed(QuickStyles.color(current,hex))})}}
+                GlassControls(p){changed(it)}
                 QuickSlider("Transparency",100-p.opacity,0..100){changed(current.copy(opacity=100-it,glassStyle=if(current.glassStyle=="Clear"&&it<100)"Glass" else current.glassStyle))}
                 QuickSlider("Rounded corners",p.radius,0..40){changed(current.copy(radius=it))}
                 Row{TextButton(onClick={changed(current.copy(glassStyle=original.glassStyle,opacity=original.opacity,radius=original.radius,border=original.border,highlight=original.highlight,frost=original.frost,innerShade=original.innerShade,edgeGlow=original.edgeGlow,glowColor=original.glowColor))}){Text("Reset background")};TextButton(onClick=onAdvanced){Text("More styling ›")}}
@@ -104,7 +105,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                         "Switch","Button"->InteractiveFields(l){update(it)}
                         "Screen time"->{OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")};Text("Approximate app foreground time today.",fontSize=12.sp)}
                         "Settings shortcut"->{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.shortcuts.forEach{o->FilterChip(selected=l.option==o,onClick={update(l.copy(option=o))},label={Text(o)})}}}
-                        "HA control"->{OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Entity ID")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={context.startActivity(Intent(context,HomeAssistantActivity::class.java).putExtra("settings",true))}){Text("Connect Home Assistant")};TextButton(onClick=onAdvanced){Text("Change smart-home action")}}
+                        "HA control"->HomeFields(l){update(it)}
                         else->OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Configure "+l.kind)}
                     }
                 }

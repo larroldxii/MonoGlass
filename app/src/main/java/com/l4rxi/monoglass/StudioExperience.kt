@@ -140,7 +140,7 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
 @Composable internal fun liveCanvasImage(p: Preset, size: String, revision: Int = 0): android.graphics.Bitmap {
     val context = LocalContext.current
     val foreground = foregroundPreview()
-    val live = p.layers.any { !it.hidden && (Expressions.active(it) || it.accent || it.kind in listOf(
+    val live = p.layers.any { !it.hidden && (it.kind=="HA control" || Expressions.active(it) || it.accent || it.kind in listOf(
         "Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist",
         "Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock",
         "Agenda","Screen time","Network","Music bars")) }

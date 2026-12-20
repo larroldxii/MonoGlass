@@ -1,0 +1,85 @@
+package com.l4rxi.monoglass
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.*
+import kotlin.math.roundToInt
+
+@Composable internal fun GlassControls(p:Preset,change:(Preset)->Unit){
+    var open by rememberSaveable(p.id){mutableStateOf(false)}
+    OutlinedButton(onClick={open=!open},modifier=Modifier.fillMaxWidth().testTag("glass_lab")){Text(if(open)"Close glass preview" else "Glass preview")}
+    if(!open)return
+    val live by rememberUpdatedState(p)
+    val edit by rememberUpdatedState(change)
+    val image=remember(p){WidgetImages.background(440,176,1.4f,p)}
+    Image(image.asImageBitmap(),"Glass reflection",contentScale=ContentScale.FillBounds,
+        modifier=Modifier.fillMaxWidth().height(120.dp).testTag("glass_surface")
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                androidx.compose.ui.graphics.Color(0xFF374964),androidx.compose.ui.graphics.Color(0xFF121520),
+                androidx.compose.ui.graphics.Color(0xFF806554)))).padding(10.dp).pointerInput(p.id){
+                detectDragGestures{event,_->
+                    event.consume()
+                    val angle=Math.toDegrees(kotlin.math.atan2((event.position.y-size.height/2).toDouble(),
+                        (event.position.x-size.width/2).toDouble()))
+                    edit(live.copy(gradientAngle=((angle+360).roundToInt()%360),highlight=live.highlight.coerceAtLeast(20)))
+                }
+            })
+    Text("Angle · "+p.gradientAngle+"°",modifier=Modifier.testTag("light_angle"))
+    Text("Drag the reflection to change the lighting angle. The background colors are a preview.",fontSize=12.sp)
+    Row(Modifier.fillMaxWidth()){
+        listOf("Liquid","Smoke","Ice","Clear").forEach{look->
+            TextButton(contentPadding=PaddingValues(horizontal=1.dp),modifier=Modifier.weight(1f).testTag("look_"+look),onClick={change(when(look){
+                "Clear"->QuickStyles.apply(p,"Transparent").copy(borderWidth=0)
+                "Smoke"->p.copy(glassStyle="Glass",opacity=86,highlight=18,innerShade=58,edgeGlow=9,frost=20)
+                "Ice"->p.copy(glassStyle="Glass",opacity=47,highlight=70,innerShade=14,edgeGlow=48,frost=31,glowColor="#95CEFF")
+                else->p.copy(glassStyle="Glass",opacity=63,highlight=58,innerShade=31,edgeGlow=34,frost=6,gradientAngle=230,glowColor="#D4EBFF")
+            })}){Text(look)}
+        }
+    }
+    @Composable fun adjust(title:String,value:Int,apply:(Int)->Preset){
+        Text(title+" · "+value+"%",fontSize=13.sp)
+        Slider(value.toFloat(),{edit(apply(it.roundToInt()))},valueRange=0f..100f)
+    }
+    if(p.glassStyle!="Clear"){
+        adjust("Reflection",p.highlight){live.copy(highlight=it)}
+        adjust("Depth",p.innerShade){live.copy(innerShade=it)}
+        adjust("Grain",p.frost){live.copy(frost=it)}
+    }
+    adjust("Edge light",p.edgeGlow){live.copy(edgeGlow=it)}
+    Options(listOf("#D4EBFF","#FFFFFF","#E5BCFF","#9BFBD9","#FFC58D"),p.glowColor){change(p.copy(glowColor=it))}
+}
+
+@Composable internal fun HomeFields(layer:CanvasLayer,update:(CanvasLayer)->Unit){
+    val c=LocalContext.current
+    var message by remember(layer.value,layer.option){mutableStateOf("")}
+    var watching by remember(layer.id,layer.value){mutableStateOf(false)}
+    val foreground=foregroundPreview()
+    val canRead=HomeAssistant.readable(layer)&&HomeAssistant.configured(c)
+    LaunchedEffect(watching,layer.value,layer.option,foreground,canRead){
+        if(watching && foreground && canRead)while(true){
+            val ok=withContext(Dispatchers.IO){HomeAssistant.refresh(c,layer,true)}
+            message=if(ok)HomeAssistant.status(c,layer) else "Read failed. Check connection and entity."
+            if(!ok){watching=false;break}
+            delay(15000)
+        }
+    }
+    Options(AdvancedElements.haActions,layer.option){update(layer.copy(option=it,action="Home Assistant"))}
+    OutlinedTextField(layer.label,{update(layer.copy(label=it.take(50)))},label={Text("Tile label")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(layer.value,{update(layer.copy(value=it.trim().take(160)))},label={Text("Entity ID")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    val domain=if(HomeAssistant.sensor(layer))"sensor" else HomeAssistant.service(layer)?.first?:"light"
+    Text("Use "+domain+".your_entity · "+if(HomeAssistant.sensor(layer))"Tap to refresh." else "Confirm each command on your phone.",fontSize=12.sp)
+    if(canRead)TextButton(onClick={watching=!watching}){Text(if(watching)"Stop live readings" else "Read live · every 15 seconds")}
+    if(message.isNotBlank())Text(message)
+    OutlinedButton(onClick={c.startActivity(android.content.Intent(c,HomeAssistantActivity::class.java).putExtra("settings",true))}){Text("Home Assistant connection")}
+}

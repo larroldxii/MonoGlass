@@ -16,7 +16,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
 class GlassWidget: AppWidgetProvider() {
-    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){val store=Store(c);val unbound=ids.filter{store.pendingToken()==null&&store.widget(it)==null&&store.pendingForNew(it)!=null};if(unbound.size==1){val id=unbound.first();store.pendingForNew(id)?.let{store.bind(id,it);store.clearPending()}};ids.forEach{runCatching{render(c,it)}.onFailure{e->StudioDiagnostics.record(c,"Launcher update failed",e)}}; Weather.schedule(c);ids.forEach{id->store.widget(id)?.let{if(Weather.locations(SmartRules.effective(c,it)).isNotEmpty())Weather.refreshOne(c,id)}}}
+    override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){val store=Store(c);val unbound=ids.filter{store.pendingToken()==null&&store.widget(it)==null&&store.pendingForNew(it)!=null};if(unbound.size==1){val id=unbound.first();store.pendingForNew(id)?.let{store.bind(id,it);store.clearPending()}};ids.forEach{runCatching{render(c,it)}.onFailure{e->StudioDiagnostics.record(c,"Launcher update failed",e)}}; Weather.schedule(c);ids.forEach{id->store.widget(id)?.let{if(HomeAssistant.needsRefresh(SmartRules.effective(c,it)))Weather.refreshOne(c,id)}}}
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){runCatching{render(c,id)}.onFailure{StudioDiagnostics.record(c,"Widget resize failed",it)}}
     override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Store(c).remove(it);WidgetHealth.remove(c,it);StackEngine.clear(c,it)};Weather.schedule(c)}
     override fun onDisabled(c:Context){Weather.schedule(c)}
@@ -37,15 +37,14 @@ class GlassWidget: AppWidgetProvider() {
             val page=StackEngine.resolve(c,id,Store(c).widget(id)?:Preset())
             val p=SmartRules.effective(c,page.design)
             fun layout(width:Int?=null,height:Int?=null):RemoteViews{
-                val h=height?:m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140)
+                val h=height?:m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140).takeIf{it>0}?:140
                 return StackEngine.wrap(c,id,page,views(c,id,p,width,if(page.total>1)h-36 else h))
             }
             // Some launcher/display transitions supply unusable size lists or reject size-map RemoteViews.
             // A failed responsive update must not prevent the ordinary single-layout update.
             if(android.os.Build.VERSION.SDK_INT>=31){
                 try{
-                    val sizes=m.getAppWidgetOptions(id).getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
-                        ?.filter{it.width.isFinite()&&it.height.isFinite()&&it.width>=1f&&it.height>=1f}?.distinct()?.take(4)
+                    val sizes=FoldOptions.sizes(m.getAppWidgetOptions(id).getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty(),p.wideAt)
                     if(!sizes.isNullOrEmpty()){
                         m.updateAppWidget(id,RemoteViews(sizes.associateWith{layout(it.width.toInt(),it.height.toInt())}))
                         return
@@ -55,7 +54,7 @@ class GlassWidget: AppWidgetProvider() {
             m.updateAppWidget(id,layout())
         }
         fun views(c:Context,id:Int,p:Preset,overrideW:Int?=null,overrideH:Int?=null):RemoteViews {
-            val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val density=c.resources.displayMetrics.density; val wdp=(overrideW?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200)).coerceIn(70,650); val hdp=(overrideH?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140)).coerceIn(70,650)
+            val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val density=c.resources.displayMetrics.density; val wdp=(overrideW?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200).takeIf{it>0}?:200).coerceIn(36,1200); val hdp=(overrideH?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140).takeIf{it>0}?:140).coerceIn(24,1200)
             if(p.type=="Custom")return CanvasArt.views(c,id,StudioParts.forWidth(p,wdp),wdp,hdp)
             val d=minOf(density,480f/maxOf(wdp,hdp));val w=(wdp*d).toInt().coerceAtLeast(1);val h=(hdp*d).toInt().coerceAtLeast(1)
             val v=RemoteViews(c.packageName,R.layout.glass_widget); val color=Color.parseColor(p.color); val secondary=Color.argb(185,Color.red(color),Color.green(color),Color.blue(color)); val pad=(p.padding*density).toInt()
@@ -99,12 +98,12 @@ class GlassWidget: AppWidgetProvider() {
     }
 }
 class WidgetActions: BroadcastReceiver(){
-    override fun onReceive(c:Context,i:Intent){val action=i.getStringExtra("action")?:return;val id=i.getIntExtra("id",-1); if(action=="pin"){val widgetId=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);val presetId=i.getStringExtra("preset");val store=Store(c);if(widgetId in GlassWidget.ids(c) && store.claimPin(widgetId,i.getStringExtra("token"),presetId)!=null){runCatching{GlassWidget.render(c,widgetId)}.onSuccess{StudioDiagnostics.record(c,"Launcher pin callback applied")}.onFailure{StudioDiagnostics.record(c,"Pin callback render failed",it)};Weather.schedule(c);if(Weather.locations(SmartRules.effective(c,store.widget(widgetId)?:return)).isNotEmpty())Weather.refreshOne(c,widgetId)} else StudioDiagnostics.record(c,"Skipped stale or already configured pin callback");return}; if(action=="stackNext"){
+    override fun onReceive(c:Context,i:Intent){val action=i.getStringExtra("action")?:return;val id=i.getIntExtra("id",-1); if(action=="pin"){val widgetId=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);val presetId=i.getStringExtra("preset");val store=Store(c);if(widgetId in GlassWidget.ids(c) && store.claimPin(widgetId,i.getStringExtra("token"),presetId)!=null){runCatching{GlassWidget.render(c,widgetId)}.onSuccess{StudioDiagnostics.record(c,"Launcher pin callback applied")}.onFailure{StudioDiagnostics.record(c,"Pin callback render failed",it)};Weather.schedule(c);if(HomeAssistant.needsRefresh(SmartRules.effective(c,store.widget(widgetId)?:return)))Weather.refreshOne(c,widgetId)} else StudioDiagnostics.record(c,"Skipped stale or already configured pin callback");return}; if(action=="stackNext"){
             if(id !in GlassWidget.ids(c))return
             val root=Store(c).widget(id)?:return
             val page=StackEngine.resolve(c,id,root,true)
             runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Stack navigation failed",it)}
-            if(Weather.locations(page.design).isNotEmpty())Weather.refreshOne(c,id)
+            if(HomeAssistant.needsRefresh(page.design))Weather.refreshOne(c,id)
             return
         }
         if(action.startsWith("task:") || action.startsWith("switch:")){
@@ -200,5 +199,16 @@ internal object WidgetInteraction {
             else->return null
         }
         return p.copy(layers=p.layers.map{if(it.id==id)it.copy(value=next) else it})
+    }
+}
+
+internal object FoldOptions {
+    fun sizes(raw:List<android.util.SizeF>,threshold:Int):List<android.util.SizeF>{
+        val all=raw.filter{it.width.isFinite()&&it.height.isFinite()&&it.width in 36f..1200f&&it.height in 24f..1200f}
+            .distinctBy{it.width.toInt() to it.height.toInt()}.sortedBy{it.width}
+        if(all.size<=4)return all
+        val choices=listOfNotNull(all.first(),all.last(),all.lastOrNull{it.width<threshold},
+            all.firstOrNull{it.width>=threshold},all.minByOrNull{it.height},all.maxByOrNull{it.height})
+        return (choices+all).distinct().take(4)
     }
 }

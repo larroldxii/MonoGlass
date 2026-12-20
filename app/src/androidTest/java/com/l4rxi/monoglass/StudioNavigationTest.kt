@@ -585,4 +585,154 @@ class StudioNavigationTest {
             c.deleteSharedPreferences(prefix+"local_history")
         }
     }
+
+    @Test fun homeStateAndCommandBoundaries(){
+        val light=CanvasLayer.create("HA control").copy(option="Brightness",value="light.desk")
+        val sensor=light.copy(option="Temperature",value="sensor.temperature")
+        val scene=light.copy(option="Activate scene",value="scene.relax")
+        check(HomeAssistant.command(light,55).getInt("brightness_pct")==55)
+        check(HomeAssistant.service(scene)==("scene" to "turn_on"))
+        check(HomeAssistant.readable(sensor) && !HomeAssistant.readable(scene))
+        check(runCatching{HomeAssistant.command(sensor,50)}.isFailure)
+        check(runCatching{HomeAssistant.command(light,0)}.isFailure)
+        check(!HomeAssistant.valid(light.copy(value="light.bad/../../../")))
+        val state=org.json.JSONObject().put("state","on").put("attributes",org.json.JSONObject().put("brightness",128))
+        check(HomeAssistant.parseReading(state,1L).percent==50)
+        val temp=org.json.JSONObject().put("state","22").put("attributes",org.json.JSONObject().put("unit_of_measurement","°C"))
+        check(HomeAssistant.parseReading(temp,1L).display=="22 °C")
+        val dashboard=StudioLibrary.designs.first{it.title=="Room dashboard"}.build()
+        check(dashboard.layers.size==4 && dashboard.layers.all{it.action=="Home Assistant" && it.option in AdvancedElements.haActions && it.color.startsWith("#")})
+        val privateDesign=dashboard.copy(layers=listOf(light,sensor,scene))
+        check(StudioArchive.shareCopy(privateDesign).layers.all{it.value.isBlank()})
+    }
+
+    @Test fun foldSizeChoicesAndTransparentGlass(){
+        val raw=listOf(180,200,240,280,340,380,420,650,650).map{android.util.SizeF(it.toFloat(),180f)}
+        val chosen=FoldOptions.sizes(raw,360)
+        check(chosen.map{it.width}.toSet()==setOf(180f,340f,380f,650f))
+        check(FoldOptions.sizes(listOf(android.util.SizeF(0f,0f)),360).isEmpty())
+        val bitmap=android.graphics.Bitmap.createBitmap(360,160,android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas=android.graphics.Canvas(bitmap)
+        val box=android.graphics.RectF(0f,0f,360f,160f)
+        val p=Preset(highlight=75,frost=10,edgeGlow=40)
+        GlassEffects.decorate(canvas,box,20f,1f,QuickStyles.apply(p,"Transparent"))
+        check(bitmap.getPixel(180,80)==0)
+        GlassEffects.decorate(canvas,box,20f,1f,p)
+        val first=bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888,false)
+        bitmap.eraseColor(0)
+        GlassEffects.decorate(canvas,box,20f,1f,p.copy(gradientAngle=315))
+        check(!bitmap.sameAs(first))
+        check(StudioDiagnostics.report(compose.activity).contains("Window "))
+    }
+
+    @Test fun reflectionControlsRespondToTouch(){
+        navigate("Create")
+        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        compose.onNodeWithTag("glass_lab").performScrollTo().performClick()
+        waitForTag("glass_surface")
+        compose.onNodeWithTag("look_Liquid",useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+        val angle=compose.onNodeWithTag("light_angle",useUnmergedTree=true)
+        angle.assert(hasText("Angle · 230°"))
+        compose.onNodeWithTag("glass_surface",useUnmergedTree=true).performScrollTo().performTouchInput{
+            swipe(center,center+androidx.compose.ui.geometry.Offset(width*.28f,0f),500)
+        }
+        angle.assert(!hasText("Angle · 230°"))
+        compose.onNodeWithText("Reflection · 58%",useUnmergedTree=true).assertExists()
+    }
+
+    @Test fun launcherSwitchRoundTripOnDisposableEmulator(){
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        assumeTrue(InstrumentationRegistry.getArguments().getString("monoglassResizeTest")=="true")
+        assumeTrue(android.os.Build.FINGERPRINT.contains("emulator") || android.os.Build.MODEL.contains("sdk_gphone") || android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
+        val c=compose.activity
+        val manager=android.appwidget.AppWidgetManager.getInstance(c)
+        assumeTrue(manager.isRequestPinAppWidgetSupported)
+        val p=Preset(name="Switch trial",type="Custom",layers=listOf(CanvasLayer.create("Switch").copy(label="Fold test switch",height=.75f)))
+        val store=Store(c)
+        val token=java.util.UUID.randomUUID().toString()
+        val previous=GlassWidget.ids(c).toSet()
+        store.setPending(p,token)
+        val callbackIntent=Intent(c,WidgetActions::class.java).putExtra("action","pin").putExtra("preset",p.id).putExtra("token",token)
+            .setData(android.net.Uri.parse("monoglass://pin/"+token))
+        val callback=android.app.PendingIntent.getBroadcast(c,0,callbackIntent,android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE)
+        val task=c.getSystemService(android.app.ActivityManager::class.java)?.appTasks?.find{it.taskInfo.taskId==c.taskId}
+        val automation=instrumentation.uiAutomation
+        fun find(node:android.view.accessibility.AccessibilityNodeInfo?,predicate:(String)->Boolean):android.view.accessibility.AccessibilityNodeInfo?{
+            if(node==null)return null
+            if(node.isVisibleToUser && ((node.isClickable && predicate(node.text?.toString().orEmpty())) || predicate(node.contentDescription?.toString().orEmpty())))return node
+            for(i in 0 until node.childCount)find(node.getChild(i),predicate)?.let{return it}
+            return null
+        }
+        fun tap(label:String,predicate:(String)->Boolean){
+            val end=android.os.SystemClock.elapsedRealtime()+15000
+            while(android.os.SystemClock.elapsedRealtime()<end){
+                val node=find(automation.rootInActiveWindow,predicate)
+                if(node!=null){
+                    val rect=android.graphics.Rect()
+                    node.getBoundsInScreen(rect)
+                    if(!rect.isEmpty){shell("input tap "+rect.centerX()+" "+rect.centerY());return}
+                }
+                Thread.sleep(250)
+            }
+            error("Missing launcher control "+label+" foreground="+automation.rootInActiveWindow?.packageName+" bound="+GlassWidget.ids(c).count{it !in previous})
+        }
+        try{
+            compose.runOnIdle{check(manager.requestPinAppWidget(android.content.ComponentName(c,GlassWidget::class.java),null,callback))}
+            tap("Add"){it.lowercase() in setOf("add automatically","add","add to home screen")}
+            val until=android.os.SystemClock.elapsedRealtime()+15000
+            var applied=false
+            while(android.os.SystemClock.elapsedRealtime()<until){
+                val newId=GlassWidget.ids(c).firstOrNull{it !in previous}
+                if(newId!=null && store.widget(newId)?.id==p.id)break
+                val root=automation.rootInActiveWindow
+                if(!applied&&root?.packageName==c.packageName){
+                    val apply=find(root){it=="Apply changes"}
+                    if(apply!=null){
+                        apply.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                        applied=true
+                    }
+                }
+                Thread.sleep(250)
+            }
+            val target=GlassWidget.ids(c).firstOrNull{it !in previous}
+            check(target!=null && store.widget(target)?.id==p.id){"Pin binding absent. New ID="+target+" applied="+applied+" foreground="+automation.rootInActiveWindow?.packageName}
+            // The pin callback can precede the launcher's dismissal animation.
+            automation.waitForIdle(500,5000)
+            val home=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val launcher=c.packageManager.resolveActivity(home,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            val action=android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+            if(automation.rootInActiveWindow?.packageName!=launcher || launcher==null || automation.rootInActiveWindow?.packageName==c.packageName){
+                automation.performGlobalAction(action)
+            }
+            Thread.sleep(700)
+            if(automation.rootInActiveWindow?.packageName==c.packageName){
+                shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME")
+                Thread.sleep(600)
+            }
+            fun switchVisible()=find(automation.rootInActiveWindow){it.contains("Fold test switch")&&it.contains("Off")}!=null
+            val window=android.graphics.Rect()
+            automation.rootInActiveWindow?.getBoundsInScreen(window)
+            if(!switchVisible()&&!window.isEmpty && automation.rootInActiveWindow?.packageName!=c.packageName){
+                val y=window.height()*3/4
+                repeat(3){
+                    if(!switchVisible()){
+                        shell("input swipe "+window.width()*9/10+" "+y+" "+window.width()/10+" "+y+" 400")
+                        Thread.sleep(700)
+                    }
+                }
+            }
+            tap("Switch"){it.contains("Fold test switch") && it.contains("Off")}
+            val end=android.os.SystemClock.elapsedRealtime()+10000
+            while(android.os.SystemClock.elapsedRealtime()<end){
+                val newId=GlassWidget.ids(c).firstOrNull{it !in previous}
+                if(newId!=null && store.widget(newId)?.layers?.firstOrNull()?.value=="On")return
+                Thread.sleep(200)
+            }
+            error("Launcher tap did not persist")
+        }finally{
+            if(store.pendingToken()==token)store.clearPending()
+            task?.moveToFront()
+            instrumentation.waitForIdleSync()
+        }
+    }
 }
