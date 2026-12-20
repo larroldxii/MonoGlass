@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.sp
     if(!expanded)return
     Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Automatically change this widget",fontWeight=FontWeight.SemiBold)
-        val labels=SmartRule.modes
+        val labels=SmartRule.modes.filterNot{it=="Wallpaper"||it=="Album artwork"}
         labels.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{m->FilterChip(selected=rule.mode==m,onClick={onChange(p.copy(smart=if(m=="Home / work / night" && rule.mode!=m)rule.copy(mode=m,start=9,end=17) else rule.copy(mode=m)))},label={Text(m)},modifier=Modifier.weight(1f))};repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
         val profiles=rule.mode=="Home / work / night"
         if(profiles)Text("Home uses this widget. Set weekday work hours below. Night takes priority every day.")
@@ -29,9 +29,9 @@ import androidx.compose.ui.unit.sp
             if(rule.start==rule.end)Text("Choose different start and end hours.")
         }
         when(rule.mode){
-            "Day and night"->Text("Use warm black during these hours and cool frosted glass otherwise.")
-            "Wallpaper"->Text("Uses Android’s system accent. Choose wallpaper colors in your phone’s color palette settings.")
-            "Battery colors"->Text("Mint above 50%, amber at 21–50%, coral at 20% or below.")
+            "Day and night"->Text("Use solid black during these hours and frosted black otherwise.")
+            "Wallpaper","Album artwork"->Text("Widget colors stay monochrome.")
+            "Battery colors"->Text("Text gets brighter as the battery falls below 50% and 20%.")
             else->Unit
         }
         if(rule.mode=="Low battery"){Text("At or below "+rule.threshold+"%");Slider(value=rule.threshold.toFloat(),onValueChange={onChange(p.copy(smart=rule.copy(threshold=it.toInt())))},valueRange=5f..100f)}
