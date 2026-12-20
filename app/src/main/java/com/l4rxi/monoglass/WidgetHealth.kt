@@ -21,7 +21,14 @@ import java.text.DateFormat
 import java.util.Date
 
 internal object WidgetHealth {
-    fun periodic(p:Preset)=p.kit.pages.isNotEmpty() || p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music","Custom")
+    private val dynamic=setOf("Calendar","Countdown","Battery","Ring","System info","Weather","Slideshow","Agenda","Screen time","Network","Track title","Artist","Album art","Play / pause","Music bars")
+    fun periodic(p:Preset)=p.kit.pages.isNotEmpty() || p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music") ||
+        p.type=="Custom" && p.layers.any{l-> !l.hidden && (l.kind in dynamic || l.accent || l.kind=="Progress" ||
+            l.condition.isNotBlank() || l.meter.isNotBlank() || Expressions.token.containsMatchIn(l.value))}
+    fun musicExpression(p:Preset):Boolean{
+        fun uses(s:String)=s.contains("playing")||s.contains("progress")||s.contains("remaining")
+        return uses(p.kit.vars)||p.layers.any{!it.hidden && (uses(it.condition)||uses(it.meter)||uses(it.value))}
+    }
     fun refreshBatteryIfNeeded(c:Context){
         val store=Store(c)
         val now=System.currentTimeMillis()
