@@ -608,7 +608,12 @@ class StudioNavigationTest {
         val field=compose.onNodeWithTag("preset_name")
         field.performScrollTo().performTextReplacement("Temporary")
         field.assert(hasText("Temporary"))
-        compose.onNodeWithText("Revert edits").assertIsEnabled().performClick()
+        // Wait for the IME to finish moving the bottom toolbar before injecting a touch.
+        val revert=compose.onNodeWithText("Revert edits").assertIsEnabled()
+        val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.waitForIdle(500,5000)
+        compose.waitForIdle()
+        revert.performScrollTo().assertIsDisplayed().performTouchInput{click()}
         compose.waitUntil(timeoutMillis=5000){
             compose.onAllNodes(hasTestTag("preset_name") and hasText("Black clock")).fetchSemanticsNodes().isNotEmpty()
         }
