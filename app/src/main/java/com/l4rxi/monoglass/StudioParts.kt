@@ -24,7 +24,22 @@ internal object StudioParts {
         val other=layer.wideBox?:box
         layer.copy(x=other.x,y=other.y,width=other.width,height=other.height,wideBox=box)
     })
-    fun forWidth(p:Preset,width:Int)=if(p.wideAt>0 && width>=p.wideAt)swap(p) else p
+    // Resolve the same layers for painting, native clocks and launcher tap targets.
+    fun visible(oriented:Preset,wide:Boolean,expanded:Boolean):Preset {
+        val screen=if(wide)"Unfolded" else "Cover"
+        val state=if(expanded)"Expanded" else "Collapsed"
+        return oriented.copy(layers=oriented.layers.filter {
+            (oriented.wideAt==0 || it.displayOn=="Both" || it.displayOn==screen) &&
+                (it.showWhen=="Always" || it.showWhen==state)
+        })
+    }
+    fun forWidth(p:Preset,width:Int,expanded:Boolean=false):Preset {
+        val wide=p.wideAt>0 && width>=p.wideAt
+        return visible(if(wide)swap(p) else p,wide,expanded)
+    }
+    fun freezePositions(p:Preset)=p.copy(layers=p.layers.map{
+        if(it.wideBox!=null)it else it.copy(wideBox=LayerBox(it.x,it.y,it.width,it.height))
+    })
     fun copies(layers:List<CanvasLayer>):List<CanvasLayer>{
         val groups=mutableMapOf<String,String>()
         return layers.map{it.copy(id=UUID.randomUUID().toString(),
