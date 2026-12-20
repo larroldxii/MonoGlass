@@ -136,7 +136,7 @@ open class MainActivity:ComponentActivity(){
         var packFolder by rememberSaveable{mutableStateOf<String?>(null)}
         var confirmPack by rememberSaveable{mutableStateOf(false)}
         detail?.let{key->StudioLibrary.designs.find{it.title==key}?.let{design->
-            TemplatePage(design,{detail=null}){item,size->detail=null;draft=item;previewSize=size;screen="editor"}
+            TemplatePage(design,{detail=null;saved=store.presets()}){item,size->detail=null;draft=item;previewSize=size;screen="editor"}
         }}
         val packExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
             if(uri!=null&&!busy){
@@ -228,7 +228,7 @@ open class MainActivity:ComponentActivity(){
                 }
                 if(page=="Gallery"){
                     Text("Widget gallery",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
-                    Text("Tap a design to edit, or open Details for a larger preview.",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text(StudioLibrary.designs.size.toString()+" designs · Tap to edit or choose Details for styles.",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
                     Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
                     unfinished?.let{p->OutlinedButton(onClick={draft=p;screen="editor"},modifier=Modifier.fillMaxWidth()){Text("Continue editing · "+p.name)}}
                     if(galleryCategory=="All"&&gallerySearch.isBlank()){
@@ -237,13 +237,27 @@ open class MainActivity:ComponentActivity(){
                     }
                     OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi","Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
-                    val matches=StudioLibrary.designs.filter{(galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch,true)}
+                    var catalogPage by rememberSaveable(galleryCategory,gallerySearch){mutableIntStateOf(0)}
+                    var format by rememberSaveable{mutableStateOf("Cover")}
+                    val matches=StudioLibrary.designs.filter{(galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}
                     if(matches.isEmpty()) Text(if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the star on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
-                    matches.chunked(columns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
-                        val template=remember(design.title,theme){if(design.category in listOf("Carbon","Mist","Ember","Hi-Fi")) design.build() else StudioThemes.apply(design.build(),theme)}
-                        val image=remember(template){StudioThumbnails.get(this@MainActivity,design.title+"|"+theme,StudioParts.forWidth(template,if(design.wide)440 else 280),design.wide)}
-                        Card(onClick={draft=if(design.category in listOf("Carbon","Mist","Ember","Hi-Fi")) design.build() else StudioThemes.apply(design.build(),theme);previewSize=if(design.wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height((StudioLayout.galleryHeight(displayWidth)+32).dp).background(Color(0xFF303036),RoundedCornerShape(16.dp)).padding(10.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize())};TemplateTitle(design.title,preferences);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);TextButton(onClick={detail=design.title},modifier=Modifier.testTag("detail_"+design.title)){Text("Details  ›")}}
+                    val limit=if(galleryCategory=="Favorites")matches.size.coerceAtLeast(1) else 12
+                    val pages=((matches.size+limit-1)/limit).coerceAtLeast(1)
+                    val currentPage=catalogPage.coerceIn(0,pages-1)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        listOf("Cover","Unfolded").forEach{f->FilterChip(selected=format==f,onClick={format=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
+                        if(pages>1){
+                            TextButton(enabled=currentPage>0,onClick={catalogPage=currentPage-1}){Text("‹")}
+                            Text("${currentPage+1} / $pages")
+                            TextButton(enabled=currentPage+1<pages,onClick={catalogPage=currentPage+1}){Text("Next ›")}
+                        }else Text(matches.size.toString()+" designs",style=MaterialTheme.typography.labelMedium)
+                    }
+                    matches.drop(currentPage*limit).take(limit).chunked(columns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
+                        val template=remember(design.title,theme){if(design in DesignLibrary.designs || design.category in listOf("Carbon","Mist","Ember","Hi-Fi")) design.build() else StudioThemes.apply(design.build(),theme)}
+                        val wide=if(template.wideAt>0)format=="Unfolded" else design.wide
+                        val image=remember(template,wide){StudioThumbnails.get(this@MainActivity,design.title+"|"+theme+"|"+wide,StudioParts.forWidth(template,if(wide)440 else 280),wide)}
+                        Card(onClick={draft=if(design in DesignLibrary.designs || design.category in listOf("Carbon","Mist","Ember","Hi-Fi")) design.build() else StudioThemes.apply(design.build(),theme);previewSize=if(wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height((StudioLayout.galleryHeight(displayWidth)+32).dp).background(Color(0xFF303036),RoundedCornerShape(16.dp)).padding(10.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize())};Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);TemplateTitle(design.title,preferences);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);TextButton(onClick={detail=design.title},modifier=Modifier.testTag("detail_"+design.title)){Text("Details  ›")}}
                         }
                     };repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
                 }
