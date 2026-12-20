@@ -137,6 +137,7 @@ object CanvasArt {
                         paint.shader=LinearGradient(r.centerX()-dx,r.centerY()-dy,r.centerX()+dx,r.centerY()+dy,intArrayOf(tint(l),tint(l.copy(color=l.fillEnd))),null,Shader.TileMode.CLAMP)
                     }
                     c.drawPath(path,paint);paint.shader=null
+                    if(l.option=="Flap")BlackDetails.flap(c,r,l,path)
                     if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
                 }
                 "Photo"->{val b=if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(b!=null)image(c,r,l,scale,PhotoSoftener.apply(b,l.blur))else text(ctx,c,r,l,scale,"Photo")}
@@ -158,6 +159,7 @@ object CanvasArt {
                             c.save();c.rotate(angle,r.centerX(),r.centerY())
                             text(ctx,c,label,l,scale,"♫");c.restore()
                         }
+                        if(l.option=="Deck")BlackDetails.deck(c,r,l)
                     }else if(art!=null)image(c,r,l,scale,PhotoSoftener.apply(art,l.blur),angle=angle)
                     else text(ctx,c,r,l,scale,"♫")
                 }
@@ -171,15 +173,28 @@ object CanvasArt {
                 "Music bars"->{val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING;val bars=16;val step=r.width()/bars
                     for(i in 0 until bars){val phase=if(playing&&!nativeClock)animationMs/180.0 else 0.0;val h=r.height()*(.12f+.80f*kotlin.math.abs(kotlin.math.sin(i*1.71+phase)).toFloat());val bar=RectF(r.left+i*step+step*.14f,r.centerY()-h/2,r.left+(i+1)*step-step*.14f,r.centerY()+h/2);c.drawRoundRect(bar,step*.3f,step*.3f,paint)}
                 }
-                "Progress"->{val part=l.meter.toFloatOrNull()?:musicFraction?:0f;val half=min(r.height()/2,l.stroke*scale/2).coerceAtLeast(.5f);val bar=RectF(r.left,r.centerY()-half,r.right,r.centerY()+half)
+                "Progress"->{val part=l.meter.toFloatOrNull()?:musicFraction?:0f
+                    if(l.option=="Tape")BlackDetails.tape(c,r,l,part)
+                    else if(l.option=="Dots")BlackDetails.dots(c,r,l,part,tint(l))
+                    else {
+                    val half=min(r.height()/2,l.stroke*scale/2).coerceAtLeast(.5f);val bar=RectF(r.left,r.centerY()-half,r.right,r.centerY()+half)
                     val corner=if(l.progressStyle=="Square")0f else half
                     if(l.progressStyle=="Segments"){val gap=bar.width()*.018f;val step=bar.width()/12;for(i in 0..11){paint.alpha=if(part*12>i)l.opacity*255/100 else l.opacity*60/100;val a=bar.left+i*step;val segment=RectF(a,bar.top,a+step-gap,bar.bottom);c.drawRoundRect(segment,half*.4f,half*.4f,paint)}}
                     else {paint.alpha=l.opacity*60/100;c.drawRoundRect(bar,corner,corner,paint);paint.alpha=l.opacity*255/100;if(part>0)c.drawRoundRect(RectF(bar.left,bar.top,bar.left+bar.width()*part,bar.bottom),corner,corner,paint);if(l.progressStyle=="Dot"&&(musicFraction!=null||l.meter.isNotBlank()))c.drawCircle((bar.left+bar.width()*part).coerceIn(bar.left+half, max(bar.left+half,bar.right-half)),bar.centerY(),half*1.4f,paint)}
                 }
+                }
                 "Analog clock"->if(!nativeClock)AdvancedElements.analog(c,r,tint(l))
                 "Calendar"->AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
                 "Countdown"->text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
-                "Ring"->AdvancedElements.ring(c,r,l,scale,tint(l),l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
+                "Ring"->{
+                    val bounds=RectF(r)
+                    if(l.value=="Dial"){
+                        BlackDetails.ticks(c,r,l)
+                        val gap=min(r.width(),r.height())*.085f
+                        bounds.inset(gap,gap)
+                    }
+                    AdvancedElements.ring(c,bounds,l,scale,tint(l),l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
+                }
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option))
                 "Agenda"->UtilityElements.rows(c,r,l,scale,UtilityElements.agenda(ctx),false)
                 "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.today().value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
@@ -188,7 +203,17 @@ object CanvasArt {
                 "Network"->text(ctx,c,r,l,scale,UtilityElements.network(ctx))
                 "Settings shortcut"->text(ctx,c,r,l,scale,l.option)
                 "System info"->text(ctx,c,r,l,scale,AdvancedElements.system(ctx,l.option))
-                "Weather"->text(ctx,c,r,l,scale,Weather.field(ctx,l))
+                "Weather"->{
+                    val field=Weather.field(ctx,l)
+                    if(l.value=="Forecast" && l.option=="Temperature"){
+                        val split=r.top+r.height()*.68f
+                        val ready=field!="Set location" && field!="—"
+                        val headline=if(ready)l else l.copy(size=16)
+                        text(ctx,c,RectF(r.left,r.top,r.right,split),headline,scale,field)
+                        val sub=if(ready)Weather.field(ctx,l.copy(option="Condition")) else if(field=="—")"Tap to refresh" else "In Properties"
+                        text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(size=14,opacity=l.opacity*75/100),scale,sub)
+                    }else text(ctx,c,r,l,scale,field)
+                }
                 "Slideshow"->{val b=AdvancedElements.slide(ctx,l);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Add photos")}
                 "Button"->{
                     c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(paint).apply{alpha=l.opacity*40/100})
@@ -221,10 +246,12 @@ object CanvasArt {
                 "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
                 "Battery"->{val n=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1;text(ctx,c,r,l,scale,if(n in 0..100)"$n%" else "—")}
                 "Track title"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing")
-                "Artist"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Artist")
-                "Previous"->text(ctx,c,r,l,scale,"|◀")
-                "Play / pause"->text(ctx,c,r,l,scale,if(ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING)"Ⅱ" else "▶")
-                "Next"->text(ctx,c,r,l,scale,"▶|")
+                "Artist"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:if(l.option=="Record")"—" else "Artist")
+                "Previous","Play / pause","Next"->{
+                    val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING
+                    if(l.option=="Transport")BlackDetails.transport(c,r,l,playing,tint(l))
+                    else text(ctx,c,r,l,scale,when(l.kind){"Previous"->"|◀";"Next"->"▶|";else->if(playing)"Ⅱ" else "▶"})
+                }
                 else->text(ctx,c,r,l,scale,l.value)
             };c.restore()
         };return bitmap
