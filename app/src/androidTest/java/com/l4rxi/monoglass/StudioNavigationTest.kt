@@ -892,6 +892,25 @@ class StudioNavigationTest {
         compose.onNodeWithText("Interval").performScrollTo().assertExists()
     }
 
+    @Test fun recoverThroughLibraryControls(){
+        val c=compose.activity.applicationContext
+        val store=Store(c)
+        val item=Preset(name="Recovery check",folder="Test "+java.util.UUID.randomUUID().toString().take(6))
+        store.merge(listOf(item))
+        navigate("Library")
+        compose.onNodeWithText(item.folder).performScrollTo().performClick()
+        compose.onNodeWithTag("bulk_edit").performScrollTo().performClick()
+        compose.onNodeWithTag("bulk_item_"+item.id).performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Move to trash").performClick()
+        compose.waitForIdle()
+        check(store.deleted().first().id==item.id)
+        compose.onNodeWithTag("recently_deleted").performScrollTo().performClick()
+        compose.onNodeWithTag("restore_item_0").performClick()
+        compose.waitForIdle()
+        check(store.presets().any{it==item} && store.deleted().none{it.id==item.id})
+    }
+
     @Test fun materialsAreNeutralDistinctAndSaved(){
         val p=Preset(opacity=100,borderWidth=0,glassStyle="Solid")
         val images=BlackMaterials.names.map{name->

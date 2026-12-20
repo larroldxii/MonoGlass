@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
                     itemsIndexed(trash){index,item->
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Text(item.name+" · "+item.folder.ifBlank{"Unfiled"},Modifier.weight(1f))
-                            TextButton(onClick={store.recover(index);done("Restored "+item.name)}){Text("Restore")}
+                            TextButton(modifier=Modifier.testTag("restore_item_"+index),onClick={store.recover(index);done("Restored "+item.name)}){Text("Restore")}
                         }
                     }
                 }
@@ -77,7 +77,7 @@ import androidx.compose.ui.unit.dp
                     LazyColumn(Modifier.heightIn(max=300.dp)){
                         itemsIndexed(visible){_,item->
                             val checked=item.id in selected
-                            Row(Modifier.fillMaxWidth().clickable{ids=if(checked)ids-item.id else ids+item.id}.padding(vertical=10.dp),
+                            Row(Modifier.fillMaxWidth().testTag("bulk_item_"+item.id).clickable{ids=if(checked)ids-item.id else ids+item.id}.padding(vertical=10.dp),
                                 verticalAlignment=Alignment.CenterVertically){
                                 Checkbox(checked,null)
                                 Spacer(Modifier.width(10.dp))
