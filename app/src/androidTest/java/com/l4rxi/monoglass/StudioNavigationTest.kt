@@ -217,6 +217,7 @@ class StudioNavigationTest {
     @Test fun customEditorsShareNavigationAndSettings() {
         navigate("Gallery")
         compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("quick_preview")
         compose.onNodeWithTag("header_settings",useUnmergedTree=true).assertIsDisplayed().performTouchInput{click()}
         assertSettings()
         compose.onNodeWithText("Return to widget editor").performScrollTo().performClick()
@@ -908,6 +909,7 @@ class StudioNavigationTest {
     @Test fun templateDetailsAndMusicEditor(){
         navigate("Gallery")
         compose.onNodeWithTag("category_Hi-Fi").performScrollTo().performClick()
+        waitForTag("detail_Turntable")
         compose.onNodeWithTag("detail_Turntable").performScrollTo().performClick()
         waitForTag("template_detail")
         compose.onNodeWithTag("template_detail").assert(hasText("Turntable"))

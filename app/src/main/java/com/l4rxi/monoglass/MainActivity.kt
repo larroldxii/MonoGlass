@@ -255,17 +255,17 @@ open class MainActivity:ComponentActivity(){
                 }
                 if(page=="Gallery"){
                     Text("Widget gallery",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
-                    Text(StudioLibrary.designs.size.toString()+" designs · Tap the image to preview or the title to edit.",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text(StudioLibrary.designs.size.toString()+" designs · Tap a card to edit or choose Preview.",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
                     Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
                     unfinished?.let{p->OutlinedButton(onClick={draft=p;screen="editor"},modifier=Modifier.fillMaxWidth()){Text("Continue editing · "+p.name)}}
                     if(galleryCategory=="All"&&gallerySearch.isBlank()){
-                        FeaturedCollections{group->galleryCategory=group;gallerySearch=""}
                         val recents=preferences.recent.mapNotNull{id->saved.firstOrNull{it.id==id&&it.id!=unfinished?.id}}
                         RecentDesigns(recents){draft=it;screen="editor"}
                     }
                     OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi")+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
 
+                    if(galleryCategory=="All" && gallerySearch.isBlank())FeaturedCollections{group->galleryCategory=group;gallerySearch=""}
                     if(matches.isEmpty()) Text(if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the star on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
                     if(galleryCategory in PremiumGallery.groups)OutlinedButton(onClick={bundle=galleryCategory},
                         modifier=Modifier.fillMaxWidth().testTag("open_bundle")){Text("Preview set or build a stack · 6 designs")}
@@ -283,10 +283,7 @@ open class MainActivity:ComponentActivity(){
                         val resolved=remember(template,wide){StudioParts.forWidth(template,if(wide)440 else 280)}
                         val image=StudioThumbnails.preview(this@MainActivity,design.title+"|"+wide,resolved,wide)
                         Card(onClick={draft=design.build();previewSize=if(wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height((if(galleryColumns==1)222 else 176).dp).background(Color(0xFF303030),RoundedCornerShape(16.dp)).clickable{
-                                selectedTemplate=design.title
-                                if(!splitGallery)detail=design.title
-                            }.padding(6.dp),contentAlignment=Alignment.Center){if(image!=null)Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize()) else Text(design.title,color=Color.LightGray,maxLines=1)};Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);TemplateTitle(design.title,preferences);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);TextButton(onClick={detail=design.title},modifier=Modifier.testTag("detail_"+design.title)){Text("Full preview  ›")}}
+                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height((if(galleryColumns==1)222 else 176).dp).background(Color(0xFF303030),RoundedCornerShape(16.dp)).padding(6.dp),contentAlignment=Alignment.Center){if(image!=null)Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize()) else Text(design.title,color=Color.LightGray,maxLines=1)};Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);TemplateTitle(design.title,preferences);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);Row(Modifier.horizontalScroll(rememberScrollState())){if(splitGallery)TextButton(onClick={selectedTemplate=design.title},modifier=Modifier.testTag("stage_"+design.title)){Text("Inspect")};TextButton(onClick={detail=design.title},modifier=Modifier.testTag("detail_"+design.title)){Text("Preview  ›")}}}
                         }
                     };repeat(galleryColumns-row.size){Spacer(Modifier.weight(1f))}}}
                 }
