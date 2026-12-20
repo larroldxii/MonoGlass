@@ -472,4 +472,35 @@ class StudioNavigationTest {
         waitForTag("local_switch")
         compose.onNodeWithTag("local_switch").assertIsOff()
     }
+
+    @Test fun dragCanvasLayerAndSelectBothFoldLayouts(){
+        navigate("Create")
+        compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
+        for(kind in listOf("Shape","Switch")){
+            compose.onNodeWithText("+ Add element").performScrollTo().performClick()
+            compose.onNodeWithText(kind).performScrollTo().performClick()
+            compose.onNodeWithText("Layers").performScrollTo().performClick()
+        }
+        waitForTag("drag_rank_0")
+        val top=compose.onNodeWithTag("layer_order_0",useUnmergedTree=true)
+        top.assert(hasAnyDescendant(hasText("Switch")))
+        val distance=compose.activity.resources.displayMetrics.density*98f
+        compose.onNodeWithTag("drag_rank_0",useUnmergedTree=true).performScrollTo().performTouchInput{
+            swipe(center,center+androidx.compose.ui.geometry.Offset(0f,distance),durationMillis=550)
+        }
+        compose.waitForIdle()
+        top.assert(hasAnyDescendant(hasText("Shape")))
+        compose.onNodeWithText("Background").performScrollTo().performClick()
+        waitForTag("fold_layouts")
+        compose.onNodeWithTag("fold_layouts").performScrollTo().performClick().assertIsOn()
+        waitForTag("layout_unfolded")
+        compose.onNodeWithTag("layout_unfolded").performScrollTo().performClick()
+        compose.activityRule.scenario.recreate()
+        waitForTag("layout_cover")
+        compose.onNodeWithTag("layout_cover").performScrollTo().performClick()
+        compose.onNodeWithTag("fold_layouts").performScrollTo().assertIsOn()
+        compose.onNodeWithText("Layers").performScrollTo().performClick()
+        waitForTag("layer_order_0")
+        top.assert(hasAnyDescendant(hasText("Shape")))
+    }
 }
