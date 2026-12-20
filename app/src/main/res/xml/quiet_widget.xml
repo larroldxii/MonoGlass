@@ -1,0 +1,5 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="64dp" android:minResizeWidth="90dp" android:minResizeHeight="56dp"
+    android:targetCellWidth="2" android:targetCellHeight="1" android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen|keyguard" android:initialKeyguardLayout="@layout/quiet_widget"
+    android:initialLayout="@layout/quiet_widget" android:updatePeriodMillis="1800000"/>
