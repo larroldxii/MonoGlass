@@ -25,6 +25,17 @@ internal object BlackDetails {
         Ink(c,l.opacity).draw()
         c.restore()
     }
+    fun bezel(c:Canvas,r:RectF,l:CanvasLayer)=fit(c,r,l){
+        val steel=l.option=="Steel bezel"
+        disc(50f,50f,49f,if(steel)157 else 58)
+        disc(50f,50f,48.2f,if(steel)65 else 16)
+        disc(50f,50f,41f,5)
+        for(i in 0 until 60){
+            val major=i%5==0
+            line(50f,3.6f,50f,if(major)8.2f else 5.6f,if(major)1.4f else .55f,if(major)244 else 133)
+            c.rotate(6f,50f,50f)
+        }
+    }
     fun transport(c:Canvas,r:RectF,l:CanvasLayer,playing:Boolean,color:Int)=fit(c,r,l){
         val center=l.kind=="Play / pause"
         if(center)disc(50f,50f,43f,38)

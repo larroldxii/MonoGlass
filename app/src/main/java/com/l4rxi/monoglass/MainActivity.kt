@@ -134,6 +134,23 @@ open class MainActivity:ComponentActivity(){
         val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)runCatching{val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("No input");require(raw.length<100000);Preset.parse(JSONObject(raw)).let{p->p.copy(id=UUID.randomUUID().toString(),photo="",layers=p.layers.map{it.copy(photo="",fontFile="",iconFile="",gifFile="",photos=emptyList())})}}.onSuccess{draft=it;screen="editor";notice="Imported; select local images and fonts again"}.onFailure{notice="Invalid preset JSON"}}
         var galleryFormat by rememberSaveable{mutableStateOf("Cover")}
         var bundle by rememberSaveable{mutableStateOf<String?>(null)}
+        val recentPrefs=remember{getSharedPreferences("template_history",0)}
+        var recentTitles by remember{mutableStateOf(recentPrefs.getString("titles","").orEmpty().lines().filter{it.isNotBlank()})}
+        fun useTemplate(title:String,item:Preset,size:String){
+            recentTitles=(listOf(title)+recentTitles).distinct().take(12)
+            recentPrefs.edit().putString("titles",recentTitles.joinToString("\n")).apply()
+            draft=item
+            previewSize=size
+            screen="editor"
+        }
+        var compareFirst by rememberSaveable{mutableStateOf<String?>(null)}
+        var compareSecond by rememberSaveable{mutableStateOf<String?>(null)}
+        val pair=listOfNotNull(compareFirst,compareSecond).mapNotNull{key->StudioLibrary.designs.find{it.title==key}}
+        if(pair.size==2)TemplatePair(pair,galleryFormat=="Unfolded",{compareSecond=null}){design,wide->
+            compareFirst=null
+            compareSecond=null
+            useTemplate(design.title,design.build(),if(wide)"Wide" else "Large")
+        }
         var selectedTemplate by rememberSaveable{mutableStateOf("Time / mono")}
         bundle?.let{group->
             BundlePreview(group,galleryFormat=="Unfolded",{bundle=null}){items->
@@ -150,7 +167,7 @@ open class MainActivity:ComponentActivity(){
         var packFolder by rememberSaveable{mutableStateOf<String?>(null)}
         var confirmPack by rememberSaveable{mutableStateOf(false)}
         detail?.let{key->StudioLibrary.designs.find{it.title==key}?.let{design->
-            TemplatePage(design,{detail=null;saved=store.presets()},galleryFormat=="Unfolded"){item,size->detail=null;draft=item;previewSize=size;screen="editor"}
+            TemplatePage(design,{detail=null;saved=store.presets()},galleryFormat=="Unfolded"){item,size->detail=null;useTemplate(design.title,item,size)}
         }}
         val packExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
             if(uri!=null&&!busy){
@@ -234,8 +251,9 @@ open class MainActivity:ComponentActivity(){
             if(!editing){
                 val splitGallery=page=="Gallery" && displayWidth>=600
                 val galleryColumns=if(splitGallery)if(displayWidth>=840)2 else 1 else if(displayWidth<390)1 else 2
-                val matches=remember(galleryCategory,gallerySearch,preferences.favorites){
-                    StudioLibrary.designs.filter{(galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}
+                val matches=remember(galleryCategory,gallerySearch,preferences.favorites,recentTitles){
+                    val catalog=if(galleryCategory=="Recent")recentTitles.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else StudioLibrary.designs
+                    catalog.filter{(galleryCategory=="Recent"||galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}
                 }
                 var catalogPage by rememberSaveable(galleryCategory,gallerySearch){mutableIntStateOf(0)}
                 val limit=if(galleryCategory=="Favorites")matches.size.coerceAtLeast(1) else 12
@@ -263,10 +281,14 @@ open class MainActivity:ComponentActivity(){
                         RecentDesigns(recents){draft=it;screen="editor"}
                     }
                     OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi")+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi","Recent")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
 
                     if(galleryCategory=="All" && gallerySearch.isBlank())FeaturedCollections{group->galleryCategory=group;gallerySearch=""}
-                    if(matches.isEmpty()) Text(if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the star on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
+                    if(galleryCategory=="Recent" && recentTitles.isNotEmpty())TextButton(onClick={
+                        recentTitles=emptyList()
+                        recentPrefs.edit().remove("titles").apply()
+                    }){Text("Clear recent templates")}
+                    if(matches.isEmpty()) Text(if(galleryCategory=="Recent" && recentTitles.isEmpty())"Templates you open for editing appear here." else if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the star on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
                     if(galleryCategory in PremiumGallery.groups)OutlinedButton(onClick={bundle=galleryCategory},
                         modifier=Modifier.fillMaxWidth().testTag("open_bundle")){Text("Preview set or build a stack · 6 designs")}
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -277,14 +299,24 @@ open class MainActivity:ComponentActivity(){
                             TextButton(enabled=currentPage+1<pages,onClick={catalogPage=currentPage+1}){Text("Next ›")}
                         }else Text(matches.size.toString()+" designs",style=MaterialTheme.typography.labelMedium)
                     }
+                    compareFirst?.let{first->
+                        TextButton(onClick={compareFirst=null}){Text("Comparing with $first · Cancel")}
+                    }
                     cards.chunked(galleryColumns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
                         val template=remember(design.title,theme){design.build()}
                         val wide=if(template.wideAt>0)galleryFormat=="Unfolded" else design.wide
                         val resolved=remember(template,wide){StudioParts.forWidth(template,if(wide)440 else 280)}
                         val image=StudioThumbnails.preview(this@MainActivity,design.title+"|"+wide,resolved,wide)
-                        Card(onClick={draft=design.build();previewSize=if(wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height((if(galleryColumns==1)222 else 176).dp).background(Color(0xFF303030),RoundedCornerShape(16.dp)).padding(6.dp),contentAlignment=Alignment.Center){if(image!=null)Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize()) else Text(design.title,color=Color.LightGray,maxLines=1)};Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);TemplateTitle(design.title,preferences);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);Row(Modifier.fillMaxWidth()){
+                        Card(onClick={useTemplate(design.title,design.build(),if(wide)"Wide"else "Large")},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height((if(galleryColumns==1)262 else 190).dp).background(Color(0xFF303030),RoundedCornerShape(16.dp)).padding(6.dp),contentAlignment=Alignment.Center){if(image!=null)Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize()) else Text(design.title,color=Color.LightGray,maxLines=1)};Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);TemplateTitle(design.title,preferences);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);Row(Modifier.fillMaxWidth()){
                                 TextButton(onClick={detail=design.title},modifier=Modifier.weight(1f).testTag("detail_"+design.title),contentPadding=PaddingValues(0.dp)){Text("Preview")}
+                                TextButton(onClick={
+                                    if(compareFirst==design.title)compareFirst=null
+                                    else if(compareFirst==null)compareFirst=design.title
+                                    else compareSecond=design.title
+                                },modifier=Modifier.weight(1f).testTag("compare_card_"+design.title),contentPadding=PaddingValues(0.dp)){
+                                    Text(if(compareFirst==design.title)"Cancel" else if(compareFirst==null)"Compare" else "Pair",fontSize=12.sp)
+                                }
                                 if(splitGallery)TextButton(onClick={selectedTemplate=design.title},modifier=Modifier.weight(1f).testTag("stage_"+design.title),contentPadding=PaddingValues(0.dp)){Text("Inspect")}
                             }}
                         }
@@ -340,7 +372,7 @@ open class MainActivity:ComponentActivity(){
             Spacer(Modifier.height(8.dp))
             }
             if(splitGallery && stage!=null)GalleryStage(stage,galleryFormat=="Unfolded",Modifier.weight(.84f).fillMaxHeight(),
-                details={detail=stage.title},edit={draft=stage.build();previewSize=if(galleryFormat=="Unfolded")"Wide" else "Large";screen="editor"})
+                details={detail=stage.title},edit={useTemplate(stage.title,stage.build(),if(galleryFormat=="Unfolded")"Wide" else "Large")})
             }
             }else{
                 AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={

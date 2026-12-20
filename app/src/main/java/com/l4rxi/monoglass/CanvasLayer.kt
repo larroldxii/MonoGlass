@@ -117,10 +117,13 @@ object CanvasArt {
         paint.letterSpacing=l.tracking/100f
         paint.textSize=minOf(paint.textSize,r.height()*.76f)
         val x=when(l.align){"Left"->r.left+2*scale;"Right"->r.right-2*scale;else->r.centerX()}
-        if(l.kind !in listOf("Text","Track title","Artist") && s.isNotBlank()){
+        if(s.isNotBlank()){
             val available=(r.width()-4*scale).coerceAtLeast(1f)
             val need=paint.measureText(s)
-            if(need>available)paint.textSize=max(min(10*scale,paint.textSize),paint.textSize*available/need)
+            if(need>available){
+                val floor=if(l.kind in listOf("Text","Track title","Artist"))max(11*scale,paint.textSize*.72f) else 10*scale
+                paint.textSize=max(min(floor,paint.textSize),paint.textSize*available/need)
+            }
         }
         val fm=paint.fontMetrics;val baseline=r.centerY()-(fm.ascent+fm.descent)/2
         val text=android.text.TextUtils.ellipsize(s,android.text.TextPaint(paint),(r.width()-4*scale).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
@@ -163,7 +166,7 @@ object CanvasArt {
             if(l.kind=="Shape"&&l.glow>0)c.drawPath(GlassEffects.shape(r,l.shapeStyle,l.radius*scale),Paint(paint).apply{maskFilter=BlurMaskFilter((l.glow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.OUTER)})
             c.clipRect(r)
             when(l.kind) {
-                "Shape"->{val path=GlassEffects.shape(r,l.shapeStyle,l.radius*scale)
+                "Shape"->if(l.option=="Steel bezel" || l.option=="Black bezel")BlackDetails.bezel(c,r,l) else {val path=GlassEffects.shape(r,l.shapeStyle,l.radius*scale)
                     if(l.fillEnd.isNotEmpty()){
                         val rad=Math.toRadians(l.fillAngle.toDouble())
                         val x=kotlin.math.cos(rad).toFloat();val y=kotlin.math.sin(rad).toFloat()

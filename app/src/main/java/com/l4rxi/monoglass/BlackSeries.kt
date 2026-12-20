@@ -14,7 +14,7 @@ internal object BlackSeries {
         }
     }
 
-    private class Panel {
+    internal class Panel {
         val layers=mutableListOf<CanvasLayer>()
         fun add(kind:String,x:Int,y:Int,w:Int,h:Int,size:Int=18,option:String="",value:String="",
                 edit:(CanvasLayer)->CanvasLayer={it}){

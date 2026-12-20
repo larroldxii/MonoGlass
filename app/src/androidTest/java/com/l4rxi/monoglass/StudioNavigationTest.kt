@@ -716,6 +716,26 @@ class StudioNavigationTest {
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
+    @Test fun compareNewGalleryCards(){
+        navigate("Gallery")
+        compose.onNodeWithTag("category_Meridian").performScrollTo().performClick()
+        waitForTag("compare_card_Minute marks")
+        compose.onNodeWithTag("compare_card_Minute marks").performScrollTo().performClick()
+        compose.onNodeWithTag("compare_card_Counter 24").performScrollTo().performClick()
+        waitForTag("gallery_pair")
+        compose.onNodeWithText("Choose another").performScrollTo().performClick()
+        compose.onNodeWithTag("gallery_pair").assertDoesNotExist()
+    }
+    @Test fun editionControlsAvoidNeighbors(){
+        val edge=CanvasLayer.create("Text").copy(action="Refresh",x=0f,y=0f,width=.1f,height=.1f)
+        val single=hitBounds(Preset(type="Custom",layers=listOf(edge)),edge,180f,180f,1f)
+        check(single.left==0f && single.top==0f && single.width()>=47.99f && single.height()>=47.99f)
+        for(d in BlackEdition.designs)for(w in listOf(180,280,359,360,440)){
+            val p=StudioParts.forWidth(d.build(),w)
+            val controls=p.layers.filter{it.action!="None"}.map{hitBounds(p,it,w.toFloat(),160f,1f)}
+            controls.forEachIndexed{i,a->check(controls.drop(i+1).none{android.graphics.RectF.intersects(a,it)}){d.title}}
+        }
+    }
     @Test fun savedStyleCanBeAppliedFromEditor(){
         val key="Test-"+java.util.UUID.randomUUID().toString().take(6)
         val prefs=compose.activity.getSharedPreferences("personal_styles_v1",0)

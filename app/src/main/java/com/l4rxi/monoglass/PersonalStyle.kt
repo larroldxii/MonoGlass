@@ -53,15 +53,25 @@ internal object PersonalStyle {
 // Expand controls only into free space. Shared gaps are divided between adjacent actions.
 internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):RectF{
     val b=p.layout.box(l,w,h)
-    if(l.kind !in listOf("Previous","Play / pause","Next","Button","Settings shortcut","Icon","App shortcut","Switch","HA control"))return b
+    // Native views use their bounds for drawing. Checklist rows share one exact grid.
+    if(l.kind in listOf("Clock","Date","World clock","Analog clock","Checklist") ||
+        (l.action=="None" && l.kind!="Switch"))return b
     val dx=((48*density-b.width())/2).coerceAtLeast(0f)
     val dy=((48*density-b.height())/2).coerceAtLeast(0f)
-    val out=RectF((b.left-dx).coerceAtLeast(0f),(b.top-dy).coerceAtLeast(0f),
-        (b.right+dx).coerceAtMost(w),(b.bottom+dy).coerceAtMost(h))
+    val width=minOf(w,b.width()+2*dx)
+    val height=minOf(h,b.height()+2*dy)
+    val left=(b.left-dx).coerceIn(0f,w-width)
+    val top=(b.top-dy).coerceIn(0f,h-height)
+    val out=RectF(left,top,left+width,top+height)
     for(other in p.layers){
         if(other.hidden || other.id==l.id || (other.action=="None" && other.kind !in listOf("Switch","Checklist")))continue
         val o=p.layout.box(other,w,h)
+        // A diagonal neighbor should only constrain the axis with more free space.
+        val gapX=maxOf(o.left-b.right,b.left-o.right)
+        val gapY=maxOf(o.top-b.bottom,b.top-o.bottom)
         when{
+            gapY>gapX && o.top>=b.bottom-.01f->out.bottom=minOf(out.bottom,(o.top+b.bottom)/2)
+            gapY>gapX && o.bottom<=b.top+.01f->out.top=maxOf(out.top,(o.bottom+b.top)/2)
             o.left>=b.right-.01f->out.right=minOf(out.right,(o.left+b.right)/2)
             o.right<=b.left+.01f->out.left=maxOf(out.left,(o.right+b.left)/2)
             o.top>=b.bottom-.01f->out.bottom=minOf(out.bottom,(o.top+b.bottom)/2)
@@ -82,6 +92,27 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
     if(!open)return
     val live by rememberUpdatedState(p)
     val edit by rememberUpdatedState(change)
+    val transfer=remember{c.getSharedPreferences("appearance_clipboard",0)}
+    var copied by remember{mutableStateOf(transfer.getString("look",null))}
+    var feedback by remember{mutableStateOf("")}
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        OutlinedButton(onClick={
+            copied=PersonalStyle.encode(live)
+            transfer.edit().putString("look",copied).apply()
+            feedback="Style copied on this device"
+        },modifier=Modifier.testTag("copy_look")){Text("Copy style")}
+        OutlinedButton(enabled=copied!=null,onClick={
+            val styled=runCatching{PersonalStyle.apply(copied.orEmpty(),live)}.getOrNull()
+            if(styled!=null){edit(styled);feedback="Applied style to both layouts"}else feedback="Copy a style again"
+        },modifier=Modifier.testTag("paste_look")){Text("Paste style")}
+    }
+    if(feedback.isNotBlank())Text(feedback)
+    Text("Black finish · both layouts")
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        listOf("OLED","Matte","Rim","Frost").forEach{finish->
+            TextButton(onClick={edit(BlackSeries.finish(live,finish))}){Text(finish)}
+        }
+    }
     val custom=p.type=="Custom"
     val separate=custom && p.wideAt>0
     val wide=separate && unfolded
@@ -104,6 +135,12 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
         }
         adjust("Content opacity",a.alpha,0,100){set(a.copy(alpha=it))}
         if(custom){
+            Text("Spacing · "+if(wide)"Unfolded" else if(separate)"Cover" else "All sizes")
+            Row(Modifier.horizontalScroll(rememberScrollState())){
+                listOf("Compact" to 1,"Balanced" to 4,"Airy" to 8).forEach{(name,gap)->
+                    TextButton(onClick={set(a.copy(horizontal=gap,vertical=gap))}){Text(name)}
+                }
+            }
             adjust("Icon size",a.icons,40,100){set(a.copy(icons=it))}
             adjust("Side margins",a.horizontal,0,20){set(a.copy(horizontal=it))}
             adjust("Top and bottom padding",a.vertical,0,20){set(a.copy(vertical=it))}
