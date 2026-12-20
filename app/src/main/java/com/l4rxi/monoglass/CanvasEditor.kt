@@ -138,8 +138,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         TextButton(onClick={zoom=(zoom+.25f).coerceAtMost(3f)}){Text("+")}}
         if(animated)FilterChip(selected=animate,onClick={animate=!animate},label={Text(if(animate)"Preview playing" else "Preview paused")})
         if(source.wideAt>0){
-            FilterChip(selected=!wide,onClick={wideEdit=false;onSize("Large")},label={Text("Cover")})
-            FilterChip(selected=wide,onClick={wideEdit=true;onSize("Wide")},label={Text("Unfolded")})
+            FilterChip(modifier=Modifier.testTag("layout_cover"),selected=!wide,onClick={wideEdit=false;onSize("Large")},label={Text("Cover")})
+            FilterChip(modifier=Modifier.testTag("layout_unfolded"),selected=wide,onClick={wideEdit=true;onSize("Wide")},label={Text("Unfolded")})
         }
         listOf("Small","Medium","Wide","Large","Custom").forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(when(sz){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";"Large"->"4×4";else->sz})})}
     }
@@ -264,11 +264,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(y=(1f-it.height)/2)}}){Text("Center Y")}
         }}
     if(p.layers.isEmpty())Text("Tap Add element to place a clock, image, text or other item.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
-    p.layers.asReversed().forEach{l->key(l.id){
-        Row(Modifier.fillMaxWidth().background(if(l.id in selection)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(10.dp)).clickable{choose(l);if(!multi)tab="Properties"}.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+    p.layers.asReversed().forEachIndexed{order,l->key(l.id){
+        Row(Modifier.fillMaxWidth().testTag("layer_order_"+order).background(if(l.id in selection)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(10.dp)).clickable{choose(l);if(!multi)tab="Properties"}.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
             var dragging by remember{mutableStateOf(false)}
             val density=LocalDensity.current
-            Text("☰",modifier=Modifier.testTag("drag_"+l.id).background(if(dragging)MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            Text("☰",modifier=Modifier.testTag("drag_rank_"+order).background(if(dragging)MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                 .pointerInput(l.id,l.locked){
                     if(!l.locked){
                         var distance=0f
