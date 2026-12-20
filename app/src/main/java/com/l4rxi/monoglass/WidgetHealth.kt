@@ -27,7 +27,7 @@ internal object WidgetHealth {
         val now=System.currentTimeMillis()
         GlassWidget.ids(c).forEach{id->
             val p=store.widget(id) ?: return@forEach
-            if((p.type=="Battery" || p.smart.mode=="Low battery" || p.layers.any{!it.hidden && (it.kind=="Battery" || it.kind=="Ring" && it.option=="Battery")})
+            if((p.type=="Battery" || p.smart.mode in listOf("Low battery","Battery colors") || p.layers.any{!it.hidden && (it.kind=="Battery" || it.kind=="Ring" && it.option=="Battery")})
                 && now-last(c,id) !in 0L..120000L)Weather.refreshOne(c,id)
         }
     }

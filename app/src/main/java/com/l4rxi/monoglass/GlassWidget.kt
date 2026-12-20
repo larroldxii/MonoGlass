@@ -51,7 +51,7 @@ class GlassWidget: AppWidgetProvider() {
         }
         fun views(c:Context,id:Int,p:Preset,overrideW:Int?=null,overrideH:Int?=null):RemoteViews {
             val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val density=c.resources.displayMetrics.density; val wdp=(overrideW?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200)).coerceIn(70,650); val hdp=(overrideH?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140)).coerceIn(70,650)
-            if(p.type=="Custom")return CanvasArt.views(c,id,p,wdp,hdp)
+            if(p.type=="Custom")return CanvasArt.views(c,id,StudioParts.forWidth(p,wdp),wdp,hdp)
             val d=minOf(density,480f/maxOf(wdp,hdp));val w=(wdp*d).toInt().coerceAtLeast(1);val h=(hdp*d).toInt().coerceAtLeast(1)
             val v=RemoteViews(c.packageName,R.layout.glass_widget); val color=Color.parseColor(p.color); val secondary=Color.argb(185,Color.red(color),Color.green(color),Color.blue(color)); val pad=(p.padding*density).toInt()
             v.setImageViewBitmap(R.id.glass,WidgetImages.background(w,h,d,p)); v.setViewPadding(R.id.content,pad,pad,pad,pad)

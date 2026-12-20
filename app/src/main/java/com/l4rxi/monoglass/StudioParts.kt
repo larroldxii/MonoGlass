@@ -1,0 +1,87 @@
+package com.l4rxi.monoglass
+
+import android.graphics.Bitmap
+import java.util.UUID
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+data class LayerBox(val x:Float,val y:Float,val width:Float,val height:Float){
+    fun json()=JSONObject().put("x",x.toDouble()).put("y",y.toDouble()).put("w",width.toDouble()).put("h",height.toDouble())
+    companion object{
+        fun parse(j:JSONObject?):LayerBox? {
+            if(j==null)return null
+            val v=listOf("x","y","w","h").map{j.optDouble(it).toFloat()}
+            if(v.any{!it.isFinite()})return null
+            val w=v[2].coerceIn(.06f,1f);val h=v[3].coerceIn(.06f,1f)
+            return LayerBox(v[0].coerceIn(0f,1f-w),v[1].coerceIn(0f,1f-h),w,h)
+        }
+    }
+}
+
+internal object StudioParts {
+    fun swap(p:Preset)=p.copy(layers=p.layers.map{layer->
+        val box=LayerBox(layer.x,layer.y,layer.width,layer.height)
+        val other=layer.wideBox?:box
+        layer.copy(x=other.x,y=other.y,width=other.width,height=other.height,wideBox=box)
+    })
+    fun forWidth(p:Preset,width:Int)=if(p.wideAt>0 && width>=p.wideAt)swap(p) else p
+    fun copies(layers:List<CanvasLayer>):List<CanvasLayer>{
+        val groups=mutableMapOf<String,String>()
+        return layers.map{it.copy(id=UUID.randomUUID().toString(),
+            group=if(it.group.isBlank())"" else groups.getOrPut(it.group){UUID.randomUUID().toString()})}
+    }
+    fun duplicate(p:Preset)=p.copy(id=UUID.randomUUID().toString(),name=p.name.take(70)+" copy",layers=copies(p.layers))
+    fun component(p:Preset,ids:Set<String>,name:String):Preset{
+        val layers=p.layers.filter{it.id in ids}
+        val group=if(layers.size>1)UUID.randomUUID().toString() else ""
+        return Preset(type="Custom",name=name.trim().take(70),folder="Components",
+            layers=copies(layers).map{it.copy(group=group,locked=false)},wideAt=p.wideAt)
+    }
+    fun reorder(p:Preset,layerId:String,steps:Int):Preset{
+        val list=p.layers.toMutableList()
+        val from=list.indexOfFirst{it.id==layerId}
+        if(from<0 || list[from].locked)return p
+        val to=(from-steps).coerceIn(0,list.lastIndex)
+        list.add(to,list.removeAt(from))
+        return p.copy(layers=list)
+    }
+}
+
+// Bound both the pixel work and the retained buffer. Imported files remain untouched.
+internal object PhotoSoftener {
+    private val results=object:android.util.LruCache<String,Bitmap>(2*1024*1024){
+        override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
+    }
+    fun apply(src:Bitmap,amount:Int):Bitmap {
+        if(amount<=0)return src
+        val key="${src.generationId}/${src.width}/${src.height}/$amount"
+        results.get(key)?.let{return it}
+        val factor=minOf(1f,320f/maxOf(src.width,src.height))
+        val w=(src.width*factor).roundToInt().coerceAtLeast(1)
+        val h=(src.height*factor).roundToInt().coerceAtLeast(1)
+        val small=Bitmap.createScaledBitmap(src,w,h,true)
+        val a=IntArray(w*h);val b=IntArray(a.size)
+        small.getPixels(a,0,w,0,0,w,h)
+        val radius=amount.coerceIn(1,24)
+        fun pass(input:IntArray,out:IntArray,cols:Int,rows:Int){
+            for(y in 0 until rows){
+                var red=0;var green=0;var blue=0;var alpha=0
+                fun add(x:Int,sign:Int){
+                    val v=input[y*cols+x.coerceIn(0,cols-1)]
+                    alpha+=(v ushr 24)*sign
+                    red+=((v ushr 16) and 255)*sign
+                    green+=((v ushr 8) and 255)*sign
+                    blue+=(v and 255)*sign
+                }
+                for(x in -radius..radius)add(x,1)
+                val n=radius*2+1
+                for(x in 0 until cols){
+                    out[x*rows+y]=android.graphics.Color.argb(alpha/n,red/n,green/n,blue/n)
+                    add(x-radius,-1);add(x+radius+1,1)
+                }
+            }
+        }
+        repeat(2){pass(a,b,w,h);pass(b,a,h,w)}
+        return Bitmap.createBitmap(a,w,h,Bitmap.Config.ARGB_8888).also{results.put(key,it)}
+    }
+}

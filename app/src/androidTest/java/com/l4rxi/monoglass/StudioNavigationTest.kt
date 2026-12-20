@@ -412,4 +412,95 @@ class StudioNavigationTest {
         compose.onNodeWithTag("nudge_Right",useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput{click()}
         coordinates.assert(hasText("X 10.5%   Y 10.0%"))
     }
+
+    @Test fun collectionsFitAndRestoreAcrossWidths(){
+        val items=CollectionsGallery.items
+        check(items.size==18 && items.groupBy{it.category}.values.all{it.size==6})
+        check(StudioLibrary.designs.distinctBy{it.title}.size==StudioLibrary.designs.size)
+        val c=compose.activity.applicationContext
+        items.forEach{entry->
+            val p=entry.build()
+            val copy=Preset.parse(p.json())
+            check(copy.layers.size==p.layers.size && copy.smart.mode==p.smart.mode)
+            for(width in listOf(260,440)){
+                val layout=StudioParts.forWidth(copy,width)
+                check(layout.layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                check(CanvasArt.render(c,layout,width,220,1f).width==width)
+            }
+        }
+        val deck=items.first{it.title=="Work bench"}.build()
+        val wide=StudioParts.forWidth(deck,360)
+        check(wide.layers.last().x!=StudioParts.forWidth(deck,359).layers.last().x)
+        val task=wide.layers.last()
+        val checked=checkNotNull(WidgetInteraction.applyTap(wide,"task:"+task.id+":1"))
+        val stored=Preset.parse(StudioParts.swap(checked).json())
+        check(stored.layers.last().value.contains("[x] Build"))
+        check(StudioParts.forWidth(stored,420).layers.last().x==task.x)
+        check(StudioParts.duplicate(deck).let{it.id!=deck.id && it.layers.first().id!=deck.layers.first().id})
+    }
+
+    @Test fun componentsReorderEffectsAndRules(){
+        val p=CollectionsGallery.items.first().build()
+        val ids=p.layers.take(2).map{it.id}.toSet()
+        val part=StudioParts.component(p,ids,"Pair")
+        check(part.layers.size==2 && part.layers.none{it.id in ids})
+        check(part.layers.first().group.isNotEmpty() && part.layers.map{it.group}.distinct().size==1)
+        check(StudioParts.copies(part.layers).first().group!=part.layers.first().group)
+        check(StudioParts.reorder(p,p.layers.last().id,1).layers.last()==p.layers[p.layers.lastIndex-1])
+        check(SmartRules.inRange(23,18,7) && !SmartRules.inRange(12,18,7))
+        check(SmartRules.batteryColor(20)!=SmartRules.batteryColor(21))
+        val photo=android.graphics.Bitmap.createBitmap(31,21,android.graphics.Bitmap.Config.ARGB_8888)
+        photo.setPixel(12,8,android.graphics.Color.WHITE)
+        check(PhotoSoftener.apply(photo,0)===photo)
+        check(PhotoSoftener.apply(photo,2).getPixel(12,8)!=photo.getPixel(12,8))
+    }
+
+    @Test fun trySwitchInFullscreenWithoutChangingDraft(){
+        navigate("Create")
+        compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
+        compose.onNodeWithText("+ Add element").performScrollTo().performClick()
+        compose.onNodeWithText("Switch").performScrollTo().performClick()
+        waitForTag("local_switch")
+        compose.onNodeWithTag("local_switch").assertIsOff()
+        compose.onNodeWithText("Preview").performClick()
+        waitForTag("interactive_preview")
+        compose.onNodeWithTag("interactive_preview").performTouchInput{
+            click(androidx.compose.ui.geometry.Offset(width*.4f,height*.2f))
+        }
+        compose.onNodeWithText("Preview only · Switch updated").assertExists()
+        compose.onNodeWithText("Done").performClick()
+        waitForTag("local_switch")
+        compose.onNodeWithTag("local_switch").assertIsOff()
+    }
+
+    @Test fun dragCanvasLayerAndSelectBothFoldLayouts(){
+        navigate("Create")
+        compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
+        for(kind in listOf("Shape","Switch")){
+            compose.onNodeWithText("+ Add element").performScrollTo().performClick()
+            compose.onNodeWithText(kind).performScrollTo().performClick()
+            compose.onNodeWithText("Layers").performScrollTo().performClick()
+        }
+        waitForTag("drag_rank_0")
+        val top=compose.onNodeWithTag("layer_order_0",useUnmergedTree=true)
+        top.assert(hasAnyDescendant(hasText("Switch")))
+        val distance=compose.activity.resources.displayMetrics.density*98f
+        compose.onNodeWithTag("drag_rank_0",useUnmergedTree=true).performScrollTo().performTouchInput{
+            swipe(center,center+androidx.compose.ui.geometry.Offset(0f,distance),durationMillis=550)
+        }
+        compose.waitForIdle()
+        top.assert(hasAnyDescendant(hasText("Shape")))
+        compose.onNodeWithText("Background").performScrollTo().performClick()
+        waitForTag("fold_layouts")
+        compose.onNodeWithTag("fold_layouts").performScrollTo().performClick().assertIsOn()
+        waitForTag("layout_unfolded")
+        compose.onNodeWithTag("layout_unfolded").performScrollTo().performClick()
+        compose.activityRule.scenario.recreate()
+        waitForTag("layout_cover")
+        compose.onNodeWithTag("layout_cover").performScrollTo().performClick()
+        compose.onNodeWithTag("fold_layouts").performScrollTo().assertIsOn()
+        compose.onNodeWithText("Layers").performScrollTo().performClick()
+        waitForTag("layer_order_0")
+        top.assert(hasAnyDescendant(hasText("Shape")))
+    }
 }

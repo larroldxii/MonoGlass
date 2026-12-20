@@ -159,7 +159,7 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
             else -> 1.5f
         }.coerceIn(.25f, 6f)
         val width = minOf(480, (700 * ratio).toInt())
-        CanvasArt.render(context, p, width, (width / ratio).toInt().coerceIn(80,700), width / 370f)
+        CanvasArt.render(context, StudioParts.forWidth(p,if(size=="Wide")440 else if(size=="Custom")p.canvasWidth else 300), width, (width / ratio).toInt().coerceIn(80,700), width / 370f)
     }
 }
 
