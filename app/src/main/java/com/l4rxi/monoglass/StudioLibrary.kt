@@ -76,7 +76,7 @@ object StudioLibrary {
             design("Quick controls",listOf(layer("Settings shortcut",.05f,.12f,.28f,.76f,14,option="Wi-Fi",align="Center").copy(label="Wi-Fi"),layer("Settings shortcut",.36f,.12f,.28f,.76f,14,option="Bluetooth",align="Center").copy(label="Bluetooth"),layer("Settings shortcut",.67f,.12f,.28f,.76f,14,option="Display",align="Center").copy(label="Display")))
         },
         Design("Room dashboard","Brightness, climate and a scene · set four entity IDs","Home",true){
-            fun tile(x:Float,y:Float,label:String,option:String)=layer("HA control",x,y,.445f,.405f,15,"",option,align="Center").copy(label=label)
+            fun tile(x:Float,y:Float,label:String,option:String)=layer("HA control",x,y,.445f,.405f,15,value="",option=option,align="Center").copy(label=label)
             design("Room dashboard",listOf(tile(.04f,.06f,"Lights","Brightness"),tile(.515f,.06f,"Scene","Activate scene"),
                 tile(.04f,.53f,"Temperature","Temperature"),tile(.515f,.53f,"Humidity","Humidity")))
         },
