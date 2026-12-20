@@ -45,9 +45,24 @@ data class CanvasLayer(
 }
 
 object CanvasArt {
-    private val images=object:android.util.LruCache<String,Bitmap>(12*1024*1024){override fun sizeOf(key:String,value:Bitmap)=value.byteCount}
+    private val images=object:android.util.LruCache<String,Bitmap>(12*1024*1024){override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount}
     private val faces=android.util.LruCache<String,Typeface>(16)
-    fun localImage(ctx:Context,name:String):Bitmap? {if(name.isBlank())return null;val f=File(ctx.filesDir,name);val key=f.path+":"+f.lastModified();return images.get(key)?:BitmapFactory.decodeFile(f.path)?.also{images.put(key,it)}}
+    fun clearCache(){images.evictAll();faces.evictAll()}
+    fun localImage(ctx:Context,name:String):Bitmap? {
+        if(name.isBlank())return null
+        val f=File(ctx.filesDir,name)
+        val key=f.path+":"+f.lastModified()+":"+f.length()
+        images.get(key)?.let{return it}
+        val options=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+        BitmapFactory.decodeFile(f.path,options)
+        val longest=max(options.outWidth,options.outHeight)
+        if(longest<=0)return null
+        options.inJustDecodeBounds=false
+        while(longest/options.inSampleSize.coerceAtLeast(1)>1536){
+            options.inSampleSize=options.inSampleSize.coerceAtLeast(1)*2
+        }
+        return BitmapFactory.decodeFile(f.path,options)?.also{images.put(key,it)}
+    }
     private fun native(l:CanvasLayer)=l.kind in listOf("Clock","Date","Analog clock","World clock")
     fun rect(l:CanvasLayer,w:Float,h:Float)=RectF(l.x*w,l.y*h,(l.x+l.width)*w,(l.y+l.height)*h)
     private fun tint(l:CanvasLayer):Int {val c=Color.parseColor(l.color);return Color.argb(l.opacity*255/100,Color.red(c),Color.green(c),Color.blue(c))}
@@ -80,7 +95,9 @@ object CanvasArt {
     }
     fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0):Bitmap {
         val p=if(nativeClock)p else Expressions.resolve(ctx,p)
-        val bitmap=GlassArt.background(w,h,scale,p);val c=Canvas(bitmap)
+        val bitmap=if(nativeClock)WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
+            else GlassArt.background(w,h,scale,p)
+        val c=Canvas(bitmap)
         val ctrl=if(p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")||(it.kind=="Ring"&&it.option=="Music"))})Music.controller(ctx,p.kit.player)else null
         val meta=ctrl?.metadata;val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
         val now=java.util.Date();val art=Music.art(ctrl);val accent=if(p.layers.any{it.accent})AdvancedElements.artworkColor(art)else null;val musicFraction=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
