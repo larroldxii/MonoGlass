@@ -15,7 +15,7 @@ object GlassEffects {
     }
     fun decorate(c:Canvas,r:RectF,radius:Float,scale:Float,p:Preset){
         if(p.glassStyle=="Clear"&&p.edgeGlow==0)return
-        val clip=Path().apply{addRoundRect(r,radius,radius,Path.Direction.CW)}
+        val clip=p.finish.outline(r,radius,scale)
         val paint=Paint(Paint.ANTI_ALIAS_FLAG)
         c.save();c.clipPath(clip)
         if(p.highlight>0&&p.glassStyle!="Clear"){
@@ -32,7 +32,7 @@ object GlassEffects {
             paint.shader=LinearGradient(startX,startY,r.centerX()-x,r.centerY()-y,
                 intArrayOf(hot,t,t,Color.argb(a/2,255,255,255)),floatArrayOf(0f,.25f,.72f,1f),Shader.TileMode.CLAMP)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f,scale*2.5f)
-            c.drawRoundRect(r,radius,radius,paint)
+            c.drawPath(clip,paint)
             paint.style=Paint.Style.FILL
             // A broad, low-opacity reflection between the rim and the shaded interior.
             paint.shader=LinearGradient(startX,startY,r.centerX()-x,r.centerY()-y,
@@ -51,16 +51,16 @@ object GlassEffects {
             paint.color=Color.argb(p.innerShade*120/100,0,0,0)
             val shadowBounds=RectF(r).apply{offset(0f,-inset*.28f)}
             paint.maskFilter=BlurMaskFilter(max(1f,inset*.92f),BlurMaskFilter.Blur.NORMAL)
-            c.drawRoundRect(shadowBounds,radius,radius,paint);paint.maskFilter=null;paint.style=Paint.Style.FILL
+            c.drawPath(p.finish.outline(shadowBounds,radius,scale),paint);paint.maskFilter=null;paint.style=Paint.Style.FILL
         }
         if(p.edgeGlow>0){
             val color=Color.parseColor(p.glowColor);paint.style=Paint.Style.STROKE
             paint.color=color;paint.alpha=p.edgeGlow*145/100
             paint.strokeWidth=max(1f,scale*4f)
             paint.maskFilter=BlurMaskFilter(max(1f,scale*4f),BlurMaskFilter.Blur.NORMAL)
-            c.drawRoundRect(r,radius,radius,paint)
+            c.drawPath(clip,paint)
             paint.maskFilter=null;paint.strokeWidth=max(1f,scale*1.4f);paint.alpha=p.edgeGlow*2
-            c.drawRoundRect(r,radius,radius,paint)
+            c.drawPath(clip,paint)
         }
         c.restore()
     }
