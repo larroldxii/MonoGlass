@@ -68,6 +68,7 @@ internal object DesignSets{
 
 @Composable internal fun RevisionTools(id:Int,original:Preset,draft:Preset,restore:(Preset)->Unit){
     val c=LocalContext.current
+    val focus=androidx.compose.ui.platform.LocalFocusManager.current
     var live by rememberSaveable(id){mutableStateOf(false)}
     var versions by rememberSaveable(draft.id){mutableStateOf(false)}
     var failure by remember{mutableStateOf(false)}
@@ -94,7 +95,7 @@ internal object DesignSets{
             if(failure)Text("Preview failed")
         }
         TextButton(onClick={versions=true},modifier=Modifier.testTag("versions")){Text("Versions")}
-        TextButton(enabled=draft!=original || live,onClick={live=false;restore(original)}){Text("Revert edits")}
+        TextButton(enabled=draft!=original || live,onClick={focus.clearFocus(force=true);live=false;restore(original)}){Text("Revert edits")}
     }
     if(versions){
         var count by remember{mutableIntStateOf(0)}
@@ -106,7 +107,7 @@ internal object DesignSets{
                 if(count>0)Text("Version saved")
                 items.forEach{item->
                     val version=Preset.parse(item.getJSONObject("design"))
-                    TextButton(onClick={restore(version);versions=false}){
+                    TextButton(onClick={focus.clearFocus(force=true);restore(version);versions=false}){
                         Text(version.name+" · "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.getLong("time"))))
                     }
                 }
