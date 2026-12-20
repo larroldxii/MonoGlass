@@ -206,6 +206,7 @@ class StudioNavigationTest {
         compose.onNodeWithText("2 / 6",substring=true).assertExists()
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithTag("detail_Night line").performScrollTo().performClick()
+        waitForTag("try_template")
         compose.onNodeWithTag("try_template").performScrollTo().performClick()
         waitForTag("interactive_preview")
         compose.onNodeWithText("Done").performClick()
