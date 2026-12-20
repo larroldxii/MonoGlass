@@ -674,12 +674,30 @@ class StudioNavigationTest {
                 }
                 Thread.sleep(250)
             }
-            error("Missing launcher control "+label)
+            error("Missing launcher control "+label+" foreground="+automation.rootInActiveWindow?.packageName+" bound="+GlassWidget.ids(c).count{it !in previous})
         }
         try{
             compose.runOnIdle{check(manager.requestPinAppWidget(android.content.ComponentName(c,GlassWidget::class.java),null,callback))}
             tap("Add"){it.lowercase() in setOf("add automatically","add","add to home screen")}
-            tap("Switch"){it.startsWith("Fold test switch, Off")}
+            val until=android.os.SystemClock.elapsedRealtime()+15000
+            var applied=false
+            while(android.os.SystemClock.elapsedRealtime()<until){
+                val newId=GlassWidget.ids(c).firstOrNull{it !in previous}
+                if(newId!=null && store.widget(newId)?.id==p.id)break
+                val root=automation.rootInActiveWindow
+                if(!applied&&root?.packageName==c.packageName){
+                    val apply=find(root){it=="Apply changes"}
+                    if(apply!=null){
+                        apply.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                        applied=true
+                    }
+                }
+                Thread.sleep(250)
+            }
+            val target=GlassWidget.ids(c).firstOrNull{it !in previous}
+            check(target!=null && store.widget(target)?.id==p.id){"Pin binding absent. New ID="+target+" applied="+applied+" foreground="+automation.rootInActiveWindow?.packageName}
+            if(automation.rootInActiveWindow?.packageName==c.packageName) shell("input keyevent KEYCODE_HOME")
+            tap("Switch"){it.contains("Fold test switch") && it.contains("Off")}
             val end=android.os.SystemClock.elapsedRealtime()+10000
             while(android.os.SystemClock.elapsedRealtime()<end){
                 val newId=GlassWidget.ids(c).firstOrNull{it !in previous}
