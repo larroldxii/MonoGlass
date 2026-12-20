@@ -636,6 +636,35 @@ class StudioNavigationTest {
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
+    @Test fun blackSeriesSurvivesSavingAndLauncherInflation(){
+        compose.activityRule.scenario.onActivity{c->
+            check(BlackSeries.designs.size==8)
+            for(d in BlackSeries.designs){
+                val initial=d.build()
+                val p=Preset.parse(initial.json())
+                check(initial.layers.map{it.id}==p.layers.map{it.id})
+                for(w in listOf(236,440)){
+                    val h=if(d.wide)152 else 220
+                    val layout=StudioParts.forWidth(p,w)
+                    check(CanvasArt.render(c,layout,w,h,1f).width==w)
+                    val view=CanvasArt.views(c,654321,layout,w,h).apply(c,android.widget.FrameLayout(c))
+                    if(p.layers.any{it.option in listOf("Matrix","Segments")}){
+                        val clock=view.findViewById<android.widget.TextClock>(R.id.layer_clock)
+                        check(clock.format12Hour.toString()=="HH:mm" && clock.format24Hour.toString()=="HH:mm")
+                        val font=if(p.layers.first{it.kind=="Clock"}.option=="Matrix")R.font.mg_matrix else R.font.mg_segments
+                        check(clock.typeface==c.resources.getFont(font))
+                    }
+                }
+            }
+            val rim=BlackSeries.finish(Preset(radius=18),"Rim")
+            val oled=BlackSeries.finish(rim,"OLED")
+            check(oled.radius==18 && oled.borderWidth==0 && oled.edgeGlow==0)
+            val image=GlassArt.background(160,100,1f,oled)
+            check(image.getPixel(80,50)==android.graphics.Color.BLACK)
+            check(image.getPixel(0,0)==android.graphics.Color.TRANSPARENT)
+        }
+    }
+
     @Test fun blackOnlyGalleryAndLegacyRendering(){
         fun neutral(hex:String)=hex.length==7 && hex.substring(1,3)==hex.substring(3,5) && hex.substring(3,5)==hex.substring(5,7)
         StudioLibrary.designs.forEachIndexed{i,d->

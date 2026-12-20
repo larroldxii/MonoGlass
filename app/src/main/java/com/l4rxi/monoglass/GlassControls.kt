@@ -51,6 +51,19 @@ import kotlin.math.roundToInt
         Text(title+" · "+value+"%",fontSize=13.sp)
         Slider(value.toFloat(),{edit(apply(it.roundToInt()))},valueRange=0f..100f)
     }
+    Row(Modifier.fillMaxWidth()){
+        listOf("Matte","OLED","Frost","Rim").forEach{look->
+            TextButton(onClick={change(BlackSeries.finish(live,look))},
+                modifier=Modifier.weight(1f).testTag("look_"+look),contentPadding=PaddingValues(1.dp)){Text(look)}
+        }
+    }
+    adjust("Opacity",if(p.glassStyle=="Clear")0 else p.opacity){
+        live.copy(opacity=it,glassStyle=if(live.glassStyle=="Clear")"Glass" else live.glassStyle)
+    }
+    if(p.finish.corners.isEmpty()){
+        Text("Corner radius · "+p.radius+" dp",fontSize=13.sp)
+        Slider(p.radius.toFloat(),{edit(live.copy(radius=it.roundToInt()))},valueRange=0f..40f)
+    }
     FilterChip(selected=p.finish.corners.isNotEmpty(),onClick={
         change(p.copy(finish=p.finish.copy(corners=if(p.finish.corners.isEmpty())List(4){p.radius}else emptyList())))
     },label={Text("Individual corners")},modifier=Modifier.testTag("corners"))
@@ -79,7 +92,7 @@ import kotlin.math.roundToInt
     if(p.glassStyle!="Clear"){
         adjust("Reflection",p.highlight){live.copy(highlight=it)}
         adjust("Depth",p.innerShade){live.copy(innerShade=it)}
-        adjust("Grain",p.frost){live.copy(frost=it)}
+        adjust("Frost grain",p.frost){live.copy(frost=it)}
     }
     adjust("Edge light",p.edgeGlow){live.copy(edgeGlow=it)}
     Options(BlackStyle.ink,p.glowColor){change(p.copy(glowColor=it))}
