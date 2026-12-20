@@ -19,8 +19,8 @@ object StudioThemes {
 }
 
 object StudioLibrary {
-    class Design(val title:String,val description:String,val category:String,val wide:Boolean,private val create:()->Preset){
-        fun build()=BlackStyle.display(create())
+    class Design(val title:String,val description:String,val category:String,val wide:Boolean,internal val create:()->Preset){
+        fun build()=GalleryFinish.apply(create(),category)
     }
     private fun layer(k:String,x:Float,y:Float,w:Float,h:Float,size:Int=24,value:String="",color:String="#FFFFFF",option:String="",align:String="Left",bold:Boolean=false):CanvasLayer =
         CanvasLayer.create(k).copy(x=x,y=y,width=w,height=h,size=size,value=value,color=color,option=option,align=align,bold=bold).fitted()
@@ -29,7 +29,7 @@ object StudioLibrary {
         Design("Time / mono","Oversized digital clock and date","Clock",true){
             design("Time / mono",listOf(layer("Date",.06f,.10f,.88f,.23f,14,color="#BBBBBB"),layer("Clock",.06f,.33f,.88f,.57f,48,bold=true)))
         },
-        Design("Orbit","Analog clock and battery ring","Clock",false){
+        Design("Orbit","Analog clock with power readout","Clock",false){
             design("Orbit",listOf(layer("Analog clock",.12f,.05f,.76f,.66f),layer("Battery",.14f,.74f,.72f,.20f,20,align="Center")))
         },
         Design("Now playing","Artwork, track and playback controls","Music",true){
@@ -51,7 +51,7 @@ object StudioLibrary {
             design("Photo frame",listOf(layer("Photo",.03f,.03f,.94f,.94f,20,align="Center")))
         },
         Design("Glass reflections","Layered highlights and frosted texture","Clock",true){
-            design("Glass reflections",listOf(layer("Date",.07f,.12f,.86f,.23f,14,color="#BBBBBB"),layer("Clock",.07f,.36f,.86f,.53f,45,bold=true))).copy(highlight=48,frost=24,innerShade=30,edgeGlow=35)
+            design("Glass reflections",listOf(layer("Clock",.05f,.12f,.53f,.76f,45,bold=true,align="Center"),layer("Date",.60f,.23f,.36f,.25f,14,align="Center"),layer("Battery",.60f,.52f,.36f,.23f,16,align="Center"))).copy(highlight=48,frost=24,innerShade=30,edgeGlow=35)
         },
         Design("Vinyl player","Circular album artwork and music controls","Music",true){
             design("Vinyl player",listOf(layer("Album art",.05f,.09f,.35f,.82f).copy(mask="Circle",spin=true,outline=1,outlineColor="#999999"),layer("Track title",.44f,.12f,.51f,.22f,17,bold=true),layer("Artist",.44f,.35f,.51f,.18f,13,color="#BBBBBB"),layer("Progress",.44f,.56f,.51f,.10f).copy(progressStyle="Dot"),layer("Previous",.44f,.71f,.15f,.21f,18,align="Center"),layer("Play / pause",.62f,.71f,.15f,.21f,18,align="Center"),layer("Next",.80f,.71f,.15f,.21f,18,align="Center"))).copy(highlight=20,innerShade=35)
@@ -85,7 +85,7 @@ object StudioLibrary {
         Design("Home controls","Two configurable smart-home actions","Home",true){
             design("Home controls",listOf(layer("HA control",.04f,.12f,.44f,.76f,16,"light.example",option="Toggle light",align="Center").copy(label="Lights"),layer("HA control",.52f,.12f,.44f,.76f,16,"switch.example",option="Toggle switch",align="Center").copy(label="Switch")))
         }
-    ) + BlackSeries.designs + DesignLibrary.designs + CollectionsGallery.items + MusicDeck.designs + listOf("Evening lights","Room overview").mapIndexed{i,name->
+    ) + PremiumGallery.designs + BlackSeries.designs + DesignLibrary.designs + CollectionsGallery.items + MusicDeck.designs + listOf("Evening lights","Room overview").mapIndexed{i,name->
         Design(name,"Fold layout · choose your devices in the editor","Home",false){
             val tiles=if(i==0)listOf("Color" to "Light color","Dimmer" to "Brightness","Lights" to "Toggle light","Relax" to "Activate scene")
                 else listOf("Room" to "Temperature","Humidity" to "Humidity","Fan" to "Toggle switch","Light" to "Brightness")

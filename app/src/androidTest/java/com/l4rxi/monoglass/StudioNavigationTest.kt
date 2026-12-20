@@ -636,6 +636,29 @@ class StudioNavigationTest {
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
+    @Test fun coordinatedCollectionsKeepTheirLayoutAndActions(){
+        val cards=PremiumGallery.designs
+        check(cards.groupBy{it.category}.keys.toList()==PremiumGallery.groups)
+        check(cards.groupBy{it.category}.values.all{it.size==6})
+        check(StudioLibrary.designs.containsAll(cards))
+        for(d in cards){
+            val base=d.build()
+            val p=Preset.parse(base.json())
+            check(p.wideAt==360 && p.layers.size in 1..24)
+            check(p.layers.map{it.action}==base.layers.map{it.action})
+            if(d.category=="Stealth")check(p.opacity==100 && p.borderWidth==0 && p.highlight==0)
+            for(w in listOf(240,359,360,440)){
+                val layers=StudioParts.forWidth(p,w).layers
+                check(layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f}){d.title}
+                check(layers.all{it.wideBox!=null})
+                for((i,a) in layers.withIndex())for(b in layers.drop(i+1)){
+                    check(a.x+a.width<=b.x+.001f || b.x+b.width<=a.x+.001f ||
+                        a.y+a.height<=b.y+.001f || b.y+b.height<=a.y+.001f){d.title+" "+a.kind+" / "+b.kind}
+                }
+            }
+        }
+    }
+
     @Test fun blackSeriesAdaptsAndMetersRespond(){
         for(d in BlackSeries.designs){
             val p=Preset.parse(d.build().json())
