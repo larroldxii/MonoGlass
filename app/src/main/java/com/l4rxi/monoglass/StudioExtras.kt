@@ -50,7 +50,7 @@ internal object DesignSets{
             if(taken && folder.isNotBlank())Text("Choose a new folder name.")
             Text("Creates styled copies. Select linked pages and alternate designs to include them.")
             Options(QuickStyles.names,look){look=it}
-            Options(listOf("#FFFFFF","#D4EBFF","#E5BCFF","#9BFBD9","#FFC58D"),color){color=it}
+            Options(BlackStyle.ink,color){color=it}
             saved.forEach{p->
                 val checked=p.id in selected
                 Row(Modifier.fillMaxWidth().clickable{
