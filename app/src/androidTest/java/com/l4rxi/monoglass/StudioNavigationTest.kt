@@ -696,7 +696,31 @@ class StudioNavigationTest {
             }
             val target=GlassWidget.ids(c).firstOrNull{it !in previous}
             check(target!=null && store.widget(target)?.id==p.id){"Pin binding absent. New ID="+target+" applied="+applied+" foreground="+automation.rootInActiveWindow?.packageName}
-            if(automation.rootInActiveWindow?.packageName==c.packageName) shell("input keyevent KEYCODE_HOME")
+            // The pin callback can precede the launcher's dismissal animation.
+            automation.waitForIdle(500,5000)
+            val home=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val launcher=c.packageManager.resolveActivity(home,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            val action=android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+            if(automation.rootInActiveWindow?.packageName!=launcher || launcher==null || automation.rootInActiveWindow?.packageName==c.packageName){
+                automation.performGlobalAction(action)
+            }
+            Thread.sleep(700)
+            if(automation.rootInActiveWindow?.packageName==c.packageName){
+                shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME")
+                Thread.sleep(600)
+            }
+            fun switchVisible()=find(automation.rootInActiveWindow){it.contains("Fold test switch")&&it.contains("Off")}!=null
+            val window=android.graphics.Rect()
+            automation.rootInActiveWindow?.getBoundsInScreen(window)
+            if(!switchVisible()&&!window.isEmpty && automation.rootInActiveWindow?.packageName!=c.packageName){
+                val y=window.height()*3/4
+                repeat(3){
+                    if(!switchVisible()){
+                        shell("input swipe "+window.width()*9/10+" "+y+" "+window.width()/10+" "+y+" 400")
+                        Thread.sleep(700)
+                    }
+                }
+            }
             tap("Switch"){it.contains("Fold test switch") && it.contains("Off")}
             val end=android.os.SystemClock.elapsedRealtime()+10000
             while(android.os.SystemClock.elapsedRealtime()<end){
