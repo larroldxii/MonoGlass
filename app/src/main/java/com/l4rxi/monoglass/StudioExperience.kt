@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -45,29 +47,32 @@ internal class StudioPreferences(context: Context) {
     }
 }
 
-private val accents = linkedMapOf(
-    "Ice" to (0xFF9ACBFF to 0xFF175993),
-    "Mint" to (0xFF81DCC1 to 0xFF006B53),
-    "Lilac" to (0xFFC5AEFF to 0xFF6342A1),
-    "Rose" to (0xFFFFB1C9 to 0xFF963458),
-    "Amber" to (0xFFFFCA7B to 0xFF865000),
-    "Coral" to (0xFFFFAB92 to 0xFFA03D23)
+// Keep saved accent keys compatible with older installations.
+private val accents=linkedMapOf(
+    "Ice" to 0xFFFFFFFF, "Mint" to 0xFFE8E8E8, "Lilac" to 0xFFD8D8D8,
+    "Rose" to 0xFFC8C8C8, "Amber" to 0xFFB8B8B8, "Coral" to 0xFFA8A8A8
 )
-
-internal fun studioColors(theme: String, accent: String): ColorScheme {
-    val base = StudioThemes.scheme(theme)
-    val light = theme == "Light"
-    val color = accents[accent]?.let { Color(if (light) it.second else it.first) } ?: base.primary
-    val panel = androidx.compose.ui.graphics.lerp(base.surface, color, if (light) .12f else .18f)
-    return base.copy(primary = color, onPrimary = if (light) Color.White else Color(0xFF111114),
-        primaryContainer = panel, onPrimaryContainer = color,
-        secondaryContainer = panel, onSecondaryContainer = color,
-        onSurfaceVariant = base.secondary, surfaceTint = color)
+internal fun studioColors(theme:String,accent:String):ColorScheme{
+    val paper=when(theme){"Graphite"->Color(0xFF101010);"AMOLED"->Color.Black;else->Color(0xFF080808)}
+    val surface=if(theme=="AMOLED")Color(0xFF101010) else Color(0xFF191919)
+    val ink=Color(accents[accent]?:0xFFF4F4F4)
+    val panel=Color(0xFF343434)
+    val gray=Color(0xFFbebebe)
+    return darkColorScheme(
+        primary=ink,onPrimary=Color.Black,primaryContainer=panel,onPrimaryContainer=Color.White,
+        secondary=gray,onSecondary=Color.Black,secondaryContainer=panel,onSecondaryContainer=ink,
+        tertiary=ink,onTertiary=Color.Black,tertiaryContainer=panel,onTertiaryContainer=ink,
+        background=paper,onBackground=Color.White,surface=surface,onSurface=Color.White,
+        surfaceVariant=panel,onSurfaceVariant=gray,outline=Color(0xFF828282),outlineVariant=Color(0xFF383838),
+        surfaceTint=ink,surfaceContainerLowest=Color.Black,surfaceContainerLow=Color(0xFF141414),
+        surfaceContainer=surface,surfaceContainerHigh=Color(0xFF202020),surfaceContainerHighest=panel,
+        surfaceDim=paper,surfaceBright=panel,inverseSurface=ink,inverseOnSurface=Color.Black,inversePrimary=Color.Black,
+        error=Color.White,onError=Color.Black,errorContainer=panel,onErrorContainer=Color.White)
 }
 
 @Composable internal fun AccentChooser(preferences: StudioPreferences, theme: String) {
     val name = preferences.accent
-    Text("Accent · $name", style = MaterialTheme.typography.titleMedium)
+    Text("Accent · "+if(name=="Theme")"Default" else "Gray "+(accents.keys.indexOf(name)+1), style = MaterialTheme.typography.titleMedium)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = (maxWidth / 48.dp).toInt().coerceAtLeast(1)
         Column {
@@ -77,7 +82,7 @@ internal fun studioColors(theme: String, accent: String): ColorScheme {
                         val tint = studioColors(theme, option).primary
                         Box(Modifier.size(48.dp).testTag("accent_$option")
                             .selectable(selected = name == option, role = Role.RadioButton) { preferences.choose(option) }
-                            .semantics { contentDescription = "$option accent" }, contentAlignment = Alignment.Center) {
+                            .semantics { contentDescription = if(option=="Theme")"Default accent" else "Gray "+(accents.keys.indexOf(option)+1) }, contentAlignment = Alignment.Center) {
                             if (name == option) Box(Modifier.size(40.dp).border(2.dp, tint, CircleShape))
                             Box(Modifier.size(30.dp).background(tint, CircleShape))
                         }
@@ -212,12 +217,29 @@ internal class StudioHistory(val original: Preset) {
 @Composable internal fun CompareDesigns(before: Preset, after: Preset, size: String, close: () -> Unit) {
     AlertDialog(modifier = Modifier.testTag("compare_dialog"), onDismissRequest = close, title = { Text("Compare changes") }, text = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("Before" to before, "After" to after).forEach { (label, preset) ->
+            if(before.type=="Custom" && after.type=="Custom"){
+                var cut by androidx.compose.runtime.saveable.rememberSaveable{mutableFloatStateOf(.5f)}
+                val left=liveCanvasImage(before,size)
+                val right=liveCanvasImage(after,size)
+                Text("Before · "+before.name,Modifier.testTag("compare_Before"))
+                Box(Modifier.fillMaxWidth().aspectRatio(right.width.toFloat()/right.height).background(Color(0xFF282828))){
+                    Image(left.asImageBitmap(),"Before",Modifier.fillMaxSize().drawWithContent{
+                        clipRect(right=this.size.width*cut){this@drawWithContent.drawContent()}
+                    })
+                    Image(right.asImageBitmap(),"After",Modifier.fillMaxSize().drawWithContent{
+                        val x=this.size.width*cut
+                        clipRect(left=x){this@drawWithContent.drawContent()}
+                        drawLine(Color.White,androidx.compose.ui.geometry.Offset(x,0f),androidx.compose.ui.geometry.Offset(x,this.size.height),2.dp.toPx())
+                    })
+                }
+                Slider(value=cut,onValueChange={cut=it},modifier=Modifier.testTag("compare_split"))
+                Text("After · "+after.name,Modifier.testTag("compare_After"))
+            }else listOf("Before" to before, "After" to after).forEach { (label, preset) ->
                 Text(label + " · " + preset.name, modifier = Modifier.testTag("compare_" + label), style = MaterialTheme.typography.titleSmall)
                 if (preset.type == "Custom") {
                     val image = liveCanvasImage(preset, size)
                     Image(image.asImageBitmap(), label, Modifier.fillMaxWidth().heightIn(max = 260.dp)
-                        .background(Color(0xFF29292E), RoundedCornerShape(18.dp)).padding(12.dp))
+                        .background(Color(0xFF2a2a2a), RoundedCornerShape(18.dp)).padding(12.dp))
                 } else Preview(preset, size)
             }
         }

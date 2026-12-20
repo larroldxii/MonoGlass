@@ -56,7 +56,13 @@ import androidx.compose.ui.window.DialogProperties
     var hint by remember{mutableStateOf("Try checklist rows and switches. Other taps show their action.")}
     var backdrop by remember{mutableStateOf<android.graphics.Bitmap?>(null)}
     var picked by remember{mutableStateOf<android.net.Uri?>(null)}
-    var placement by rememberSaveable{mutableFloatStateOf(.5f)}
+    var coverY by rememberSaveable(source.id){mutableFloatStateOf(.5f)}
+    var wideY by rememberSaveable(source.id){mutableFloatStateOf(.5f)}
+    var coverX by rememberSaveable(source.id){mutableFloatStateOf(.5f)}
+    var wideX by rememberSaveable(source.id){mutableFloatStateOf(.5f)}
+    var transparent by rememberSaveable(source.id){mutableStateOf(false)}
+    val placement=if(wide)wideY else coverY
+    val horizontal=if(wide)wideX else coverX
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
         if(uri!=null)picked=uri
     }
@@ -70,7 +76,8 @@ import androidx.compose.ui.window.DialogProperties
     }
     val effective=remember(draft,simulate,tick){if(simulate)SmartRules.effective(context,draft) else draft}
     var expanded by rememberSaveable(source.id){mutableStateOf(false)}
-    val p=StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
+    val visible=StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
+    val p=if(transparent)QuickStyles.apply(visible,"Transparent").copy(borderWidth=0) else visible
     val flash=remember{androidx.compose.animation.core.Animatable(0f)}
     var hit by remember{mutableStateOf<CanvasLayer?>(null)}
     var taps by remember{mutableIntStateOf(0)}
@@ -99,7 +106,8 @@ import androidx.compose.ui.window.DialogProperties
                     TextButton(onClick={draft=source;expanded=false;hint="Preview reset"}){Text("Reset")}
                     Button(onClick=close){Text("Done")}
                     TextButton(onClick={picker.launch("image/*")},modifier=Modifier.testTag("choose_wallpaper")){Text("Choose wallpaper")}
-                    if(backdrop!=null)TextButton(onClick={backdrop=null;placement=.5f;hint="Background removed"}){Text("Remove wallpaper")}
+                    FilterChip(transparent,{transparent=!transparent},{Text("Transparent preview")})
+                    if(backdrop!=null)TextButton(onClick={backdrop=null;coverX=.5f;wideX=.5f;coverY=.5f;wideY=.5f;hint="Background removed"}){Text("Remove wallpaper")}
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).then(if(backdrop!=null)Modifier.clipToBounds() else Modifier),contentAlignment=Alignment.Center){
                     backdrop?.let{Image(it.asImageBitmap(),"Wallpaper preview",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
@@ -111,7 +119,7 @@ import androidx.compose.ui.window.DialogProperties
                             CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f),animationMs=tick*125L)
                         }
                         Image(bitmap.asImageBitmap(),"Interactive preview",contentScale=ContentScale.FillBounds,
-                            modifier=Modifier.offset(y=shift).size(w,w/ratio).testTag("interactive_preview").drawWithContent{
+                            modifier=Modifier.offset(x=(maxWidth-w)*(horizontal-.5f),y=shift).size(w,w/ratio).testTag("interactive_preview").drawWithContent{
                                 drawContent()
                                 hit?.let{l->if(flash.value>0f)drawRoundRect(
                                     color=androidx.compose.ui.graphics.Color.White.copy(alpha=flash.value),
@@ -147,7 +155,12 @@ import androidx.compose.ui.window.DialogProperties
                         })
                     } else Preview(p,sizeName)
                 }
-                if(backdrop!=null)Slider(placement,{placement=it},modifier=Modifier.testTag("wallpaper_position"))
+                if(backdrop!=null)Row(verticalAlignment=Alignment.CenterVertically){
+                    Text("X")
+                    Slider(horizontal,{if(wide)wideX=it else coverX=it},modifier=Modifier.weight(1f).testTag("wallpaper_x"))
+                    Text("Y")
+                    Slider(placement,{if(wide)wideY=it else coverY=it},modifier=Modifier.weight(1f).testTag("wallpaper_position"))
+                }
                 Text(hint,fontSize=13.sp)
                 Text("Preview changes are discarded when closed.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
             }
