@@ -6,7 +6,7 @@ internal object BlackSeries {
             highlight=0,innerShade=0,frost=0,edgeGlow=0,glowColor="#FFFFFF",
             gradientStart="#000000",gradientEnd="#000000")
         return when(name){
-            "OLED"->base.copy(glassStyle="Solid",borderWidth=0)
+            "OLED"->base.copy(glassStyle="Solid",borderWidth=0,finish=p.finish.copy(material="Plain",relief="Flat"))
             "Matte"->base.copy(frost=9,border=12)
             "Frost"->base.copy(opacity=69,frost=54,highlight=16,innerShade=18,border=20)
             "Rim"->base.copy(opacity=94,border=26,edgeGlow=24,highlight=6)

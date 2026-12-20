@@ -18,6 +18,7 @@ object GlassEffects {
         val clip=p.finish.outline(r,radius,scale)
         val paint=Paint(Paint.ANTI_ALIAS_FLAG)
         c.save();c.clipPath(clip)
+        BlackMaterials.draw(c,r,clip,p,scale)
         if(p.highlight>0&&p.glassStyle!="Clear"){
             val angle=Math.toRadians(p.gradientAngle.toDouble())
             val x=kotlin.math.cos(angle).toFloat()*r.width()*.5f

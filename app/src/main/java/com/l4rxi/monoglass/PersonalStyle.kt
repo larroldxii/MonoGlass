@@ -44,7 +44,7 @@ internal object PersonalStyle {
         radius=from.radius,border=from.border,borderWidth=from.borderWidth,opacity=from.opacity,
         glassStyle=from.glassStyle,gradientAngle=from.gradientAngle,highlight=from.highlight,
         frost=from.frost,innerShade=from.innerShade,edgeGlow=from.edgeGlow,glowColor=BlackStyle.tone(from.glowColor),
-        finish=to.finish.copy(start=from.finish.start,end=from.finish.end,corners=from.finish.corners),
+        finish=from.finish.copy(zoom=to.finish.zoom,x=to.finish.x,y=to.finish.y),
         padding=from.padding,font=from.font,color=BlackStyle.tone(from.color),layout=from.layout,wideLayout=from.wideLayout)
     fun encode(p:Preset)=copy(p,Preset(id="",name="")).json().toString()
     fun apply(raw:String,to:Preset)=copy(Preset.parse(JSONObject(raw)),to)
@@ -126,6 +126,7 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
     val key=name.trim()
     Button(enabled=key.isNotEmpty() && key !in names,onClick={
         prefs.edit().putString(key,PersonalStyle.encode(live)).apply()
+        Vault.changed(c)
         names=prefs.all.keys.sorted()
         name=""
         message="Saved "+key
@@ -137,7 +138,7 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
                 val next=runCatching{PersonalStyle.apply(prefs.getString(k,"").orEmpty(),live)}.getOrNull()
                 if(next!=null){edit(next);message="Applied "+k}else message="Unable to load "+k
             },modifier=Modifier.weight(1f)){Text("Apply · "+k)}
-            TextButton(onClick={prefs.edit().remove(k).apply();names=prefs.all.keys.sorted();message="Removed "+k}){Text("Remove")}
+            TextButton(onClick={prefs.edit().remove(k).apply();Vault.changed(c);names=prefs.all.keys.sorted();message="Removed "+k}){Text("Remove")}
         }
     }
     val saved=remember(p.id){Store(c).presets().filter{it.id!=p.id}}

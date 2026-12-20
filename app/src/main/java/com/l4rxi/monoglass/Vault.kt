@@ -34,7 +34,7 @@ internal object Vault{
     }
     @Synchronized fun backup(c:Context){
         val all=Store(c).presets()
-        if(all.isEmpty())return
+        if(all.isEmpty() && c.getSharedPreferences("personal_styles_v1",0).all.isEmpty())return
         val tmp=File(folder(c),"pending.tmp")
         try{
             tmp.outputStream().use{StudioArchive.write(c,it,all,Store(c).theme())}
@@ -63,13 +63,13 @@ class PackWorker(context:Context,params:WorkerParameters):Worker(context,params)
             Text(status)
             val date=java.text.DateFormat.getDateTimeInstance()
             val files=Vault.archives(c)
-            if(files.isEmpty())Text("Automatic backup runs after a design is saved.")
+            if(files.isEmpty())Text("Automatic backup runs after a design or style is saved.")
             files.forEach{file->
                 TextButton(enabled=!busy,onClick={
                     busy=true;status="Reading pack…"
                     scope.launch{
                         val result=runCatching{withContext(Dispatchers.IO){StudioArchive.read(c,android.net.Uri.fromFile(file))}}
-                        result.onSuccess{Store(c).merge(it.presets);refresh();status="Restored "+it.presets.size+" copies in Library"}
+                        result.onSuccess{val count=it.install(c);refresh();status="Restored "+it.presets.size+" copies and "+count+" new styles"}
                             .onFailure{status="Could not read this backup."}
                         busy=false
                     }

@@ -15,7 +15,32 @@ import java.util.zip.ZipOutputStream
 object StudioArchive {
     private const val LIMIT=128L*1024*1024
     private val safeName=Regex("[a-f0-9-]{1,80}\\.(jpg|png|font|gif)")
-    data class Restored(val presets:List<Preset>,val theme:String?)
+    data class Restored(val presets:List<Preset>,val theme:String?,val styles:Map<String,String> = emptyMap()){
+        fun install(c:Context):Int{
+            if(presets.isNotEmpty())Store(c).merge(presets)
+            val prefs=c.getSharedPreferences("personal_styles_v1",0)
+            val existing=mutableMapOf<String,Any?>().apply{putAll(prefs.all)}
+            val editor=prefs.edit()
+            var count=0
+            for((name,value) in styles){
+                var key=name
+                var i=2
+                while(key in existing && existing[key]!=value){
+                    val suffix=" ("+(i++)+")"
+                    key=name.take(40-suffix.length)+suffix
+                }
+                if(key !in existing){
+                    existing[key]=value
+                    editor.putString(key,value)
+                    count++
+                }
+            }
+            if(count>0)editor.apply()
+            Vault.changed(c)
+            return count
+        }
+    }
+    private fun cleanStyle(raw:String)=PersonalStyle.encode(Preset.parse(JSONObject(raw)))
     private fun assets(p:Preset)=buildList {
         add(p.photo);p.layers.forEach{l->add(l.photo);add(l.iconFile);add(l.fontFile);add(l.gifFile);addAll(l.photos)}
     }.filter{it.matches(safeName)}.distinct()
@@ -27,11 +52,18 @@ object StudioArchive {
         return saved+installed.filter{p->saved.none{it.json().toString()==p.json().toString()}}.map{it.copy(id=UUID.randomUUID().toString(),name=(it.name+" (installed)").take(80))}
     }
     fun write(c:Context,out:OutputStream,presets:List<Preset>,theme:String?=null,previews:Boolean=false){
-        require(presets.size in 1..250){"Archive must contain 1–250 designs"}
+        val styles=JSONObject()
+        if(theme!=null && !previews){
+            c.getSharedPreferences("personal_styles_v1",0).all.forEach{(key,value)->
+                if(value is String && key.isNotBlank())styles.put(key,JSONObject(cleanStyle(value)))
+            }
+        }
+        require(presets.size<=250 && (presets.isNotEmpty() || styles.length()>0)){"Choose up to 250 designs or save a personal style first"}
         val files=presets.flatMap{assets(it)}.distinct().map{File(c.filesDir,it)}.filter{it.isFile}
         require(files.size<=1000&&files.sumOf{it.length()}<=LIMIT){"Backup exceeds 128 MB"}
         val header=JSONObject().put("format","MonoGlass").put("version",1).put("presets",JSONArray(presets.map{it.json()}))
         if(theme!=null)header.put("theme",theme)
+        if(styles.length()>0)header.put("personalStyles",styles)
         val bytes=header.toString().toByteArray(Charsets.UTF_8);require(bytes.size<=4*1024*1024)
         ZipOutputStream(BufferedOutputStream(out)).use{zip->
             zip.putNextEntry(ZipEntry("manifest.json"));zip.write(bytes);zip.closeEntry()
@@ -80,7 +112,17 @@ object StudioArchive {
                 }
             }
             val header=manifest?:error("Missing manifest");require(header.optString("format")=="MonoGlass"&&header.optInt("version")==1){"Unsupported archive"}
-            val arr=header.getJSONArray("presets");require(arr.length() in 1..250)
+            val styles=mutableMapOf<String,String>()
+            header.optJSONObject("personalStyles")?.let{data->
+                data.keys().forEach{key->
+                    require(key.length in 1..40 && key.isNotBlank())
+                    val raw=data.getJSONObject(key)
+                    require(raw.has("finish") && raw.has("layout"))
+                    styles[key]=cleanStyle(raw.toString())
+                }
+            }
+            val arr=header.getJSONArray("presets")
+            require(arr.length()<=250 && (arr.length()>0 || styles.isNotEmpty()))
             val designs=(0 until arr.length()).map{Preset.parse(arr.getJSONObject(it))}
             val remap=HashMap<String,String>()
             designs.flatMap{assets(it)}.distinct().forEach{name->
@@ -97,7 +139,7 @@ object StudioArchive {
             fun asset(name:String)=remap[name].orEmpty()
             val ids=designs.associate{it.id to UUID.randomUUID().toString()}
             val restored=designs.map{p->p.copy(id=ids.getValue(p.id),kit=p.kit.copy(pages=p.kit.pages.mapNotNull{ids[it]}),smart=p.smart.remap(ids),photo=asset(p.photo),layers=p.layers.map{l->l.copy(photo=asset(l.photo),fontFile=asset(l.fontFile),iconFile=asset(l.iconFile),gifFile=asset(l.gifFile),photos=l.photos.mapNotNull{remap[it]})})}
-            return Restored(restored,header.optString("theme").takeIf{it in StudioThemes.names})
+            return Restored(restored,header.optString("theme").takeIf{it in StudioThemes.names},styles)
         }catch(e:Exception){moved.forEach{it.delete()};throw e}finally{temp.deleteRecursively()}
     }
 }
