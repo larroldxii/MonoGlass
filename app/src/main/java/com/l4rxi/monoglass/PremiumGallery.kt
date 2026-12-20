@@ -153,7 +153,7 @@ internal object PremiumGallery {
             label(0,"HIGH / LOW");weather(0,"Today high / low");put(1,"Calendar",6,6,88,88,13)
         },
         card("Studio","Master tape","Cassette deck with track timer and transport",54){
-            put(0,"Progress",6,5,88,90,opt="Tape");title(1);label(1,"SIDE A   {remaining}",31);transport(1)
+            put(0,"Progress",6,5,88,90,opt="Tape");title(1,5);label(1,"SIDE A   {remaining}",30);transport(1,53)
         },
         card("Studio","Cue point","Vinyl and elapsed track ring",45){
             art(true);put(1,"Ring",6,3,88,48,12,"Music"){it.copy(stroke=3)};transport(1,52)
@@ -172,7 +172,7 @@ internal object PremiumGallery {
             transport(1)
         },
         card("Studio","Control room","Track progress dial with time remaining",44){
-            dial(0,"Music");title(1);label(1,"{remaining}",30);transport(1)
+            dial(0,"Music");title(1,5);label(1,"{remaining}",30);transport(1,53)
         }
     )
 }
