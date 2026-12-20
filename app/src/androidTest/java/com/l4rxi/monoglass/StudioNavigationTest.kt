@@ -636,6 +636,35 @@ class StudioNavigationTest {
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
+    @Test fun blackSeriesAdaptsAndMetersRespond(){
+        for(d in BlackSeries.designs){
+            val p=Preset.parse(d.build().json())
+            check(p.wideAt==360 && p.layers.all{it.wideBox!=null})
+            val small=StudioParts.forWidth(p,359)
+            val large=StudioParts.forWidth(p,360)
+            check(small.layers.first().y!=large.layers.first().y || small.layers.first().x!=large.layers.first().x)
+            for(layout in listOf(small,large)){
+                check(layout.layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                val keys=layout.layers.filter{it.option=="Transport"}
+                if(d.title in listOf("Tape A","Needle drop")){
+                    check(keys.map{it.action}==listOf("Previous","Play / pause","Next"))
+                    check(keys.zipWithNext().all{(a,b)->a.x+a.width<=b.x+.001f})
+                }
+            }
+        }
+        fun meter(option:String,percent:String):android.graphics.Bitmap{
+            val layer=CanvasLayer.create("Progress").copy(x=0f,y=0f,width=1f,height=1f,option=option,meter=percent)
+            return CanvasArt.render(compose.activity,Preset(type="Custom",layers=listOf(layer)),160,100,1f)
+        }
+        for(mode in listOf("Tape","Dots")){
+            val empty=meter(mode,"0")
+            val full=meter(mode,"100")
+            check(!empty.sameAs(full))
+            check(!empty.sameAs(meter(mode,"50")))
+            if(mode=="Dots")check(full.getPixel(40,90)==android.graphics.Color.WHITE)
+        }
+    }
+
     @Test fun blackSeriesSurvivesSavingAndLauncherInflation(){
         compose.activityRule.scenario.onActivity{c->
             check(BlackSeries.designs.size==8)
