@@ -1,0 +1,94 @@
+package com.l4rxi.monoglass
+
+import android.content.Context
+import android.media.session.PlaybackState
+import android.widget.RemoteViews
+import org.json.*
+
+data class Kit(val pages:List<String> = emptyList(),val mode:String="Tap",val minutes:Int=30,val indicator:String="Dots",
+    val vars:String="",val ink:String="#B0DFFF",val face:String="Sans"){
+    fun json()=JSONObject().put("pages",JSONArray(pages)).put("mode",mode).put("minutes",minutes)
+        .put("indicator",indicator).put("vars",vars).put("ink",ink).put("face",face)
+    companion object{
+        val modes=listOf("Tap","Interval","Day / night","Playing","Low battery")
+        val indicators=listOf("Dots","Numbers","Names")
+        val fonts=listOf("Sans","Mono","Serif","Condensed")
+        fun parse(o:JSONObject?):Kit{
+            if(o==null)return Kit()
+            val a=o.optJSONArray("pages")?:JSONArray()
+            return Kit((0 until minOf(5,a.length())).map{a.optString(it).take(80)}.filter{it.isNotBlank()}.distinct(),
+                o.optString("mode").takeIf{it in modes}?:"Tap",o.optInt("minutes",30).coerceIn(15,1440),
+                o.optString("indicator").takeIf{it in indicators}?:"Dots",o.optString("vars").take(480),
+                o.optString("ink").takeIf{it.matches(Regex("#[a-fA-F0-9]{6}"))}?:"#B0DFFF",
+                o.optString("face").takeIf{it in fonts}?:"Sans")
+        }
+    }
+}
+
+internal object StackEngine {
+    data class Page(val design:Preset,val index:Int,val total:Int,val indicator:String)
+    private fun prefs(c:Context,id:Int)=c.getSharedPreferences("stack_"+id,Context.MODE_PRIVATE)
+    fun clear(c:Context,id:Int){prefs(c,id).edit().clear().apply()}
+    fun index(kit:Kit,count:Int,now:Long,last:Long,manual:Int,hour:Int,playing:Boolean,battery:Int):Int{
+        if(count<=1)return 0
+        val elapsed=(now-last).coerceAtLeast(0L)
+        val base=manual.coerceIn(0,count-1)
+        if(last>0 && elapsed<900000L)return base
+        return when(kit.mode){
+            "Interval"->((base+elapsed/(kit.minutes.coerceAtLeast(15)*60000L))%count).toInt()
+            "Day / night"->if(hour>=18||hour<7)1 else 0
+            "Playing"->if(playing)1 else 0
+            "Low battery"->if(battery in 0..20)1 else 0
+            else->base
+        }
+    }
+    fun allowed(p:Preset)=p.layers.none{it.kind=="HA control"}
+    fun resolve(c:Context,id:Int,root:Preset,advance:Boolean=false):Page{
+        val kit=root.kit
+        if(kit.pages.isEmpty())return Page(root,0,1,kit.indicator)
+        val saved=Store(c).presets().associateBy{it.id}
+        val pages=listOf(root)+kit.pages.filter{it!=root.id}.mapNotNull{saved[it]}.filter{allowed(it)}
+        val sp=prefs(c,id)
+        val now=System.currentTimeMillis()
+        val key=root.id+"|"+kit.pages.joinToString("|")+"|"+kit.mode
+        val same=sp.getString("key",null)==key
+        val last=if(same)sp.getLong("last",0) else if(kit.mode=="Interval")now else 0L
+        val manual=if(same)sp.getInt("manual",0) else 0
+        var i=index(kit,pages.size,now,last,manual,java.time.LocalTime.now().hour,
+            kit.mode=="Playing" && Music.controller(c)?.playbackState?.state==PlaybackState.STATE_PLAYING,
+            if(kit.mode=="Low battery")AdvancedElements.battery(c)?:100 else 100)
+        if(advance)i=(i+1)%pages.size
+        if(advance || !same)sp.edit().putString("key",key).putLong("last",if(advance)now else last).putInt("manual",i).apply()
+        val p=pages[i]
+        val design=if(i==0)p else p.copy(layers=p.layers.map{l->
+            if(l.kind!="Switch" && l.kind!="Checklist")l else {
+                val value=sp.getString(p.id+"/"+l.id+"/"+l.value.hashCode(),null)
+                if(value==null)l else l.copy(value=value)
+            }
+        })
+        return Page(design,i,pages.size,kit.indicator)
+    }
+    fun storeTap(c:Context,id:Int,before:Preset,after:Preset){
+        val original=Store(c).presets().firstOrNull{it.id==before.id}?:return
+        val editor=prefs(c,id).edit()
+        after.layers.zip(before.layers).forEach{(a,b)->
+            if(a.value!=b.value)original.layers.find{it.id==a.id}?.let{editor.putString(original.id+"/"+it.id+"/"+it.value.hashCode(),a.value)}
+        }
+        editor.apply()
+    }
+    fun wrap(c:Context,id:Int,page:Page,body:RemoteViews):RemoteViews{
+        if(page.total==1)return body
+        return RemoteViews(c.packageName,R.layout.widget_stack).apply{
+            removeAllViews(R.id.stack_body)
+            addView(R.id.stack_body,body)
+            val label=when(page.indicator){
+                "Numbers"->"${page.index+1} / ${page.total}"
+                "Names"->page.design.name
+                else->(0 until page.total).joinToString("  "){if(it==page.index)"●" else "○"}
+            }
+            setTextViewText(R.id.stack_next,label+"    ›")
+            setContentDescription(R.id.stack_next,"Page ${page.index+1} of ${page.total}. Next widget")
+            setOnClickPendingIntent(R.id.stack_next,WidgetActions.pending(c,id,"stackNext"))
+        }
+    }
+}
