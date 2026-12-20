@@ -504,6 +504,29 @@ class StudioNavigationTest {
         top.assert(hasAnyDescendant(hasText("Shape")))
     }
 
+    @Test fun screenAndExpansionRulesSurviveRoundTrip(){
+        val c=compose.activity
+        val cover=CanvasLayer.create("Text").copy(displayOn="Cover",showWhen="Collapsed")
+        val unfolded=CanvasLayer.create("Clock").copy(displayOn="Unfolded")
+        val detail=CanvasLayer.create("Checklist").copy(showWhen="Expanded")
+        val button=CanvasLayer.create("Button").copy(action="Toggle details")
+        val p=Preset.parse(Preset(type="Custom",wideAt=360,layers=listOf(cover,unfolded,detail,button)).json())
+        check(StudioParts.forWidth(p,359).layers.map{it.id}==listOf(cover.id,button.id))
+        check(StudioParts.forWidth(p,360,true).layers.map{it.id}==listOf(unfolded.id,detail.id,button.id))
+        check(StudioParts.forWidth(p,240,true).layers.last().action=="Toggle details")
+        val fixed=StudioParts.freezePositions(p)
+        val edited=fixed.copy(layers=fixed.layers.map{it.copy(x=.01f)})
+        check(StudioParts.forWidth(edited,400).layers.first().x==unfolded.x)
+        val peer=cover.copy(x=.573f)
+        val resized=CanvasGeometry.resize(button.copy(x=.1f,width=.4f),.07f,0f,false,false,true,50,listOf(peer))
+        check(kotlin.math.abs(resized.x+resized.width-peer.x)<.0001f)
+        try{
+            StackEngine.toggleDetails(c,-41,p)
+            check(StackEngine.expanded(c,-41,p) && !StackEngine.expanded(c,-42,p))
+            check(!StackEngine.expanded(c,-41,p.copy(id="another")))
+        }finally{StackEngine.clear(c,-41)}
+    }
+
     @Test fun formulasAndStackRules(){
         val vars=mapOf("battery" to 32.0)
         check(Expressions.eval("(battery + 8) / 2",vars)==20.0)
@@ -542,7 +565,9 @@ class StudioNavigationTest {
                     val view=body.apply(c,host)
                     check(view!=null)
                     val stack=StackEngine.wrap(c,12345,StackEngine.Page(p,0,2,"Numbers"),body)
-                    val next=stack.apply(c,host).findViewById<android.widget.TextView>(R.id.stack_next)
+                    val frame=stack.apply(c,host)
+                    check(frame.findViewById<android.widget.TextView>(R.id.stack_previous).hasOnClickListeners())
+                    val next=frame.findViewById<android.widget.TextView>(R.id.stack_next)
                     check(next.hasOnClickListeners() && next.text.toString().contains("1 / 2"))
                 }
             }
@@ -647,7 +672,8 @@ class StudioNavigationTest {
         val c=compose.activity
         val manager=android.appwidget.AppWidgetManager.getInstance(c)
         assumeTrue(manager.isRequestPinAppWidgetSupported)
-        val p=Preset(name="Switch trial",type="Custom",layers=listOf(CanvasLayer.create("Switch").copy(label="Fold test switch",height=.75f)))
+        val p=Preset(name="Switch trial",type="Custom",layers=listOf(CanvasLayer.create("Switch").copy(label="Fold test switch",height=.45f,showWhen="Expanded"),
+            CanvasLayer.create("Button").copy(value="Show test details",action="Toggle details",y=.60f,height=.36f)))
         val store=Store(c)
         val token=java.util.UUID.randomUUID().toString()
         val previous=GlassWidget.ids(c).toSet()
@@ -709,7 +735,7 @@ class StudioNavigationTest {
                 shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME")
                 Thread.sleep(600)
             }
-            fun switchVisible()=find(automation.rootInActiveWindow){it.contains("Fold test switch")&&it.contains("Off")}!=null
+            fun switchVisible()=find(automation.rootInActiveWindow){it.contains("Show test details")}!=null
             val window=android.graphics.Rect()
             automation.rootInActiveWindow?.getBoundsInScreen(window)
             if(!switchVisible()&&!window.isEmpty && automation.rootInActiveWindow?.packageName!=c.packageName){
@@ -721,6 +747,7 @@ class StudioNavigationTest {
                     }
                 }
             }
+            tap("Details"){it.contains("Show test details")}
             tap("Switch"){it.contains("Fold test switch") && it.contains("Off")}
             val end=android.os.SystemClock.elapsedRealtime()+10000
             while(android.os.SystemClock.elapsedRealtime()<end){
