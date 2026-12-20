@@ -55,7 +55,7 @@ class GlassWidget: AppWidgetProvider() {
         }
         fun views(c:Context,id:Int,p:Preset,overrideW:Int?=null,overrideH:Int?=null):RemoteViews {
             val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val density=c.resources.displayMetrics.density; val wdp=(overrideW?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200).takeIf{it>0}?:200).coerceIn(36,1200); val hdp=(overrideH?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140).takeIf{it>0}?:140).coerceIn(24,1200)
-            if(p.type=="Custom")return CanvasArt.views(c,id,StudioParts.forWidth(p,wdp),wdp,hdp)
+            if(p.type=="Custom")return CanvasArt.views(c,id,StudioParts.forWidth(p,wdp,id>=0 && StackEngine.expanded(c,id,p)),wdp,hdp)
             val d=minOf(density,480f/maxOf(wdp,hdp));val w=(wdp*d).toInt().coerceAtLeast(1);val h=(hdp*d).toInt().coerceAtLeast(1)
             val v=RemoteViews(c.packageName,R.layout.glass_widget); val color=Color.parseColor(p.color); val secondary=Color.argb(185,Color.red(color),Color.green(color),Color.blue(color)); val pad=(p.padding*density).toInt()
             v.setImageViewBitmap(R.id.glass,WidgetImages.background(w,h,d,p)); v.setViewPadding(R.id.content,pad,pad,pad,pad)
@@ -98,10 +98,19 @@ class GlassWidget: AppWidgetProvider() {
     }
 }
 class WidgetActions: BroadcastReceiver(){
-    override fun onReceive(c:Context,i:Intent){val action=i.getStringExtra("action")?:return;val id=i.getIntExtra("id",-1); if(action=="pin"){val widgetId=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);val presetId=i.getStringExtra("preset");val store=Store(c);if(widgetId in GlassWidget.ids(c) && store.claimPin(widgetId,i.getStringExtra("token"),presetId)!=null){runCatching{GlassWidget.render(c,widgetId)}.onSuccess{StudioDiagnostics.record(c,"Launcher pin callback applied")}.onFailure{StudioDiagnostics.record(c,"Pin callback render failed",it)};Weather.schedule(c);if(HomeAssistant.needsRefresh(SmartRules.effective(c,store.widget(widgetId)?:return)))Weather.refreshOne(c,widgetId)} else StudioDiagnostics.record(c,"Skipped stale or already configured pin callback");return}; if(action=="stackNext"){
+    override fun onReceive(c:Context,i:Intent){val action=i.getStringExtra("action")?:return;val id=i.getIntExtra("id",-1); if(action=="pin"){val widgetId=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);val presetId=i.getStringExtra("preset");val store=Store(c);if(widgetId in GlassWidget.ids(c) && store.claimPin(widgetId,i.getStringExtra("token"),presetId)!=null){runCatching{GlassWidget.render(c,widgetId)}.onSuccess{StudioDiagnostics.record(c,"Launcher pin callback applied")}.onFailure{StudioDiagnostics.record(c,"Pin callback render failed",it)};Weather.schedule(c);if(HomeAssistant.needsRefresh(SmartRules.effective(c,store.widget(widgetId)?:return)))Weather.refreshOne(c,widgetId)} else StudioDiagnostics.record(c,"Skipped stale or already configured pin callback");return}; if(action.startsWith("details:")){
+            if(id !in GlassWidget.ids(c))return
+            val page=StackEngine.resolve(c,id,Store(c).widget(id)?:return)
+            val design=SmartRules.effective(c,page.design)
+            if(action!="details:"+design.id || design.layers.none{it.action=="Toggle details"})return
+            StackEngine.toggleDetails(c,id,design)
+            runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Details update failed",it)}
+            return
+        }
+        if(action=="stackNext" || action=="stackPrevious"){
             if(id !in GlassWidget.ids(c))return
             val root=Store(c).widget(id)?:return
-            val page=StackEngine.resolve(c,id,root,true)
+            val page=StackEngine.resolve(c,id,root,advance=action=="stackNext",previous=action=="stackPrevious")
             runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Stack navigation failed",it)}
             if(HomeAssistant.needsRefresh(page.design))Weather.refreshOne(c,id)
             return
