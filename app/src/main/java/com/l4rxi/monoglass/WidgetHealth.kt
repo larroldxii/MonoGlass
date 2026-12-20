@@ -21,7 +21,7 @@ import java.text.DateFormat
 import java.util.Date
 
 internal object WidgetHealth {
-    fun periodic(p:Preset)=p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music","Custom")
+    fun periodic(p:Preset)=p.kit.pages.isNotEmpty() || p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music","Custom")
     fun refreshBatteryIfNeeded(c:Context){
         val store=Store(c)
         val now=System.currentTimeMillis()
@@ -84,12 +84,14 @@ private fun stamp(time:Long)=if(time<=0L)"None yet" else
             if(message.isNotEmpty())Text(message)
             ids.forEach { id -> key(id){
                 val saved=remember(now){store.widget(id)}
-                val p=remember(now){saved?.let{SmartRules.effective(c,it)}}
+                val p=remember(now){saved?.let{SmartRules.effective(c,StackEngine.resolve(c,id,it).design)}}
                 HorizontalDivider()
                 Text((p?.name ?: "Unconfigured widget")+" · #"+id,style=MaterialTheme.typography.titleMedium)
                 if(p!=null){
                     val last=WidgetHealth.last(c,id)
                     Text(WidgetHealth.status(c,id,p,now))
+                    val issues=remember(now){StudioChecks.issues(c,saved?:p)}
+                    issues.forEach{Text(it,color=MaterialTheme.colorScheme.error)}
                     Text("Last update · "+stamp(last),style=MaterialTheme.typography.bodySmall)
                     Weather.oldest(c,p)?.let{Text("Weather data · "+stamp(it),style=MaterialTheme.typography.bodySmall)}
                     if(WidgetHealth.media(p)){
