@@ -611,6 +611,41 @@ class StudioNavigationTest {
         }
     }
 
+    @Test fun roomDiscoveryAndFoldPlayers(){
+        val rows=RoomEntity.parse("""[
+            {"entity_id":"light.desk","room":"Office","device":"Lamp","state":"on","attributes":{"friendly_name":"Desk","supported_color_modes":["xy"]}},
+            {"entity_id":"switch.fan","state":"off"},
+            {"entity_id":"sensor.hall","attributes":{"device_class":"temperature"}},
+            {"entity_id":"light.invalid/name"},{"entity_id":"lock.door"}]""")
+        check(rows.size==3)
+        val lamp=rows.first{it.id=="light.desk"}
+        check(lamp.room=="Office" && lamp.device=="Lamp" && lamp.status=="on")
+        val light=lamp.bind(CanvasLayer.create("HA control").copy(option="Light color"))
+        check(light.option=="Light color" && HomeAssistant.service(light)==("light" to "turn_on"))
+        val body=HomeAssistant.command(light,35,listOf(255,90,10))
+        check(body.getJSONArray("rgb_color").getInt(1)==90 && body.getInt("brightness_pct")==35)
+        check(runCatching{HomeAssistant.command(light,50,listOf(300,1,2))}.isFailure)
+        check(runCatching{HomeAssistant.command(light,50)}.isFailure)
+        check(rows.first{it.id=="switch.fan"}.bind(light).option=="Toggle switch")
+        check(rows.first{it.id=="sensor.hall"}.bind(light).option=="Temperature")
+        check(Kit.parse(org.json.JSONObject().put("player","unknown")).player=="Auto")
+        val newDesigns=StudioLibrary.designs.filter{it.title in listOf("Evening lights","Room overview","Plexamp · Vinyl","Spotify · Horizon")}
+        check(newDesigns.size==4)
+        for(entry in newDesigns){
+            val p=Preset.parse(entry.build().json())
+            check(p.wideAt==360 && p.layers.all{it.wideBox!=null})
+            if(entry.category=="Hi-Fi"){
+                check(p.kit.player==entry.title.substringBefore(" ·"))
+                check(p.layers.any{it.kind=="Progress"})
+            }else check(p.layers.all{it.value.isEmpty() && it.option in AdvancedElements.haActions})
+            for(width in listOf(260,440)){
+                val layout=StudioParts.forWidth(p,width)
+                check(layout.layers.all{it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                check(CanvasArt.render(compose.activity,layout,width,220,1f,animationMs=750).width==width)
+            }
+        }
+    }
+
     @Test fun homeStateAndCommandBoundaries(){
         val light=CanvasLayer.create("HA control").copy(option="Brightness",value="light.desk")
         val sensor=light.copy(option="Temperature",value="sensor.temperature")
