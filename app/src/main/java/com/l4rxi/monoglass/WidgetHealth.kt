@@ -43,10 +43,10 @@ internal object WidgetHealth {
                 && now-last(c,id) !in 0L..120000L)Weather.refreshOne(c,id)
         }
     }
-    fun media(p:Preset)=p.smart.mode=="Playing music" || p.type=="Music" || p.smart.mode=="Album artwork" || p.layers.any {
-        !it.hidden && (it.accent || it.kind in setOf("Artist","Album art","Track title","Music bars","Play / pause","Progress")
-            || (it.kind=="Ring" && it.option=="Music"))
-    }
+    fun mediaLayer(l:CanvasLayer)=!l.hidden && (l.accent ||
+        l.kind in mediaKinds || l.kind=="Progress" && l.meter.isBlank() || l.kind=="Ring" && l.option=="Music" && l.meter.isBlank())
+    private val mediaKinds=setOf("Artist","Album art","Track title","Music bars","Play / pause")
+    fun media(p:Preset)=p.smart.mode=="Playing music" || p.type=="Music" || p.smart.mode=="Album artwork" || p.layers.any(::mediaLayer)
     // Recreate the launcher views and their PendingIntents without replacing the binding
     // or resetting the active page, expanded controls, or checklist values.
     fun repair(c:Context,id:Int):Boolean{

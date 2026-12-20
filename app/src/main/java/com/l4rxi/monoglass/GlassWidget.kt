@@ -97,7 +97,7 @@ class GlassWidget: AppWidgetProvider() {
                     }
                     if(p.apps.isEmpty()){visible(R.id.subtitle);text(R.id.subtitle,"Tap to choose apps")}
                 }
-                "Music"->{val ctrl=Music.controller(c,p.kit.player); val meta=ctrl?.metadata; val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING; size(R.id.title,19f);text(R.id.title,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing");text(R.id.subtitle,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Enable notification access");val art=Music.art(ctrl);if(p.showArt&&art!=null&&hdp>=160){v.setImageViewBitmap(R.id.album_art,faded(art));visible(R.id.album_art)}
+                "Music"->{val ctrl=Music.controller(c,p.kit.player); val meta=ctrl?.metadata; val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING; size(R.id.title,19f);text(R.id.title,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing");text(R.id.subtitle,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Enable notification access");val art=if(p.showArt&&hdp>=160)Music.art(ctrl) else null;if(art!=null){v.setImageViewBitmap(R.id.album_art,faded(art));visible(R.id.album_art)}
                     val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L;val pos=Music.position(ctrl,duration)
                     if(p.layout.alpha>0&&p.showProgress&&duration>0&&hdp>=115){visible(R.id.music_progress);visible(R.id.music_time);v.setProgressBar(R.id.music_progress,1000,(pos.toDouble()/duration*1000).toInt().coerceIn(0,1000),false);text(R.id.music_time,Music.format(pos)+"   −"+Music.format(duration-pos));v.setTextColor(R.id.music_time,secondary)}
                     visible(R.id.buttons); listOf(R.id.button1 to "previous",R.id.button2 to "toggle",R.id.button3 to "next").forEach{(view,action)->v.setOnClickPendingIntent(view,WidgetActions.pending(c,id,action))};text(R.id.button1,"◀");text(R.id.button2,if(playing)"Ⅱ" else "▶");text(R.id.button3,"▶▶")}
@@ -205,7 +205,11 @@ class MusicListener: NotificationListenerService(){
                     }.onFailure{StudioDiagnostics.record(c,"Progress update failed",it)}
                 }
                 if(playing.values.none{it} && controllers.none{it.playbackState?.state==PlaybackState.STATE_PLAYING})return
-            }else if(controllers.none{it.playbackState?.state==PlaybackState.STATE_PLAYING})return
+                if(playing.values.none{it}){handler.postDelayed(this,60000);return}
+            }else{
+                if(controllers.any{it.playbackState?.state==PlaybackState.STATE_PLAYING})handler.postDelayed(this,60000)
+                return
+            }
             handler.postDelayed(this,15000)
         }
     }
@@ -226,17 +230,25 @@ internal object WidgetImages {
     }
     @Synchronized fun clearCache(){
         panels.evictAll()
-        source.clear()
-        thumbnail=null
+        covers.clear()
     }
-    private var generation=0
-    private var thumbnail:android.graphics.Bitmap?=null
-    private var source=java.lang.ref.WeakReference<android.graphics.Bitmap>(null)
+    private class Cover(b:android.graphics.Bitmap,val image:android.graphics.Bitmap){
+        val source=java.lang.ref.WeakReference(b)
+        val generation=b.generationId
+    }
+    private val covers=java.util.ArrayDeque<Cover>()
     @Synchronized fun art(b:android.graphics.Bitmap):android.graphics.Bitmap {
-        if(source.get()===b && generation==b.generationId)thumbnail?.takeUnless{it.isRecycled}?.let{return it}
-        source=java.lang.ref.WeakReference(b)
-        generation=b.generationId
-        return android.graphics.Bitmap.createScaledBitmap(b,144,144,true).also{thumbnail=it}
+        val found=covers.firstOrNull{it.source.get()===b && it.generation==b.generationId && !it.image.isRecycled}
+        if(found!=null){
+            covers.remove(found)
+            covers.addFirst(found)
+            return found.image
+        }
+        val scale=144f/maxOf(b.width,b.height)
+        val image=android.graphics.Bitmap.createScaledBitmap(b,(b.width*scale).toInt().coerceIn(1,144),(b.height*scale).toInt().coerceIn(1,144),true)
+        if(covers.size>=4)covers.removeLast()
+        covers.addFirst(Cover(b,image))
+        return image
     }
 }
 

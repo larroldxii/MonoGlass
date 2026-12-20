@@ -1,6 +1,10 @@
 package com.l4rxi.monoglass
 
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.foundation.layout.*
@@ -56,13 +60,29 @@ object StudioLayout {
 // Gallery thumbnails are bounded and reused across page changes and display resizing.
 // They are snapshots, not live background rendering loops.
 object StudioThumbnails{
-    private val cache=object:LruCache<String,Bitmap>(8*1024*1024){
+    private val rendering=Mutex()
+    @Composable internal fun preview(context:Context,key:String,p:Preset,wide:Boolean):Bitmap?{
+        val image=remember(key){mutableStateOf(cache.get(key))}
+        LaunchedEffect(key){
+            if(image.value==null)image.value=withContext(Dispatchers.Default){
+                rendering.withLock{
+                    try{get(context.applicationContext,key,p,wide)}
+                    catch(e:RuntimeException){
+                        StudioDiagnostics.record(context,"Gallery preview failed",e)
+                        null
+                    }
+                }
+            }
+        }
+        return image.value
+    }
+    private val cache=object:LruCache<String,Bitmap>(6*1024*1024){
         override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
     }
     fun clearCache()=cache.evictAll()
     fun get(context:Context,key:String,p:Preset,wide:Boolean):Bitmap{
         cache.get(key)?.let{return it}
-        val image=CanvasArt.render(context,p,480,if(wide)240 else 400,1.4f)
+        val image=CanvasArt.render(context,p,360,if(wide)180 else 300,1.05f)
         cache.put(key,image)
         return image
     }

@@ -1,12 +1,17 @@
 package com.l4rxi.monoglass
 
 import androidx.compose.foundation.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -49,6 +54,20 @@ import androidx.compose.ui.window.DialogProperties
     var simulate by rememberSaveable(source.id){mutableStateOf(true)}
     var draft by remember(source){mutableStateOf(source)}
     var hint by remember{mutableStateOf("Try checklist rows and switches. Other taps show their action.")}
+    var backdrop by remember{mutableStateOf<android.graphics.Bitmap?>(null)}
+    var picked by remember{mutableStateOf<android.net.Uri?>(null)}
+    var placement by rememberSaveable{mutableFloatStateOf(.5f)}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
+        if(uri!=null)picked=uri
+    }
+    LaunchedEffect(picked){
+        val uri=picked?:return@LaunchedEffect
+        hint="Preparing background…"
+        val result=withContext(Dispatchers.IO){runCatching{previewPhoto(context,uri)}.getOrNull()}
+        if(result!=null)backdrop=result
+        hint=if(result==null)"Could not open that image. Choose another." else "Preview only · adjust the widget position below."
+        picked=null
+    }
     val effective=remember(draft,simulate,tick){if(simulate)SmartRules.effective(context,draft) else draft}
     var expanded by rememberSaveable(source.id){mutableStateOf(false)}
     val p=StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
@@ -79,33 +98,40 @@ import androidx.compose.ui.window.DialogProperties
                     if(source.smart.mode!="Off")FilterChip(selected=simulate,onClick={simulate=!simulate},label={Text("Smart appearance")})
                     TextButton(onClick={draft=source;expanded=false;hint="Preview reset"}){Text("Reset")}
                     Button(onClick=close){Text("Done")}
+                    TextButton(onClick={picker.launch("image/*")},modifier=Modifier.testTag("choose_wallpaper")){Text("Choose wallpaper")}
+                    if(backdrop!=null)TextButton(onClick={backdrop=null;placement=.5f;hint="Background removed"}){Text("Remove wallpaper")}
                 }
-                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
-                    val w=minOf(maxWidth,maxHeight*ratio)
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).then(if(backdrop!=null)Modifier.clipToBounds() else Modifier),contentAlignment=Alignment.Center){
+                    backdrop?.let{Image(it.asImageBitmap(),"Wallpaper preview",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
+                    val w=minOf(maxWidth,maxHeight*ratio)*(if(backdrop!=null).88f else 1f)
+                    val shift=(maxHeight-w/ratio)*(placement-.5f)
                     if(p.type=="Custom"){
                         val bitmap=remember(p,ratio,tick){
                             val px=minOf(840,(900*ratio).toInt())
                             CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f),animationMs=tick*125L)
                         }
                         Image(bitmap.asImageBitmap(),"Interactive preview",contentScale=ContentScale.FillBounds,
-                            modifier=Modifier.size(w,w/ratio).testTag("interactive_preview").drawWithContent{
+                            modifier=Modifier.offset(y=shift).size(w,w/ratio).testTag("interactive_preview").drawWithContent{
                                 drawContent()
                                 hit?.let{l->if(flash.value>0f)drawRoundRect(
                                     color=androidx.compose.ui.graphics.Color.White.copy(alpha=flash.value),
-                                    topLeft=androidx.compose.ui.geometry.Offset(size.width*l.x,size.height*l.y),
-                                    size=androidx.compose.ui.geometry.Size(size.width*l.width,size.height*l.height),
+                                    topLeft=p.layout.box(l,size.width,size.height).let{b->androidx.compose.ui.geometry.Offset(b.left,b.top)},
+                                    size=p.layout.box(l,size.width,size.height).let{b->androidx.compose.ui.geometry.Size(b.width(),b.height())},
                                     cornerRadius=androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()))}
                             }.pointerInput(p){
                             detectTapGestures { point->
-                                val x=point.x/size.width
-                                val y=point.y/size.height
-                                val l=Expressions.resolve(context,p).layers.lastOrNull{!it.hidden && (it.action!="None"||it.kind in listOf("Checklist","Switch")) &&
-                                    x in it.x..it.x+it.width && y in it.y..it.y+it.height}
+                                val resolved=Expressions.resolve(context,p)
+                                val width=size.width.toFloat()
+                                val height=size.height.toFloat()
+                                val density=width/(if(ratio>1.8f)440f else 300f)
+                                val l=resolved.layers.lastOrNull{!it.hidden && (it.action!="None"||it.kind in listOf("Checklist","Switch")) &&
+                                    hitBounds(resolved,it,width,height,density).contains(point.x,point.y)}
                                 hit=l;if(l!=null)taps++
                                 if(l==null)hint="No action at this position"
                                 else if(l.kind=="Switch"||l.kind=="Checklist"){
                                     val count=UtilityElements.tasks(l.value).size
-                                    val index=(((y-l.y)/l.height)*count).toInt().coerceIn(0,(count-1).coerceAtLeast(0))
+                                    val bounds=p.layout.box(l,width,height)
+                                    val index=(((point.y-bounds.top)/bounds.height())*count).toInt().coerceIn(0,(count-1).coerceAtLeast(0))
                                     val action=if(l.kind=="Switch")"switch:"+l.id else "task:"+l.id+":"+index
                                     val next=WidgetInteraction.applyTap(draft,action)
                                     if(next!=null){draft=next;hint="Preview only · "+l.kind+" updated"}else hint="No active row"
@@ -121,9 +147,31 @@ import androidx.compose.ui.window.DialogProperties
                         })
                     } else Preview(p,sizeName)
                 }
+                if(backdrop!=null)Slider(placement,{placement=it},modifier=Modifier.testTag("wallpaper_position"))
                 Text(hint,fontSize=13.sp)
                 Text("Preview changes are discarded when closed.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
             }
         }
     }
+}
+
+// Decode a preview-sized, transient copy. Never save a wallpaper URI in a design.
+private fun previewPhoto(c:android.content.Context,uri:android.net.Uri):android.graphics.Bitmap?{
+    require(uri.scheme=="content")
+    val resolver=c.contentResolver
+    if(android.os.Build.VERSION.SDK_INT>=28){
+        val source=android.graphics.ImageDecoder.createSource(resolver,uri)
+        return android.graphics.ImageDecoder.decodeBitmap(source){decoder,info,_->
+            val longest=maxOf(info.size.width,info.size.height)
+            if(longest>1440)decoder.setTargetSize(
+                (info.size.width*1440L/longest).toInt().coerceAtLeast(1),
+                (info.size.height*1440L/longest).toInt().coerceAtLeast(1))
+        }
+    }
+    val opts=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+    resolver.openInputStream(uri)?.use{android.graphics.BitmapFactory.decodeStream(it,null,opts)}
+    opts.inJustDecodeBounds=false
+    opts.inSampleSize=1
+    while(maxOf(opts.outWidth,opts.outHeight)/opts.inSampleSize>1440)opts.inSampleSize*=2
+    return resolver.openInputStream(uri)?.use{android.graphics.BitmapFactory.decodeStream(it,null,opts)}
 }
