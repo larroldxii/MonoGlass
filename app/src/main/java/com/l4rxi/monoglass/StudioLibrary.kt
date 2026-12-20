@@ -78,5 +78,5 @@ object StudioLibrary {
         Design("Home controls","Two configurable smart-home actions","Home",true){
             design("Home controls",listOf(layer("HA control",.04f,.12f,.44f,.76f,16,"light.example",option="Toggle light",align="Center").copy(label="Lights"),layer("HA control",.52f,.12f,.44f,.76f,16,"switch.example",option="Toggle switch",align="Center").copy(label="Switch")))
         }
-    ) + CollectionsGallery.items
+    ) + CollectionsGallery.items + MusicDeck.designs
 }

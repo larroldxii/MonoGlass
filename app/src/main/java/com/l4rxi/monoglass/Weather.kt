@@ -72,7 +72,7 @@ object Weather {
             val original=store.widget(id) ?: continue
             if(periodic && !WidgetHealth.periodic(original))continue
             runCatching {
-                val p=SmartRules.effective(c,original)
+                val p=SmartRules.effective(c,StackEngine.resolve(c,id,original).design)
                 val places=locations(p)
                 val fresh=places.map { location ->
                     outcomes.getOrPut(location){

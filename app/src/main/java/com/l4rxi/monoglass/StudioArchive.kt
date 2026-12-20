@@ -19,14 +19,14 @@ object StudioArchive {
     private fun assets(p:Preset)=buildList {
         add(p.photo);p.layers.forEach{l->add(l.photo);add(l.iconFile);add(l.fontFile);add(l.gifFile);addAll(l.photos)}
     }.filter{it.matches(safeName)}.distinct()
-    fun shareCopy(p:Preset)=p.copy(folder="",smart=if(p.smart.mode=="Scheduled design")SmartRule()else p.smart,layers=p.layers.map{l->l.copy(latitude="",longitude="",url="",value=if(l.kind=="HA control")"" else l.value,action=if(l.action in listOf("Home Assistant","Open URL"))"None" else l.action)}).let{if(it.type=="Weather")it.copy(title="",subtitle="")else it}
+    fun shareCopy(p:Preset)=p.copy(folder="",kit=p.kit.copy(pages=emptyList()),smart=if(p.smart.mode=="Scheduled design")SmartRule()else p.smart,layers=p.layers.map{l->l.copy(latitude="",longitude="",url="",value=if(l.kind=="HA control")"" else l.value,action=if(l.action in listOf("Home Assistant","Open URL"))"None" else l.action)}).let{if(it.type=="Weather")it.copy(title="",subtitle="")else it}
     fun all(c:Context):List<Preset> {
         val store=Store(c)
         val saved=store.presets()
         val installed=GlassWidget.ids(c).asSequence().mapNotNull{store.widget(it)}.toList()
         return saved+installed.filter{p->saved.none{it.json().toString()==p.json().toString()}}.map{it.copy(id=UUID.randomUUID().toString(),name=(it.name+" (installed)").take(80))}
     }
-    fun write(c:Context,out:OutputStream,presets:List<Preset>,theme:String?=null){
+    fun write(c:Context,out:OutputStream,presets:List<Preset>,theme:String?=null,previews:Boolean=false){
         require(presets.size in 1..250){"Archive must contain 1–250 designs"}
         val files=presets.flatMap{assets(it)}.distinct().map{File(c.filesDir,it)}.filter{it.isFile}
         require(files.size<=1000&&files.sumOf{it.length()}<=LIMIT){"Backup exceeds 128 MB"}
@@ -35,12 +35,29 @@ object StudioArchive {
         val bytes=header.toString().toByteArray(Charsets.UTF_8);require(bytes.size<=4*1024*1024)
         ZipOutputStream(BufferedOutputStream(out)).use{zip->
             zip.putNextEntry(ZipEntry("manifest.json"));zip.write(bytes);zip.closeEntry()
+            if(previews){
+                var left=LIMIT-files.sumOf{it.length()}
+                presets.forEachIndexed{index,p->
+                    if(p.type=="Custom" && left>0){
+                        val preview=p.copy(layers=p.layers.map{l->
+                            if(l.kind in listOf("Shape","Photo","Text","Icon","Button") && !Expressions.active(l))l.copy(accent=false)
+                            else CanvasLayer.create("Text").copy(x=l.x,y=l.y,width=l.width,height=l.height,hidden=l.hidden,value=l.kind,size=11)
+                        })
+                        val out=ByteArrayOutputStream()
+                        CanvasArt.render(c,preview,360,240,1f).compress(android.graphics.Bitmap.CompressFormat.PNG,100,out)
+                        if(out.size()<=left){
+                            zip.putNextEntry(ZipEntry("previews/"+index+".png"));zip.write(out.toByteArray());zip.closeEntry()
+                            left-=out.size()
+                        }
+                    }
+                }
+            }
             files.forEach{f->zip.putNextEntry(ZipEntry("assets/"+f.name));f.inputStream().use{it.copyTo(zip)};zip.closeEntry()}
         }
     }
-    fun write(c:Context,uri:Uri,presets:List<Preset>,theme:String?=null){
+    fun write(c:Context,uri:Uri,presets:List<Preset>,theme:String?=null,previews:Boolean=false){
         val out=c.contentResolver.openOutputStream(uri,"wt")?:error("Cannot open destination")
-        out.use{write(c,it,presets,theme)}
+        out.use{write(c,it,presets,theme,previews)}
     }
     fun read(c:Context,uri:Uri):Restored {
         val temp=File(c.cacheDir,"restore-"+UUID.randomUUID()).apply{mkdirs()}
@@ -50,10 +67,10 @@ object StudioArchive {
             val source=c.contentResolver.openInputStream(uri)?:error("Cannot open archive")
             ZipInputStream(BufferedInputStream(source)).use{zip->
                 while(true){
-                    val e=zip.nextEntry?:break;count++;require(count<=1001&&!e.isDirectory){"Invalid archive"}
+                    val e=zip.nextEntry?:break;count++;require(count<=1251&&!e.isDirectory){"Invalid archive"}
                     val name=e.name
-                    require(name=="manifest.json"||(name.startsWith("assets/")&&name.removePrefix("assets/").matches(safeName))){"Unexpected archive entry"}
-                    val file=File(temp,if(name=="manifest.json")name else name.removePrefix("assets/"))
+                    require(name.matches(Regex("previews/[0-9]{1,3}[.]png"))||name=="manifest.json"||(name.startsWith("assets/")&&name.removePrefix("assets/").matches(safeName))){"Unexpected archive entry"}
+                    val file=File(temp,if(name.startsWith("previews/"))"preview-"+name.substringAfter("/") else if(name=="manifest.json")name else name.removePrefix("assets/"))
                     require(!file.exists()){"Duplicate archive entry"}
                     val cap=if(name=="manifest.json")4L*1024*1024 else 15L*1024*1024
                     var size=0L
@@ -79,7 +96,7 @@ object StudioArchive {
             }
             fun asset(name:String)=remap[name].orEmpty()
             val ids=designs.associate{it.id to UUID.randomUUID().toString()}
-            val restored=designs.map{p->p.copy(id=ids.getValue(p.id),smart=if(p.smart.mode=="Scheduled design")p.smart.copy(alternate=ids[p.smart.alternate].orEmpty())else p.smart,photo=asset(p.photo),layers=p.layers.map{l->l.copy(photo=asset(l.photo),fontFile=asset(l.fontFile),iconFile=asset(l.iconFile),gifFile=asset(l.gifFile),photos=l.photos.mapNotNull{remap[it]})})}
+            val restored=designs.map{p->p.copy(id=ids.getValue(p.id),kit=p.kit.copy(pages=p.kit.pages.mapNotNull{ids[it]}),smart=if(p.smart.mode=="Scheduled design")p.smart.copy(alternate=ids[p.smart.alternate].orEmpty())else p.smart,photo=asset(p.photo),layers=p.layers.map{l->l.copy(photo=asset(l.photo),fontFile=asset(l.fontFile),iconFile=asset(l.iconFile),gifFile=asset(l.gifFile),photos=l.photos.mapNotNull{remap[it]})})}
             return Restored(restored,header.optString("theme").takeIf{it in StudioThemes.names})
         }catch(e:Exception){moved.forEach{it.delete()};throw e}finally{temp.deleteRecursively()}
     }
