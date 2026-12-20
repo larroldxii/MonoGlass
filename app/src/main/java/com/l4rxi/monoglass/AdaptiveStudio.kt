@@ -59,6 +59,7 @@ object StudioThumbnails{
     private val cache=object:LruCache<String,Bitmap>(8*1024*1024){
         override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
     }
+    fun clearCache()=cache.evictAll()
     fun get(context:Context,key:String,p:Preset,wide:Boolean):Bitmap{
         cache.get(key)?.let{return it}
         val image=CanvasArt.render(context,p,480,if(wide)240 else 400,1.4f)
