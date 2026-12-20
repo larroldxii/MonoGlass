@@ -130,6 +130,31 @@ open class MainActivity:ComponentActivity(){
         val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(draft.copy(photo=it))}.onFailure{notice="Could not load photo"}}
         val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)runCatching{contentResolver.openOutputStream(uri)?.use{it.write(draft.json().toString(2).toByteArray())}?:error("No output")}.onSuccess{notice="Preset exported (local images and fonts not included)"}.onFailure{notice="Export failed"}}
         val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)runCatching{val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("No input");require(raw.length<100000);Preset.parse(JSONObject(raw)).let{p->p.copy(id=UUID.randomUUID().toString(),photo="",layers=p.layers.map{it.copy(photo="",fontFile="",iconFile="",gifFile="",photos=emptyList())})}}.onSuccess{draft=it;screen="editor";notice="Imported; select local images and fonts again"}.onFailure{notice="Invalid preset JSON"}}
+        var detail by rememberSaveable{mutableStateOf<String?>(null)}
+        var packFolder by rememberSaveable{mutableStateOf<String?>(null)}
+        var confirmPack by rememberSaveable{mutableStateOf(false)}
+        detail?.let{key->StudioLibrary.designs.find{it.title==key}?.let{design->
+            TemplatePage(design,{detail=null}){item,size->detail=null;draft=item;previewSize=size;screen="editor"}
+        }}
+        val packExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
+            if(uri!=null&&!busy){
+                busy=true
+                val items=saved.filter{packFolder==null||it.folder==packFolder}
+                scope.launch{
+                    val result=runCatching{withContext(Dispatchers.IO){
+                        val ids=items.map{it.id}.toSet()
+                        val pack=items.map{p->StudioArchive.shareCopy(p).copy(folder=p.folder,kit=p.kit.copy(pages=p.kit.pages.filter{it in ids}),
+                            smart=if(p.smart.mode=="Scheduled design" && p.smart.alternate !in ids)SmartRule() else p.smart)}
+                        StudioArchive.write(this@MainActivity,uri,pack,previews=true)
+                    }}
+                    busy=false;notice=if(result.isSuccess)"Widget pack saved" else "Could not save pack. Check storage and archive size."
+                }
+            }
+        }
+        if(confirmPack)AlertDialog(onDismissRequest={confirmPack=false},title={Text("Export widget pack?")},
+            text={Text("Includes the selected folder’s designs, text, checklists, imported assets and custom layout previews. Location fields, URL actions and Home Assistant targets are removed. Review your content before sharing.")},
+            confirmButton={TextButton(onClick={confirmPack=false;packFolder=folderFilter;packExport.launch("MonoGlass-pack.zip")}){Text("Export")}},
+            dismissButton={TextButton(onClick={confirmPack=false}){Text("Cancel")}})
         val archiveExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->if(uri!=null&&!busy){busy=true;scope.launch{val result=runCatching{withContext(Dispatchers.IO){StudioArchive.write(this@MainActivity,uri,StudioArchive.all(this@MainActivity),theme)}};busy=false;notice=if(result.isSuccess)"Backup saved with imported assets" else "Backup failed: "+(result.exceptionOrNull()?.message?:"unknown error")}}}
         val archiveImport=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&!busy){busy=true;scope.launch{val result=runCatching{withContext(Dispatchers.IO){StudioArchive.read(this@MainActivity,uri)}};busy=false;result.onSuccess{restored->store.merge(restored.presets);saved=store.presets();restored.theme?.let(onTheme);notice="Imported "+restored.presets.size+" designs. Add them to your home screen manually.";folderFilter=null;if(!settingsOpen)libraryTab="Library"}.onFailure{notice="Import failed: "+(it.message?:"invalid archive")}}}}
         fun shareDesign(p:Preset){if(busy)return;busy=true;scope.launch{
@@ -200,8 +225,8 @@ open class MainActivity:ComponentActivity(){
                     OutlinedButton(onClick={draft=newPreset("Custom");screen="editor"},modifier=Modifier.fillMaxWidth()){Text("Start from scratch · Advanced canvas")}
                 }
                 if(page=="Gallery"){
-                    Text("Make it yours",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
-                    Text("Choose a ready-made widget, personalize it, then add it to your home screen.",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("Widget gallery",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
+                    Text("Tap a design to edit, or open Details for a larger preview.",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
                     Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
                     unfinished?.let{p->OutlinedButton(onClick={draft=p;screen="editor"},modifier=Modifier.fillMaxWidth()){Text("Continue editing · "+p.name)}}
                     if(galleryCategory=="All"&&gallerySearch.isBlank()){
@@ -209,14 +234,14 @@ open class MainActivity:ComponentActivity(){
                         RecentDesigns(recents){draft=it;screen="editor"}
                     }
                     OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi","Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
                     val matches=StudioLibrary.designs.filter{(galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch,true)}
                     if(matches.isEmpty()) Text(if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the star on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
                     matches.chunked(columns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
-                        val template=remember(design.title,theme){if(design.category in listOf("Carbon","Mist","Ember")) design.build() else StudioThemes.apply(design.build(),theme)}
+                        val template=remember(design.title,theme){if(design.category in listOf("Carbon","Mist","Ember","Hi-Fi")) design.build() else StudioThemes.apply(design.build(),theme)}
                         val image=remember(template){StudioThumbnails.get(this@MainActivity,design.title+"|"+theme,StudioParts.forWidth(template,if(design.wide)440 else 280),design.wide)}
-                        Card(onClick={draft=if(design.category in listOf("Carbon","Mist","Ember")) design.build() else StudioThemes.apply(design.build(),theme);previewSize=if(design.wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height(StudioLayout.galleryHeight(displayWidth).dp).background(Color(0xFF303036),RoundedCornerShape(16.dp)).padding(10.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize())};TemplateTitle(design.title,preferences);Text(design.description,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3)}
+                        Card(onClick={draft=if(design.category in listOf("Carbon","Mist","Ember","Hi-Fi")) design.build() else StudioThemes.apply(design.build(),theme);previewSize=if(design.wide)"Wide"else "Large";screen="editor"},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Box(Modifier.fillMaxWidth().height((StudioLayout.galleryHeight(displayWidth)+32).dp).background(Color(0xFF303036),RoundedCornerShape(16.dp)).padding(10.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize())};TemplateTitle(design.title,preferences);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);TextButton(onClick={detail=design.title},modifier=Modifier.testTag("detail_"+design.title)){Text("Details  ›")}}
                         }
                     };repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
                 }
@@ -225,6 +250,7 @@ open class MainActivity:ComponentActivity(){
                     val folders=saved.map{it.folder}.distinct().sorted()
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=folderFilter==null,onClick={folderFilter=null},label={Text("All")});folders.forEach{f->FilterChip(selected=folderFilter==f,onClick={folderFilter=f},label={Text(f.ifBlank{"Unfiled"})})}}
                     val visible=saved.filter{folderFilter==null||it.folder==folderFilter}
+                    OutlinedButton(enabled=!busy&&visible.isNotEmpty(),onClick={confirmPack=true},modifier=Modifier.fillMaxWidth()){Text("Export pack · "+visible.size+" designs")}
                     if(visible.isEmpty())Text("No saved widgets in this folder.",color=MaterialTheme.colorScheme.secondary)
                     visible.forEach{p->Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.fillMaxWidth().padding(12.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f).clickable{draft=p;screen="editor"}){Text(p.name,fontWeight=FontWeight.Medium);Text(p.type+" · "+p.folder.ifBlank{"Unfiled"},color=MaterialTheme.colorScheme.secondary,fontSize=12.sp)};TextButton(onClick={draft=p;screen="editor"}){Text("Edit")};Box{TextButton(onClick={cardMenu=p.id}){Text("⋯")};DropdownMenu(expanded=cardMenu==p.id,onDismissRequest={cardMenu=null}){DropdownMenuItem(text={Text("Move to folder")},onClick={cardMenu=null;folderTarget=p;folderName=p.folder});DropdownMenuItem(text={Text("Share design")},enabled=!busy,onClick={cardMenu=null;shareDesign(p)});DropdownMenuItem(text={Text("Duplicate")},onClick={cardMenu=null;draft=StudioParts.duplicate(p);store.save(draft);saved=store.presets();preferences.record(draft.id);screen="editor";notice="Independent copy saved"});DropdownMenuItem(text={Text("Delete saved design")},onClick={cardMenu=null;store.delete(p.id);saved=store.presets()})}}}
@@ -242,6 +268,8 @@ open class MainActivity:ComponentActivity(){
                     Text("Studio theme",fontSize=21.sp,fontWeight=FontWeight.Medium)
                     TextButton(onClick={tutorial=true}){Text("Getting started")}
                     OutlinedButton(onClick={healthOpen=true},modifier=Modifier.fillMaxWidth().testTag("open_health")){Text("Widget health")}
+                    PlayerPanel()
+                    RecoveryPanel{saved=store.presets();folderFilter=null}
                     OutlinedButton(onClick={diagnostics=true},modifier=Modifier.fillMaxWidth()){Text("Widget placement diagnostics")}
                     StudioThemes.names.forEach{t->Row(Modifier.fillMaxWidth().clickable{onTheme(t)}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(32.dp).background(Color(android.graphics.Color.parseColor(StudioThemes.accent(t))),RoundedCornerShape(9.dp)));Text(if(t=="Obsidian")"Dark · Obsidian" else t,Modifier.weight(1f).padding(start=12.dp));RadioButton(selected=t==theme,onClick={onTheme(t)})}}
                     AccentChooser(preferences,if(theme=="Follow system"){if(androidx.compose.foundation.isSystemInDarkTheme())"Obsidian" else "Light"}else theme)
@@ -265,6 +293,7 @@ open class MainActivity:ComponentActivity(){
                 Preview(draft,previewSize)
                 },controls={
                 editTools()
+                KitPanel(draft){edit(it,"stack")}
                 OutlinedTextField(draft.name,{edit(draft.copy(name=it.take(80)),"name")},label={Text("Preset name")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("preset_name"))
 
                 when(draft.type){
