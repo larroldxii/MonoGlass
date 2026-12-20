@@ -71,6 +71,8 @@ class StudioRegressionTest {
     @Test fun updaterAcceptsOnlyOfficialStableRelease(){
         val j=JSONObject("""{"tag_name":"v0.1.100","assets":[{"name":"MonoGlass.apk","browser_download_url":"https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk","size":10000},{"name":"signing-certificate-sha256.txt"}]}""")
         assertEquals(100L,AppUpdater.parse(j).code)
+        assertEquals(182L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.0"))).code)
+        assertEquals(183L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.1"))).code)
         j.getJSONArray("assets").getJSONObject(0).put("browser_download_url","https://example.com/MonoGlass.apk")
         assertTrue(runCatching{AppUpdater.parse(j)}.isFailure)
         j.getJSONArray("assets").getJSONObject(0).put("browser_download_url","https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk")

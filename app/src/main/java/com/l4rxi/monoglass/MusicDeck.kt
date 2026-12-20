@@ -64,11 +64,13 @@ internal object MusicDeck {
     val p=remember(base,styleKey){GalleryLook.apply(base,style)}
     var wide by rememberSaveable(design.title){mutableStateOf(if(base.wideAt>0)startWide else design.wide)}
     val size=if(wide)"Wide" else "Large"
+    var preview by rememberSaveable(design.title){mutableStateOf(false)}
+    if(preview)InteractivePreview(p,size,wide,0){preview=false}
     val active=foregroundPreview()
     val spin=p.layers.any{it.spin}
     val motion=spin || p.layers.any{it.kind in listOf("Music bars","GIF")}
     var ms by remember{mutableLongStateOf(0L)}
-    LaunchedEffect(motion,active){if(motion&&active)while(true){ms=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
+    LaunchedEffect(motion,active,preview){if(motion&&active&&!preview)while(true){ms=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -82,6 +84,7 @@ internal object MusicDeck {
                         CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=ms)
                     }
                     Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=400.dp),contentScale=ContentScale.Fit)
+                    OutlinedButton(onClick={preview=true},modifier=Modifier.fillMaxWidth().testTag("try_template")){Text("Try on wallpaper")}
                     LookPanel(design,style){styleKey=it.joinToString(",")}
                     LockPreview(p)
                     Text(p.layers.map{it.kind}.distinct().joinToString("  ·  "))

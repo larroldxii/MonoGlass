@@ -187,9 +187,38 @@ class StudioNavigationTest {
         name.performScrollTo().assert(hasText("Launcher resume draft"))
     }
 
+    @Test fun matchingStacksAndFoldGallery(){
+        val roots=PremiumGallery.groups.map{group->
+            val items=StudioBundle.build(group,true)
+            check(items.size==6 && items.distinctBy{it.id}.size==6)
+            check(items.first().kit.pages==items.drop(1).map{it.id})
+            check(items.all{it.folder==items.first().folder && it.wideAt>0})
+            check(StudioBundle.build(group,false).all{it.kit.pages.isEmpty()})
+            items.first().id
+        }
+        check(roots.distinct().size==6)
+        if(compose.activity.resources.configuration.screenWidthDp>=600)waitForTag("gallery_stage")
+        compose.onNodeWithTag("featured_Stealth").performScrollTo().performClick()
+        compose.onNodeWithTag("open_bundle").performScrollTo().performClick()
+        waitForTag("bundle_swipe")
+        compose.onNodeWithTag("bundle_next").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("2 / 6",substring=true).assertExists()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithTag("detail_Night line").performScrollTo().performClick()
+        waitForTag("try_template")
+        compose.onNodeWithTag("try_template").performScrollTo().performClick()
+        waitForTag("interactive_preview")
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Use design").performClick()
+        compose.onNodeWithTag("edit_compare").performScrollTo().performClick()
+        waitForTag("compare_split")
+    }
+
     @Test fun customEditorsShareNavigationAndSettings() {
         navigate("Gallery")
         compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("quick_preview")
         compose.onNodeWithTag("header_settings",useUnmergedTree=true).assertIsDisplayed().performTouchInput{click()}
         assertSettings()
         compose.onNodeWithText("Return to widget editor").performScrollTo().performClick()
@@ -234,7 +263,7 @@ class StudioNavigationTest {
             waitForTag("settings_page")
             val saved=StudioPreferences(compose.activity).accent
             check(saved==next) { "Expected $next but read $saved from preferences" }
-            compose.onNodeWithText("Accent · "+next,useUnmergedTree=true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Accent · Gray "+if(next=="Mint")"2" else "1",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithTag("accent_"+next,useUnmergedTree=true).assertIsSelected()
         }
         verifyAccent()
@@ -881,6 +910,7 @@ class StudioNavigationTest {
     @Test fun templateDetailsAndMusicEditor(){
         navigate("Gallery")
         compose.onNodeWithTag("category_Hi-Fi").performScrollTo().performClick()
+        waitForTag("detail_Turntable")
         compose.onNodeWithTag("detail_Turntable").performScrollTo().performClick()
         waitForTag("template_detail")
         compose.onNodeWithTag("template_detail").assert(hasText("Turntable"))
