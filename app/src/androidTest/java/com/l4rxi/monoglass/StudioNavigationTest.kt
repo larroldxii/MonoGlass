@@ -601,7 +601,7 @@ class StudioNavigationTest {
         val temp=org.json.JSONObject().put("state","22").put("attributes",org.json.JSONObject().put("unit_of_measurement","°C"))
         check(HomeAssistant.parseReading(temp,1L).display=="22 °C")
         val dashboard=StudioLibrary.designs.first{it.title=="Room dashboard"}.build()
-        check(dashboard.layers.size==4 && dashboard.layers.all{it.action=="Home Assistant"})
+        check(dashboard.layers.size==4 && dashboard.layers.all{it.action=="Home Assistant" && it.option in AdvancedElements.haActions && it.color.startsWith("#")})
         val privateDesign=dashboard.copy(layers=listOf(light,sensor,scene))
         check(StudioArchive.shareCopy(privateDesign).layers.all{it.value.isBlank()})
     }
@@ -630,9 +630,14 @@ class StudioNavigationTest {
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
         compose.onNodeWithTag("glass_lab").performScrollTo().performClick()
         waitForTag("glass_surface")
-        compose.onNodeWithText("Liquid").performScrollTo().performClick()
-        compose.onNodeWithTag("glass_surface").performScrollTo().performTouchInput{swipeRight()}
-        compose.onNodeWithText("Reflection · 58%").performScrollTo().assertExists()
+        compose.onNodeWithTag("look_Liquid",useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput{click()}
+        val angle=compose.onNodeWithTag("light_angle",useUnmergedTree=true)
+        angle.assert(hasText("Angle · 230°"))
+        compose.onNodeWithTag("glass_surface",useUnmergedTree=true).performScrollTo().performTouchInput{
+            swipe(center,center+androidx.compose.ui.geometry.Offset(width*.28f,0f),500)
+        }
+        angle.assert(!hasText("Angle · 230°"))
+        compose.onNodeWithText("Reflection · 58%",useUnmergedTree=true).assertExists()
     }
 
     @Test fun launcherSwitchRoundTripOnDisposableEmulator(){
@@ -650,10 +655,11 @@ class StudioNavigationTest {
         val callbackIntent=Intent(c,WidgetActions::class.java).putExtra("action","pin").putExtra("preset",p.id).putExtra("token",token)
             .setData(android.net.Uri.parse("monoglass://pin/"+token))
         val callback=android.app.PendingIntent.getBroadcast(c,0,callbackIntent,android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE)
+        val task=c.getSystemService(android.app.ActivityManager::class.java)?.appTasks?.find{it.taskInfo.taskId==c.taskId}
         val automation=instrumentation.uiAutomation
         fun find(node:android.view.accessibility.AccessibilityNodeInfo?,predicate:(String)->Boolean):android.view.accessibility.AccessibilityNodeInfo?{
             if(node==null)return null
-            if(predicate(node.text?.toString().orEmpty())||predicate(node.contentDescription?.toString().orEmpty()))return node
+            if(node.isVisibleToUser && ((node.isClickable && predicate(node.text?.toString().orEmpty())) || predicate(node.contentDescription?.toString().orEmpty())))return node
             for(i in 0 until node.childCount)find(node.getChild(i),predicate)?.let{return it}
             return null
         }
@@ -683,7 +689,8 @@ class StudioNavigationTest {
             error("Launcher tap did not persist")
         }finally{
             if(store.pendingToken()==token)store.clearPending()
-            c.startActivity(Intent(c,StudioHomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            task?.moveToFront()
+            instrumentation.waitForIdleSync()
         }
     }
 }
