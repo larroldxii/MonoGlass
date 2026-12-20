@@ -54,6 +54,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     var fullPreview by rememberSaveable(source.id){mutableStateOf(false)};var copiedStyle by remember{mutableStateOf<CanvasLayer?>(null)};var gestureTransform by remember{mutableStateOf(false)}
     var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
     var selection by rememberSaveable(p.id,stateSaver=androidx.compose.runtime.saveable.Saver<Set<String>,ArrayList<String>>(save={ArrayList(it)},restore={it.toSet()})){mutableStateOf<Set<String>>(selected?.let{setOf(it)}?:emptySet())}
+    var focus by rememberSaveable(source.id){mutableStateOf(false)}
+    var dockTop by rememberSaveable(source.id){mutableStateOf(false)}
+    var canvasPriority by rememberSaveable(source.id){mutableStateOf(false)}
     var compactTools by rememberSaveable{mutableStateOf(false)}
     var componentsOpen by rememberSaveable{mutableStateOf(false)}
     var multi by rememberSaveable{mutableStateOf(false)}
@@ -117,24 +120,36 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val active=p.layers.find{it.id==selected}
     LaunchedEffect(p.layers){selection=selection.intersect(p.layers.map{it.id}.toSet());if(selected==null||!selection.contains(selected.orEmpty()))selected=selection.firstOrNull()}
     var clock by remember{mutableIntStateOf(0)}
-    val live=p.layers.any{!it.hidden&&(it.kind=="HA control"||Expressions.active(it)||it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
-    val animated=p.layers.any{!it.hidden&&(it.kind=="GIF"||it.kind=="Music bars"||it.kind=="Album art"&&it.spin)}
+    val live=shown.layers.any{!it.hidden&&(it.kind=="HA control"||Expressions.active(it)||it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
+    val animated=shown.layers.any{!it.hidden&&(it.kind=="GIF"||it.kind=="Music bars"||it.kind=="Album art"&&it.spin)}
     val foreground=foregroundPreview()
-    LaunchedEffect(foreground,live,animated,animate){if(foreground&&(live||animated&&animate))while(true){delay(if(animated&&animate)125L else 2000L);clock++}}
+    val motion=animated && animate
+    val previewDelay=when{
+        motion->125L
+        live && (WidgetHealth.media(shown)||WidgetHealth.musicExpression(shown))->2000L
+        live->15000L
+        else->0L
+    }
+    LaunchedEffect(foreground,previewDelay,fullPreview){
+        if(foreground && previewDelay>0L){
+            clock++
+            while(true){delay(previewDelay);clock++}
+        }
+    }
     val height=when(previewSize){"Small"->140;"Wide"->150;"Large"->300;else->220}
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick=onBack){Text("‹ Studio")}
-        Spacer(Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(horizontal=6.dp)){
+            Text("Advanced editor",fontSize=15.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+            Text(p.name,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary,maxLines=1)
+        }
         OutlinedButton(onClick=onSettings,modifier=Modifier.testTag("header_settings")){Text("Settings")}
     }
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        Column(Modifier.weight(1f)){Text("Advanced editor",fontSize=17.sp,fontWeight=FontWeight.SemiBold);Text(p.name,fontSize=11.sp,color=MaterialTheme.colorScheme.secondary,maxLines=1)}
+    if(!compactTools && !focus)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        FilledTonalButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
         TextButton(onClick={fullPreview=true}){Text("Preview")}
         TextButton(onClick=onSimple){Text("Simple")}
-    }
-    if(!compactTools)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        FilledTonalButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
         TextButton(onClick=onCompare,modifier=Modifier.testTag("edit_compare")){Text("Compare")}
         TextButton(enabled=history.isNotEmpty(),onClick={undoEdit()}){Text("↶ Undo")}
         TextButton(enabled=redo.isNotEmpty(),onClick={redoEdit()}){Text("↷ Redo")}
@@ -146,6 +161,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         FilterChip(selected=guides,onClick={guides=!guides},label={Text("Guides")})}
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+        FilledTonalButton(onClick={focus=!focus},modifier=Modifier.testTag("toggle_inspector")){
+            Text(if(focus)"Show panels" else "Focus")
+        }
         if(toolbarMore){TextButton(onClick={zoom=(zoom-.25f).coerceAtLeast(.5f)}){Text("−")}
         TextButton(onClick={zoom=1f;panX=0f;panY=0f}){Text("${(zoom*100).roundToInt()}%")}
         TextButton(onClick={zoom=(zoom+.25f).coerceAtMost(3f)}){Text("+")}}
@@ -185,7 +203,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         val cw=maxWidth;val ch=maxHeight;val d=LocalDensity.current
         val w=with(d){cw.toPx()}.coerceAtLeast(1f);val h=with(d){ch.toPx()}.coerceAtLeast(1f)
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
-        val b=remember(shown,clock,w,h,animate){CanvasArt.render(context,if(shown.smart.mode=="Album artwork")SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L)}
+        // The full-screen preview owns the frame clock while the dialog is visible.
+        val frame=if(fullPreview)0 else clock
+        val b=remember(shown,frame,w,h,animate){CanvasArt.render(context,if(shown.smart.mode=="Album artwork")SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(p.layers.isEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Add a layer to start",color=MaterialTheme.colorScheme.secondary)}
         visibleLayers.forEach{l->
@@ -569,24 +589,43 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }
     }
     val config=androidx.compose.ui.platform.LocalConfiguration.current
-    if(StudioLayout.split(config.screenWidthDp,config.screenHeightDp)) {
+    if(focus){
+        Box(Modifier.fillMaxWidth().weight(1f).testTag("focus_canvas")){
+            canvasContent(Modifier.fillMaxSize().padding(top=if(dockTop)58.dp else 0.dp,bottom=if(dockTop)0.dp else 58.dp))
+            Surface(Modifier.align(if(dockTop)Alignment.TopCenter else Alignment.BottomCenter)
+                .padding(3.dp).testTag("floating_tools"),shape=RoundedCornerShape(28.dp),tonalElevation=8.dp,shadowElevation=6.dp){
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=8.dp)){
+                    TextButton(onClick={focus=false;tab=if(active==null)"Layers" else "Properties"}){Text(if(active==null)"Layers" else "Edit")}
+                    TextButton(enabled=history.isNotEmpty(),onClick={undoEdit()}){Text("Undo")}
+                    TextButton(enabled=redo.isNotEmpty(),onClick={redoEdit()}){Text("Redo")}
+                    TextButton(onClick={fullPreview=true}){Text("Preview")}
+                    TextButton(onClick={dockTop=!dockTop},modifier=Modifier.testTag("move_toolbar")){Text(if(dockTop)"Dock below" else "Dock above")}
+                }
+            }
+        }
+    }else if(StudioLayout.split(config.screenWidthDp,config.screenHeightDp)) {
         Row(Modifier.fillMaxWidth().weight(1f).testTag("canvas_split"),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            canvasContent(Modifier.weight(if(config.screenWidthDp>=840)1.48f else 1.12f).fillMaxHeight().clipToBounds())
+            canvasContent(Modifier.weight(if(canvasPriority)1.48f else if(config.screenWidthDp>=840)1.2f else .93f).fillMaxHeight().clipToBounds())
             inspector(Modifier.weight(1f).fillMaxHeight())
         }
     }else{
         canvasContent(Modifier.fillMaxWidth().testTag("canvas_compact").weight(1f).heightIn(min=90.dp,max=height.dp))
         inspector(Modifier.fillMaxWidth().weight(1f))
     }
-    HorizontalDivider()
-    Surface(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=4.dp),shape=RoundedCornerShape(24.dp),tonalElevation=6.dp,shadowElevation=5.dp){
+    if(!focus)Surface(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=4.dp),shape=RoundedCornerShape(24.dp),tonalElevation=6.dp,shadowElevation=5.dp){
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=6.dp)){
             if(!installed)TextButton(onClick=onSave){Text("Save")}
             Button(onClick=onApply){Text(if(installed)"Apply changes" else "Add to home screen")}
+            if(StudioLayout.split(config.screenWidthDp,config.screenHeightDp)){
+                TextButton(onClick={canvasPriority=!canvasPriority},modifier=Modifier.testTag("balance_panes")){
+                    Text(if(canvasPriority)"Wider panel" else "Wider canvas")
+                }
+            }
             TextButton(onClick={compactTools=!compactTools}){Text(if(compactTools)"Expand" else "One hand")}
             if(compactTools){
                 TextButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
-                TextButton(onClick={fullPreview=true}){Text("View")}
+                TextButton(onClick={fullPreview=true}){Text("Preview")}
+                TextButton(onClick=onSimple){Text("Simple")}
                 TextButton(enabled=history.isNotEmpty(),onClick={undoEdit()}){Text("Undo")}
             }else{
                 TextButton(onClick={tab="Layers"}){Text("Order")}
