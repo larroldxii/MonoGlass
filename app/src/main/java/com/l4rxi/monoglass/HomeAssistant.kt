@@ -54,6 +54,7 @@ object HomeAssistant {
         return PendingIntent.getActivity(c,(id.toString()+layer).hashCode(),i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
     fun sensor(l:CanvasLayer)=l.option in listOf("Temperature","Humidity","Sensor")
+    fun needsRefresh(p:Preset)=p.layers.any{readable(it)}||Weather.locations(p).isNotEmpty()
     fun readable(l:CanvasLayer)=l.kind=="HA control" && !l.hidden && valid(l) && l.option !in listOf("Activate scene","Run script")
     fun service(l:CanvasLayer):Pair<String,String>?=when(l.option){
         "Brightness"->"light" to "turn_on";"Toggle light"->"light" to "toggle";"Toggle switch"->"switch" to "toggle";"Run script"->"script" to "turn_on";"Activate scene"->"scene" to "turn_on";else->null
@@ -180,7 +181,7 @@ class HomeAssistantActivity:Activity(){
         }
         val readOnly=HomeAssistant.sensor(layer)
         val dialog=AlertDialog.Builder(this).setTitle(layer.label)
-            .setMessage(layer.option+"\\n"+layer.value+"\\n"+expected).setView(box)
+            .setMessage(layer.option+"\n"+layer.value+"\n"+expected).setView(box)
             .setOnCancelListener{finish()}
         if(!readOnly)dialog.setNegativeButton("Cancel"){_,_->finish()}
         dialog.setPositiveButton(if(readOnly)"Done" else if(brightness)"Set brightness" else "Run"){_,_->
