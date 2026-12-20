@@ -200,7 +200,9 @@ object CanvasArt {
                 return@forEach
             }
             if(clock){
-                child.setTextColor(target,tint(l));child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_SP,l.size.toFloat())
+                child.setTextColor(target,tint(l));val chars=if(l.kind=="Date")12f else if(l.kind=="World clock")5f else 8f
+                val pixels=minOf(l.size*ctx.resources.displayMetrics.scaledDensity,r.height()*.76f,r.width()/(chars*.56f))
+                child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_PX,pixels.coerceAtLeast(1f))
                 child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
                 if(l.kind=="World clock"){child.setString(target,"setTimeZone",UtilityElements.zone(l.option).id);child.setCharSequence(target,"setFormat12Hour","HH:mm");child.setCharSequence(target,"setFormat24Hour","HH:mm")}
                 if(l.kind=="Date"){child.setCharSequence(target,"setFormat12Hour","EEE, MMM d");child.setCharSequence(target,"setFormat24Hour","EEE, MMM d")}
