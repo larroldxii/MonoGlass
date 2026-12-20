@@ -1,0 +1,16 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/quiet_glass" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <LinearLayout android:id="@+id/quiet_stack" android:orientation="vertical" android:gravity="center"
+        android:layout_width="match_parent" android:layout_height="match_parent" android:paddingHorizontal="8dp">
+        <TextClock android:id="@+id/quiet_clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:singleLine="true" android:includeFontPadding="false" android:format12Hour="h:mm" android:format24Hour="HH:mm"
+            android:textSize="28sp" android:textColor="#FFFFFF"/>
+        <TextClock android:id="@+id/quiet_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:singleLine="true" android:format12Hour="EEE, MMM d" android:format24Hour="EEE, MMM d"
+            android:textSize="12sp" android:textColor="#FFFFFF"/>
+        <TextView android:id="@+id/quiet_power" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:singleLine="true" android:visibility="gone" android:textSize="12sp" android:textColor="#FFFFFF"/>
+    </LinearLayout>
+</FrameLayout>
