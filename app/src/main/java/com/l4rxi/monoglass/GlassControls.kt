@@ -26,8 +26,8 @@ import kotlin.math.roundToInt
     Image(image.asImageBitmap(),"Glass reflection",contentScale=ContentScale.FillBounds,
         modifier=Modifier.fillMaxWidth().height(120.dp).testTag("glass_surface")
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
-                androidx.compose.ui.graphics.Color(0xFF374964),androidx.compose.ui.graphics.Color(0xFF121520),
-                androidx.compose.ui.graphics.Color(0xFF806554)))).padding(10.dp).pointerInput(p.id){
+                androidx.compose.ui.graphics.Color(0xFF555555),androidx.compose.ui.graphics.Color(0xFF111111),
+                androidx.compose.ui.graphics.Color(0xFF888888)))).padding(10.dp).pointerInput(p.id){
                 detectDragGestures{event,_->
                     event.consume()
                     val angle=Math.toDegrees(kotlin.math.atan2((event.position.y-size.height/2).toDouble(),
@@ -42,8 +42,8 @@ import kotlin.math.roundToInt
             TextButton(contentPadding=PaddingValues(horizontal=1.dp),modifier=Modifier.weight(1f).testTag("look_"+look),onClick={change(when(look){
                 "Clear"->QuickStyles.apply(p,"Transparent").copy(borderWidth=0)
                 "Smoke"->p.copy(glassStyle="Glass",opacity=86,highlight=18,innerShade=58,edgeGlow=9,frost=20)
-                "Ice"->p.copy(glassStyle="Glass",opacity=47,highlight=70,innerShade=14,edgeGlow=48,frost=31,glowColor="#95CEFF")
-                else->p.copy(glassStyle="Glass",opacity=63,highlight=58,innerShade=31,edgeGlow=34,frost=6,gradientAngle=230,glowColor="#D4EBFF")
+                "Ice"->p.copy(glassStyle="Glass",opacity=47,highlight=70,innerShade=14,edgeGlow=48,frost=31,glowColor="#CCCCCC")
+                else->p.copy(glassStyle="Glass",opacity=63,highlight=58,innerShade=31,edgeGlow=34,frost=6,gradientAngle=230,glowColor="#FFFFFF")
             })}){Text(look)}
         }
     }
@@ -82,7 +82,7 @@ import kotlin.math.roundToInt
         adjust("Grain",p.frost){live.copy(frost=it)}
     }
     adjust("Edge light",p.edgeGlow){live.copy(edgeGlow=it)}
-    Options(listOf("#D4EBFF","#FFFFFF","#E5BCFF","#9BFBD9","#FFC58D"),p.glowColor){change(p.copy(glowColor=it))}
+    Options(BlackStyle.ink,p.glowColor){change(p.copy(glowColor=it))}
 }
 
 @Composable internal fun HomeFields(layer:CanvasLayer,update:(CanvasLayer)->Unit){
