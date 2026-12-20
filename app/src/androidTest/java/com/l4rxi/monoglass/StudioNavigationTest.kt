@@ -141,11 +141,14 @@ class StudioNavigationTest {
         navigate("Create")
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
         val name=compose.onNodeWithTag("preset_name")
-        name.performScrollTo().performTextReplacement("Fold test draft")
-        compose.activityRule.scenario.recreate()
-        compose.waitForIdle()
-        compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertExists()
-        name.performScrollTo().assert(hasText("Fold test draft"))
+        repeat(3){i->
+            val expected="Fold test draft "+i
+            name.performScrollTo().performTextReplacement(expected)
+            compose.activityRule.scenario.recreate()
+            compose.waitForIdle()
+            compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertExists()
+            name.performScrollTo().assert(hasText(expected))
+        }
         compose.onNodeWithTag("nav_Settings",useUnmergedTree=true).assertIsDisplayed()
     }
 
@@ -636,6 +639,32 @@ class StudioNavigationTest {
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
+    @Test fun personalStylesPreserveDataAndSeparateFoldLayouts(){
+        val layer=CanvasLayer.create("Text").copy(value="private words",weight=200)
+        val a=LayoutStyle(65,70,8,10,600,3,true)
+        val b=LayoutStyle(90,85,12,4,700,2)
+        val from=Preset(type="Custom",name="Private title",opacity=72,layout=a,wideLayout=b,
+            wideAt=360,photo="private.png",layers=listOf(layer))
+        val raw=PersonalStyle.encode(from)
+        check(!raw.contains("private",true))
+        val target=PremiumGallery.designs.first().build()
+        val styled=PersonalStyle.apply(raw,target)
+        check(styled.layers==target.layers && styled.id==target.id && styled.name==target.name && styled.opacity==72)
+        val saved=Preset.parse(styled.json())
+        check(StudioParts.forWidth(saved,359).layout==a && StudioParts.forWidth(saved,360).layout==b)
+        check(a.typography(layer).weight==600 && layer.weight==200)
+        check(Preset.parse(org.json.JSONObject()).layout==LayoutStyle())
+        val first=CanvasLayer.create("Previous").copy(x=.2f,y=.4f,width=.1f,height=.1f)
+        val second=CanvasLayer.create("Next").copy(x=.32f,y=.4f,width=.1f,height=.1f)
+        val p=from.copy(layers=listOf(first,second))
+        val left=hitBounds(p,first,200f,200f,1f)
+        val right=hitBounds(p,second,200f,200f,1f)
+        check(left.width()>a.box(first,200f,200f).width() && left.right<=right.left && left.height()>=47.9f)
+        val clear=from.copy(layout=a.copy(alpha=0),glassStyle="Clear",borderWidth=0)
+        val bitmap=CanvasArt.render(compose.activity,clear,140,120,1f)
+        check(bitmap.sameAs(android.graphics.Bitmap.createBitmap(140,120,android.graphics.Bitmap.Config.ARGB_8888)))
+    }
+
     @Test fun coordinatedCollectionsKeepTheirLayoutAndActions(){
         val cards=PremiumGallery.designs
         check(cards.groupBy{it.category}.keys.toList()==PremiumGallery.groups)

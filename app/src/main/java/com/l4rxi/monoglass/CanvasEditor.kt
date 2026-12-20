@@ -43,8 +43,7 @@ import kotlin.math.roundToInt
 @Composable
 fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String, onCompare:()->Unit={}) {
     val source=p
-    var wideEdit by rememberSaveable(source.id){mutableStateOf(source.wideAt>0 && previewSize=="Wide")}
-    val wide=wideEdit && source.wideAt>0
+    val wide=source.wideAt>0 && (previewSize=="Wide" || (previewSize=="Custom" && source.canvasWidth>=source.wideAt))
     val base=if(source.wideAt>0)StudioParts.freezePositions(source) else source
     val p=if(wide)StudioParts.swap(base) else base
     var details by rememberSaveable(source.id){mutableStateOf(false)}
@@ -85,7 +84,6 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val snapshot by rememberUpdatedState(source to wide)
     fun checkpoint(){history=(history+snapshot).takeLast(40);redo=emptyList()}
     fun restoreEditor(entry:Pair<Preset,Boolean>){
-        wideEdit=entry.second
         if(entry.first.wideAt>0 && wide!=entry.second)onSize(if(entry.second)"Wide" else "Large")
         onChange(entry.first)
     }
@@ -169,8 +167,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         TextButton(onClick={zoom=(zoom+.25f).coerceAtMost(3f)}){Text("+")}}
         if(animated)FilterChip(selected=animate,onClick={animate=!animate},label={Text(if(animate)"Preview playing" else "Preview paused")})
         if(source.wideAt>0){
-            FilterChip(modifier=Modifier.testTag("layout_cover"),selected=!wide,onClick={wideEdit=false;onSize("Large")},label={Text("Cover")})
-            FilterChip(modifier=Modifier.testTag("layout_unfolded"),selected=wide,onClick={wideEdit=true;onSize("Wide")},label={Text("Unfolded")})
+            FilterChip(modifier=Modifier.testTag("layout_cover"),selected=!wide,onClick={onSize("Large")},label={Text("Cover")})
+            FilterChip(modifier=Modifier.testTag("layout_unfolded"),selected=wide,onClick={onSize("Wide")},label={Text("Unfolded")})
         }
         if(p.layers.any{it.showWhen!="Always"||it.action=="Toggle details"}){
             FilterChip(selected=details,onClick={details=!details},modifier=Modifier.testTag("details_preview"),label={Text(if(details)"Expanded" else "Collapsed")})
@@ -200,20 +198,25 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         val fittedWidth=minOf(viewportWidth,viewportHeight*aspect)
         val fittedHeight=fittedWidth/aspect
         BoxWithConstraints(Modifier.align(Alignment.Center).size(fittedWidth,fittedHeight).graphicsLayer{alpha=transition.value;scaleX=zoom;scaleY=zoom;translationX=panX;translationY=panY}.clipToBounds()) {
-        val cw=maxWidth;val ch=maxHeight;val d=LocalDensity.current
-        val w=with(d){cw.toPx()}.coerceAtLeast(1f);val h=with(d){ch.toPx()}.coerceAtLeast(1f)
+        val outerW=maxWidth;val outerH=maxHeight;val d=LocalDensity.current
+        val w=with(d){outerW.toPx()}.coerceAtLeast(1f);val h=with(d){outerH.toPx()}.coerceAtLeast(1f)
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
         // The full-screen preview owns the frame clock while the dialog is visible.
         val frame=if(fullPreview)0 else clock
         val b=remember(shown,frame,w,h,animate){CanvasArt.render(context,if(shown.smart.mode=="Album artwork")SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(p.layers.isEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Add a layer to start",color=MaterialTheme.colorScheme.secondary)}
+        val sx=1f-shown.layout.horizontal/50f
+        val sy=1f-shown.layout.vertical/50f
+        val cw=outerW*sx
+        val ch=outerH*sy
+        Box(Modifier.align(Alignment.Center).size(cw,ch)){
         visibleLayers.forEach{l->
             val isSelected=l.id in selection||selected==l.id
             Box(Modifier.offset(cw*l.x,ch*l.y).size(cw*l.width,ch*l.height)
                 .then(if(isSelected)Modifier.border(1.dp,Color(0xFF80ADFF))else Modifier)
                 .clickable(enabled=!panMode){choose(l);if(!multi){tab="Properties";geometryOpen=false}}
-                .pointerInput(l.id,l.locked,w,h,snap,divisions,panMode,multi){
+                .pointerInput(l.id,l.locked,w,h,sx,sy,snap,divisions,panMode,multi){
                     if(!panMode){
                         var dx=0f;var dy=0f;var origins=emptyList<CanvasLayer>()
                         detectDragGestures(onDragStart={
@@ -222,7 +225,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                         }){change,delta->
                             change.consume()
                             if(origins.isNotEmpty()&&!gestureTransform){
-                                dx+=delta.x/w;dy+=delta.y/h
+                                dx+=delta.x/(w*sx);dy+=delta.y/(h*sy)
                                 val ax=dx.coerceIn(-origins.minOf{it.x},1f-origins.maxOf{it.x+it.width})
                                 val ay=dy.coerceIn(-origins.minOf{it.y},1f-origins.maxOf{it.y+it.height})
                                 val left=origins.minOf{it.x};val right=origins.maxOf{it.x+it.width};val top=origins.minOf{it.y};val bottom=origins.maxOf{it.y+it.height}
@@ -236,11 +239,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                 }) {
                 if(isSelected&&!l.locked&&!panMode&&selection.size<=1){
                     listOf(Triple(Alignment.TopStart,true,true),Triple(Alignment.TopEnd,false,true),Triple(Alignment.BottomStart,true,false),Triple(Alignment.BottomEnd,false,false)).forEach{(corner,left,top)->
-                        Box(Modifier.align(corner).size(22.dp).pointerInput(l.id,w,h,left,top,snap,divisions){
+                        Box(Modifier.align(corner).size(22.dp).pointerInput(l.id,w,h,sx,sy,left,top,snap,divisions){
                             var origin:CanvasLayer?=null;var dx=0f;var dy=0f
                             detectDragGestures(onDragStart={checkpoint();origin=current.layers.find{it.id==l.id};dx=0f;dy=0f;haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)}){change,delta->
                                 change.consume();val start=origin?:return@detectDragGestures
-                                if(!gestureTransform){dx+=delta.x/w;dy+=delta.y/h;replace(CanvasGeometry.resize(start,dx,dy,left,top,snap,divisions,visibleLayers))}
+                                if(!gestureTransform){dx+=delta.x/(w*sx);dy+=delta.y/(h*sy);replace(CanvasGeometry.resize(start,dx,dy,left,top,snap,divisions,visibleLayers))}
                             }
                         },contentAlignment=Alignment.Center){Box(Modifier.size(10.dp).background(Color(0xFF80ADFF),RoundedCornerShape(3.dp)).border(1.dp,Color.White,RoundedCornerShape(3.dp)))}
                     }
@@ -269,6 +272,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
         drawLine(col,Offset(size.width/2,0f),Offset(size.width/2,size.height),1f)
         drawLine(col,Offset(0f,size.height/2),Offset(size.width,size.height/2),1f)
+    }
     }
     }
     }
@@ -352,7 +356,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                     listOf("Both","Cover","Unfolded").forEach{screen->
                         FilterChip(selected=active.displayOn==screen,enabled=!active.locked,onClick={
                             edit(active.copy(displayOn=screen))
-                            if(screen!="Both"){wideEdit=screen=="Unfolded";onSize(if(wideEdit)"Wide" else "Large")}
+                            if(screen!="Both"){onSize(if(screen=="Unfolded")"Wide" else "Large")}
                         },label={Text(screen)},modifier=Modifier.testTag("show_on_"+screen))
                     }
                 }
@@ -530,7 +534,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             Text("Separate Fold layouts",Modifier.weight(1f))
             Switch(source.wideAt>0,{enabled->
                 checkpoint()
-                wideEdit=false
+                if(enabled)onSize("Large")
                 onChange(if(enabled)StudioParts.freezePositions(source.copy(wideAt=360)) else source.copy(wideAt=0))
             },modifier=Modifier.testTag("fold_layouts"))
         }
@@ -551,6 +555,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             Text("Set the black fade in Glass preview.")
             LayerSlider("Gradient angle",p.gradientAngle,0..360,true,{changed(current.copy(gradientAngle=it))},{})
         }
+        StylePanel(p){changed(it)}
         GlassControls(p){changed(it)}
         LayerSlider("Background opacity",p.opacity,0..100,true,{changed(current.copy(opacity=it))},{})
         LayerSlider("Rounded corners",p.radius,0..40,true,{changed(current.copy(radius=it))},{})
