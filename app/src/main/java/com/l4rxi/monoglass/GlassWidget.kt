@@ -86,7 +86,7 @@ class GlassWidget: AppWidgetProvider() {
                     }
                     if(p.apps.isEmpty()){visible(R.id.subtitle);text(R.id.subtitle,"Tap to choose apps")}
                 }
-                "Music"->{val ctrl=Music.controller(c); val meta=ctrl?.metadata; val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING; size(R.id.title,19f);text(R.id.title,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing");text(R.id.subtitle,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Enable notification access");val art=Music.art(ctrl);if(p.showArt&&art!=null&&hdp>=160){v.setImageViewBitmap(R.id.album_art,art);visible(R.id.album_art)}
+                "Music"->{val ctrl=Music.controller(c,p.kit.player); val meta=ctrl?.metadata; val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING; size(R.id.title,19f);text(R.id.title,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing");text(R.id.subtitle,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Enable notification access");val art=Music.art(ctrl);if(p.showArt&&art!=null&&hdp>=160){v.setImageViewBitmap(R.id.album_art,art);visible(R.id.album_art)}
                     val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L;val pos=Music.position(ctrl,duration)
                     if(p.showProgress&&duration>0&&hdp>=115){visible(R.id.music_progress);visible(R.id.music_time);v.setProgressBar(R.id.music_progress,1000,(pos.toDouble()/duration*1000).toInt().coerceIn(0,1000),false);text(R.id.music_time,Music.format(pos)+"   −"+Music.format(duration-pos));v.setTextColor(R.id.music_time,secondary)}
                     visible(R.id.buttons); listOf(R.id.button1 to "previous",R.id.button2 to "toggle",R.id.button3 to "next").forEach{(view,action)->v.setOnClickPendingIntent(view,WidgetActions.pending(c,id,action))};text(R.id.button1,"◀");text(R.id.button2,if(playing)"Ⅱ" else "▶");text(R.id.button3,"▶▶")}
@@ -127,7 +127,9 @@ class WidgetActions: BroadcastReceiver(){
             return
         }
         if(action=="weather"){if(id in GlassWidget.ids(c))Weather.refreshOne(c,id,true) else Weather.refreshAll(c);return};if(id !in GlassWidget.ids(c))return
-        val controller=Music.controller(c)
+        val page=StackEngine.resolve(c,id,Store(c).widget(id)?:return)
+        val target=SmartRules.effective(c,page.design).kit.player
+        val controller=Music.controller(c,target)
         if(controller==null){
             android.widget.Toast.makeText(c,"Start music or check notification access in Widget health.",android.widget.Toast.LENGTH_SHORT).show()
             return
@@ -147,7 +149,16 @@ object Music {
     fun art(ctrl:MediaController?):android.graphics.Bitmap? { val m=ctrl?.metadata?:return null;val b=m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)?:return null;return WidgetImages.art(b) }
     fun position(ctrl:MediaController?,duration:Long):Long { val state=ctrl?.playbackState?:return 0;val elapsed=if(state.state==PlaybackState.STATE_PLAYING&&state.lastPositionUpdateTime>0)(android.os.SystemClock.elapsedRealtime()-state.lastPositionUpdateTime).coerceAtLeast(0) else 0L;return (state.position+(elapsed*state.playbackSpeed).toLong()).coerceIn(0L,duration.coerceAtLeast(0L)) }
     fun format(ms:Long):String {val sec=ms/1000;return java.lang.String.format(java.util.Locale.ROOT,"%d:%02d",sec/60,sec%60)}
-    fun manager(c:Context)=requireNotNull(c.getSystemService(MediaSessionManager::class.java)); fun sessions(c:Context):List<MediaController> = runCatching{manager(c).getActiveSessions(ComponentName(c,MusicListener::class.java))}.getOrDefault(emptyList());fun controller(c:Context):MediaController? {val list=sessions(c);val favorite=c.getSharedPreferences("player",0).getString("package","")
+    fun manager(c:Context)=requireNotNull(c.getSystemService(MediaSessionManager::class.java)); fun sessions(c:Context):List<MediaController> = runCatching{manager(c).getActiveSessions(ComponentName(c,MusicListener::class.java))}.getOrDefault(emptyList());fun controller(c:Context,player:String="Auto"):MediaController? {
+        val list=sessions(c)
+        val target=when(player){
+            "Plexamp"->"tv.plex.labs.plexamp"
+            "Spotify"->"com.spotify.music"
+            else->null
+        }
+        if(target!=null)return list.firstOrNull{it.packageName==target && it.playbackState?.state==PlaybackState.STATE_PLAYING}
+            ?:list.firstOrNull{it.packageName==target}
+        val favorite=c.getSharedPreferences("player",0).getString("package","")
         return list.firstOrNull{it.packageName==favorite && it.playbackState?.state==PlaybackState.STATE_PLAYING}?:list.firstOrNull{it.playbackState?.state==PlaybackState.STATE_PLAYING}?:list.firstOrNull{it.packageName==favorite}?:list.firstOrNull()}}
 class MusicListener: NotificationListenerService(){
     private var controllers=emptyList<MediaController>();private val handler=android.os.Handler(android.os.Looper.getMainLooper())
