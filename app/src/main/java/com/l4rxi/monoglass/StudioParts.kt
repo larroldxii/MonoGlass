@@ -28,7 +28,7 @@ internal object StudioParts {
     fun visible(oriented:Preset,wide:Boolean,expanded:Boolean):Preset {
         val screen=if(wide)"Unfolded" else "Cover"
         val state=if(expanded)"Expanded" else "Collapsed"
-        return oriented.copy(layers=oriented.layers.filter {
+        return oriented.copy(layout=if(wide)oriented.wideLayout?:oriented.layout else oriented.layout,layers=oriented.layers.filter {
             (oriented.wideAt==0 || it.displayOn=="Both" || it.displayOn==screen) &&
                 (it.showWhen=="Always" || it.showWhen==state)
         })

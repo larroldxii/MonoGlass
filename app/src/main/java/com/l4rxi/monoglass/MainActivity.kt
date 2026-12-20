@@ -315,7 +315,7 @@ open class MainActivity:ComponentActivity(){
                 },controls={
                 editTools()
                 KitPanel(draft){edit(it,"stack")}
-                OutlinedTextField(draft.name,{edit(draft.copy(name=it.take(80)),"name")},label={Text("Preset name")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("preset_name"))
+                DraftNameField(draft.id,draft.name){next->edit(draft.copy(name=next),"name")}
 
                 when(draft.type){
                     "Photo"->OutlinedButton(onClick={photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photo")}
@@ -331,6 +331,7 @@ open class MainActivity:ComponentActivity(){
                 }
                 Text("Appearance",fontSize=21.sp,fontWeight=FontWeight.Medium)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Glass","Solid","Clear").forEach{style->FilterChip(selected=draft.glassStyle==style,onClick={edit(draft.copy(glassStyle=style))},label={Text(style)})}}
+                StylePanel(draft){edit(it,"style")}
                 GlassControls(draft){edit(it,"glass")}
                 Setting("Glass opacity",draft.opacity,0..100,"%",{edit(draft.copy(opacity=it),"opacity")})
                 Setting("Corner radius",draft.radius,0..40," dp",{edit(draft.copy(radius=it),"radius")})
@@ -392,6 +393,7 @@ private fun symbol(t:String)=when(t){"Clock"->"◷";"Photo"->"▧";"Apps","App g
         }
         Box(Modifier.requiredSize(targetWidth.dp,height.dp).graphicsLayer{scaleX=scale;scaleY=scale}.clip(shape)){
             Image(background.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+            Box(Modifier.fillMaxSize().graphicsLayer{alpha=p.layout.alpha/100f}){
             if(p.type=="Photo"&&bitmap!=null){Image(bitmap.asImageBitmap(),contentDescription="Photo preview",contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())}else Column(Modifier.fillMaxSize().padding(p.padding.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=align){if(p.showHeader){Text(p.type.uppercase(),fontSize=11.sp,color=color.copy(alpha=.7f),letterSpacing=1.8.sp);Spacer(Modifier.height(5.dp))};when(p.type){
                 "Clock"->{Text(android.text.format.DateFormat.getTimeFormat(c).format(time),fontSize=(40*p.font/100).sp,color=color,fontWeight=FontWeight.Bold);Text(java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(time),color=color.copy(alpha=.75f))}
                 "Apps"->{if(p.apps.isEmpty())Text("Choose apps",color=color)else p.apps.take(3).forEach{pkg->val data=remember(pkg,p.monochrome){runCatching{val pm=c.packageManager;val i=pm.getApplicationInfo(pkg,0);pm.getApplicationLabel(i).toString() to GlassArt.icon(pm.getApplicationIcon(i),p.monochrome)}.getOrNull()};if(data!=null)Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.padding(vertical=2.dp)){Image(data.second.asImageBitmap(),null,modifier=Modifier.size(24.dp));Spacer(Modifier.width(8.dp));Text(data.first,color=color,maxLines=1,overflow=TextOverflow.Ellipsis)}}}
@@ -399,6 +401,19 @@ private fun symbol(t:String)=when(t){"Clock"->"◷";"Photo"->"▧";"Apps","App g
                 "Music"->{if(p.showArt&&art!=null&&height>=160)Image(art.asImageBitmap(),"Album artwork",modifier=Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)));Text(music?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing",fontSize=(19*p.font/100).sp,color=color,maxLines=1,overflow=TextOverflow.Ellipsis);Text(music?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Media controls",color=color.copy(alpha=.75f),fontSize=13.sp);val duration=music?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L;val pos=Music.position(ctrl,duration);if(p.showProgress&&duration>0&&height>=115){LinearProgressIndicator(progress={(pos.toFloat()/duration).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().padding(top=4.dp),color=color,trackColor=color.copy(alpha=.2f));Text(Music.format(pos)+" / "+Music.format(duration),fontSize=10.sp,color=color.copy(alpha=.75f))};Row(Modifier.fillMaxWidth().padding(top=4.dp),horizontalArrangement=Arrangement.SpaceEvenly){Text("◀",color=color);Text("▶",color=color);Text("▶▶",color=color)}}
                 else->{val pair=when(p.type){"Weather"->Weather.cached(c,p)?: ("—°" to "Weather loads after adding widget");"Battery"->"${(c.getSystemService(android.os.BatteryManager::class.java)?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1)}%" to "Battery level";"Photo"->"Choose photo" to "From your gallery";else->p.title to p.subtitle};Text(pair.first,fontSize=(26*p.font/100).sp,color=color,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis);Text(pair.second,color=color.copy(alpha=.75f),fontSize=(13*p.font/100).sp,maxLines=2,overflow=TextOverflow.Ellipsis)}
             }}
+            }
         }
     }
+}
+
+// Send edits directly to the retained draft, including the last change before recreation.
+// The cursor belongs to the field. The model owns the text, including undo and redo.
+@Composable private fun DraftNameField(id:String,name:String,change:(String)->Unit){
+    var field by remember(id){mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(name))}
+    val current=if(field.text==name)field else androidx.compose.ui.text.input.TextFieldValue(name,androidx.compose.ui.text.TextRange(name.length))
+    OutlinedTextField(value=current,onValueChange={next->
+        val value=if(next.text.length<=80)next else next.copy(text=next.text.take(80))
+        field=value
+        if(value.text!=name)change(value.text)
+    },label={Text("Preset name")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("preset_name"))
 }

@@ -80,6 +80,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 };repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
                 Text("Text brightness",fontSize=14.sp,fontWeight=FontWeight.Medium)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)){BlackStyle.ink.forEach{hex->Box(Modifier.size(42.dp).background(Color(android.graphics.Color.parseColor(hex)),RoundedCornerShape(12.dp)).border(if(p.color==hex)3.dp else 1.dp,if(p.color==hex)Color(0xFF80ADFF)else Color.Gray,RoundedCornerShape(12.dp)).clickable{changed(QuickStyles.color(current,hex))})}}
+                StylePanel(p,previewSize=="Wide",{onSize(if(it)"Wide" else "Large")}){changed(it)}
                 GlassControls(p){changed(it)}
                 QuickSlider("Transparency",100-p.opacity,0..100){changed(current.copy(opacity=100-it,glassStyle=if(current.glassStyle=="Clear"&&it<100)"Glass" else current.glassStyle))}
                 QuickSlider("Rounded corners",p.radius,0..40){changed(current.copy(radius=it))}

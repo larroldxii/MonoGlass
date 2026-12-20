@@ -117,6 +117,11 @@ object CanvasArt {
         paint.letterSpacing=l.tracking/100f
         paint.textSize=minOf(paint.textSize,r.height()*.76f)
         val x=when(l.align){"Left"->r.left+2*scale;"Right"->r.right-2*scale;else->r.centerX()}
+        if(l.kind !in listOf("Text","Track title","Artist") && s.isNotBlank()){
+            val available=(r.width()-4*scale).coerceAtLeast(1f)
+            val need=paint.measureText(s)
+            if(need>available)paint.textSize=max(min(10*scale,paint.textSize),paint.textSize*available/need)
+        }
         val fm=paint.fontMetrics;val baseline=r.centerY()-(fm.ascent+fm.descent)/2
         val text=android.text.TextUtils.ellipsize(s,android.text.TextPaint(paint),(r.width()-4*scale).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
         if(l.shadow>0){
@@ -127,10 +132,10 @@ object CanvasArt {
         if(l.outline>0){val edge=Paint(paint).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100};c.drawText(text,x,baseline,edge)}
         c.drawText(text,x,baseline,paint)
     }
-    private fun image(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,b:Bitmap,tinted:Boolean=false,angle:Float=0f) {
+    private fun image(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,b:Bitmap,tinted:Boolean=false,angle:Float=0f,fit:Boolean=false) {
         val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=l.opacity*255/100;if(tinted)colorFilter=PorterDuffColorFilter(Color.parseColor(l.color),PorterDuff.Mode.SRC_IN) else if(l.kind=="Icon"||l.kind=="App shortcut")colorFilter=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(0f)})}
-        val z=max(r.width()/b.width,r.height()/b.height)*l.cropZoom/100f;val dw=b.width*z;val dh=b.height*z
-        val x=r.centerX()+(dw-r.width())*l.cropX/200f;val y=r.centerY()+(dh-r.height())*l.cropY/200f
+        val z=if(fit)min(r.width()/b.width,r.height()/b.height) else max(r.width()/b.width,r.height()/b.height)*l.cropZoom/100f;val dw=b.width*z;val dh=b.height*z
+        val x=if(fit)r.centerX() else r.centerX()+(dw-r.width())*l.cropX/200f;val y=if(fit)r.centerY() else r.centerY()+(dh-r.height())*l.cropY/200f
         val path=GlassEffects.shape(r,l.mask,l.radius*scale)
         c.save();c.clipPath(path);if(angle!=0f)c.rotate(angle,r.centerX(),r.centerY());c.drawBitmap(b,null,RectF(x-dw/2,y-dh/2,x+dw/2,y+dh/2),p);c.restore()
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
@@ -140,12 +145,18 @@ object CanvasArt {
         val bitmap=if(nativeClock)WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
             else GlassArt.background(w,h,scale,p)
         val c=Canvas(bitmap)
+        if(p.layout.alpha<100)c.saveLayerAlpha(0f,0f,w.toFloat(),h.toFloat(),p.layout.alpha*255/100)
         val ctrl=if(p.layers.any{!it.hidden&&(it.accent||it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")||(it.kind=="Ring"&&it.option=="Music"))})Music.controller(ctx,p.kit.player)else null
         val meta=ctrl?.metadata;val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
         val now=java.util.Date();val art=Music.art(ctrl);val musicFraction=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
         p.layers.filterNot{it.hidden}.forEach{layer->
-            val l=layer
-            val r=rect(l,w.toFloat(),h.toFloat());val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l)}
+            val l=p.layout.typography(layer)
+            val r=p.layout.box(l,w.toFloat(),h.toFloat())
+            if(l.kind in listOf("Icon","App shortcut","Previous","Next","Play / pause","Settings shortcut") && p.layout.icons!=100){
+                val factor=p.layout.icons/100f
+                r.inset(r.width()*(1f-factor)/2,r.height()*(1f-factor)/2)
+            }
+            val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l)}
             c.save()
             if(!native(l)&&l.rotation!=0)c.rotate(l.rotation.toFloat(),r.centerX(),r.centerY())
             if(l.kind=="Shape"&&l.shadow>0){val shadow=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(l.opacity*130/100,0,0,0);maskFilter=BlurMaskFilter((l.shadow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.NORMAL)};val bounds=RectF(r).apply{offset(l.shadowX*scale,l.shadowY*scale)};c.drawPath(GlassEffects.shape(bounds,l.shapeStyle,l.radius*scale),shadow)}
@@ -165,7 +176,7 @@ object CanvasArt {
                     if(l.option=="Flap")BlackDetails.flap(c,r,l,path)
                     if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
                 }
-                "Photo"->{val b=if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(b!=null)image(c,r,l,scale,PhotoSoftener.apply(b,l.blur))else text(ctx,c,r,l,scale,"Photo")}
+                "Photo"->{val b=if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(b!=null)image(c,r,l,scale,PhotoSoftener.apply(b,l.blur),fit=p.layout.fit)else text(ctx,c,r,l,scale,"Photo")}
                 "Album art"->{
                     val angle=if(l.spin&&!nativeClock)(animationMs%12000)*.03f else 0f
                     if(l.spin && l.mask=="Circle"){
@@ -185,7 +196,7 @@ object CanvasArt {
                             text(ctx,c,label,l,scale,"♫");c.restore()
                         }
                         if(l.option=="Deck")BlackDetails.deck(c,r,l)
-                    }else if(art!=null)image(c,r,l,scale,PhotoSoftener.apply(art,l.blur),angle=angle)
+                    }else if(art!=null)image(c,r,l,scale,PhotoSoftener.apply(art,l.blur),angle=angle,fit=p.layout.fit)
                     else text(ctx,c,r,l,scale,"♫")
                 }
                 "Icon","App shortcut"->{
@@ -286,7 +297,9 @@ object CanvasArt {
                 }
                 else->text(ctx,c,r,l,scale,l.value)
             };c.restore()
-        };return bitmap
+        }
+        if(p.layout.alpha<100)c.restore()
+        return bitmap
     }
     fun views(ctx:Context,id:Int,p:Preset,wdp:Int,hdp:Int,previewOnly:Boolean=false):RemoteViews {
         val p=BlackStyle.display(Expressions.resolve(ctx,p))
@@ -298,7 +311,7 @@ object CanvasArt {
         v.removeAllViews(R.id.custom_layers)
         val wp=wdp*density;val hp=hdp*density
         p.layers.filterNot{it.hidden}.forEach{l->
-            val r=rect(l,wp,hp);val clock=l.kind in listOf("Clock","Date","World clock");val analog=l.kind=="Analog clock"
+            val r=hitBounds(p,l,wp,hp,density);val clock=l.kind in listOf("Clock","Date","World clock");val analog=l.kind=="Analog clock"
             if(previewOnly && !clock && !analog)return@forEach
             val child=RemoteViews(ctx.packageName,when{
                 l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
@@ -325,19 +338,19 @@ object CanvasArt {
                 return@forEach
             }
             if(clock){
-                child.setTextColor(target,tint(l));val chars=if(l.kind=="Date")12f else if(l.option in listOf("Hours","Minutes"))2f else 5f
+                child.setTextColor(target,tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));val chars=if(l.kind=="Date")12f else if(l.option in listOf("Hours","Minutes"))2f else 5f
                 if(l.kind=="Clock" && l.option in listOf("Hours","Minutes","Matrix","Segments")){
                     val format=when(l.option){"Hours"->"HH";"Minutes"->"mm";else->"HH:mm"}
                     child.setCharSequence(target,"setFormat12Hour",format)
                     child.setCharSequence(target,"setFormat24Hour",format)
                 }
-                val pixels=minOf(l.size*ctx.resources.displayMetrics.scaledDensity,r.height()*.76f,r.width()/(chars*.56f))
+                val pixels=minOf(l.size*ctx.resources.displayMetrics.scaledDensity,r.height()*.76f,r.width()/(chars*(if(l.kind=="Date").62f else .59f)))
                 child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_PX,pixels.coerceAtLeast(1f))
                 child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
                 if(l.kind=="World clock"){child.setString(target,"setTimeZone",UtilityElements.zone(l.option).id);child.setCharSequence(target,"setFormat12Hour","HH:mm");child.setCharSequence(target,"setFormat24Hour","HH:mm")}
                 if(l.kind=="Date"){child.setCharSequence(target,"setFormat12Hour","EEE, MMM d");child.setCharSequence(target,"setFormat24Hour","EEE, MMM d")}
             }
-            if(analog&&android.os.Build.VERSION.SDK_INT>=31){val color=android.content.res.ColorStateList.valueOf(tint(l));child.setColorStateList(target,"setDialTintList",color);child.setColorStateList(target,"setHourHandTintList",color);child.setColorStateList(target,"setMinuteHandTintList",color)}
+            if(analog&&android.os.Build.VERSION.SDK_INT>=31){val color=android.content.res.ColorStateList.valueOf(tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));child.setColorStateList(target,"setDialTintList",color);child.setColorStateList(target,"setHourHandTintList",color);child.setColorStateList(target,"setMinuteHandTintList",color)}
             val pending=if(previewOnly)null else if(l.kind=="Switch")WidgetActions.pending(ctx,id,"switch:"+l.id) else when(l.action){
                 "Back 10s"->WidgetActions.pending(ctx,id,"seekBack")
                 "Forward 10s"->WidgetActions.pending(ctx,id,"seekForward")
