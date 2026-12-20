@@ -96,5 +96,10 @@ class StudioRegressionTest {
     @Test fun scheduledShareDoesNotReferenceOtherLocalDesign(){
         val p=Preset(smart=SmartRule(mode="Scheduled design",alternate="another-local-id"))
         assertEquals("Off",StudioArchive.shareCopy(p).smart.mode)
+        SmartRule.switches.forEach{mode->
+            val rule=SmartRule(mode=mode,alternate="work",night="sleep")
+            assertEquals(SmartRule(),StudioArchive.shareCopy(p.copy(smart=rule)).smart)
+            assertEquals("new",rule.remap(mapOf("work" to "new")).alternate)
+        }
     }
 }

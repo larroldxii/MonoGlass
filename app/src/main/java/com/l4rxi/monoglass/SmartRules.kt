@@ -6,7 +6,12 @@ import org.json.JSONObject
 import java.time.LocalTime
 
 data class SmartRule(val mode:String="Off",val start:Int=18,val end:Int=7,val threshold:Int=20,val style:String="Solid black",val alternate:String="",val night:String="",val nightStart:Int=22,val nightEnd:Int=7){
-    fun remap(ids:Map<String,String>):SmartRule=copy(alternate=ids[alternate].orEmpty(),night=ids[night].orEmpty())
+    fun remap(ids:Map<String,String>):SmartRule{
+        val dayTarget=ids[alternate].orEmpty()
+        val nightTarget=if(mode=="Home / work / night")ids[night].orEmpty() else ""
+        if(mode in switches && dayTarget.isBlank() && nightTarget.isBlank())return SmartRule()
+        return copy(alternate=dayTarget,night=nightTarget)
+    }
     fun json()=JSONObject().put("mode",mode).put("start",start).put("end",end).put("threshold",threshold).put("style",style).put("alternate",alternate).put("night",night).put("nightStart",nightStart).put("nightEnd",nightEnd)
     companion object{
         val switches=listOf("Scheduled design","Headphones","Charging","Playing music","Home / work / night")

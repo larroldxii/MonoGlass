@@ -594,7 +594,7 @@ class StudioNavigationTest {
         check(android.graphics.Color.alpha(b.getPixel(10,50))>android.graphics.Color.alpha(b.getPixel(180,50)))
         check(android.graphics.Color.alpha(b.getPixel(3,3))==0)
         check(WidgetImages.background(200,100,1f,p)!==WidgetImages.background(200,100,1f,p.copy(finish=GlassFinish())))
-        check(StudioArchive.shareCopy(p).smart.night.isBlank())
+        check(StudioArchive.shareCopy(p).smart==SmartRule())
     }
 
     @Test fun versionSavedAndRevertedInEditor(){
@@ -607,7 +607,11 @@ class StudioNavigationTest {
         compose.onNodeWithText("Done").performClick()
         val field=compose.onNodeWithTag("preset_name")
         field.performScrollTo().performTextReplacement("Temporary")
-        compose.onNodeWithText("Revert edits").performClick()
+        field.assert(hasText("Temporary"))
+        compose.onNodeWithText("Revert edits").assertIsEnabled().performClick()
+        compose.waitUntil(timeoutMillis=5000){
+            compose.onAllNodes(hasTestTag("preset_name") and hasText("Black clock")).fetchSemanticsNodes().isNotEmpty()
+        }
         field.performScrollTo().assert(hasText("Black clock"))
     }
 
