@@ -55,6 +55,7 @@ object CanvasArt {
     }
     private fun text(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String) {
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);typeface=face(ctx,l);textSize=l.size*scale;textAlign=when(l.align){"Left"->Paint.Align.LEFT;"Right"->Paint.Align.RIGHT;else->Paint.Align.CENTER}}
+        paint.textSize=minOf(paint.textSize,r.height()*.76f)
         val x=when(l.align){"Left"->r.left+2*scale;"Right"->r.right-2*scale;else->r.centerX()}
         val fm=paint.fontMetrics;val baseline=r.centerY()-(fm.ascent+fm.descent)/2
         val text=android.text.TextUtils.ellipsize(s,android.text.TextPaint(paint),(r.width()-4*scale).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
@@ -144,7 +145,16 @@ object CanvasArt {
                     c.drawCircle(if(on)track.right-height/2 else track.left+height/2,track.centerY(),height*.36f,paint)
                     text(ctx,c,RectF(track.right+4*scale,r.top,r.right,r.bottom),l,scale,l.label)
                 }
-                "HA control"->{c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);alpha=l.opacity*35/100});text(ctx,c,r,l,scale,l.label)}
+                "HA control"->{
+                    c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);alpha=l.opacity*35/100})
+                    val status=HomeAssistant.status(ctx,l)
+                    if(r.height()<34*scale)text(ctx,c,r,l,scale,l.label+" · "+status)
+                    else{
+                        val mid=r.centerY()
+                        text(ctx,c,RectF(r.left+3*scale,r.top,r.right-3*scale,mid),l.copy(bold=true),scale,l.label)
+                        text(ctx,c,RectF(r.left+3*scale,mid,r.right-3*scale,r.bottom),l.copy(size=(l.size-2).coerceAtLeast(10)),scale,status)
+                    }
+                }
                 "Clock"->if(!nativeClock)text(ctx,c,r,l,scale,android.text.format.DateFormat.getTimeFormat(ctx).format(now))
                 "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
                 "Battery"->{val n=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1;text(ctx,c,r,l,scale,if(n in 0..100)"$n%" else "—")}
