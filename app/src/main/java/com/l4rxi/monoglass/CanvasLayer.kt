@@ -25,11 +25,18 @@ data class CanvasLayer(
     val size:Int=24, val radius:Int=10, val align:String="Center", val font:String="Sans",
     val bold:Boolean=false, val locked:Boolean=false, val hidden:Boolean=false,
     val photo:String="", val app:String="", val action:String="None", val url:String="", val group:String="", val fontFile:String="", val iconFile:String="", val option:String="", val accent:Boolean=false, val photos:List<String> = emptyList(), val interval:Int=15, val latitude:String="", val longitude:String="", val stroke:Int=6, val showValue:Boolean=true, val rotation:Int=0, val shadow:Int=0, val progressStyle:String="Rounded", val shapeStyle:String="Rounded", val mask:String="Rounded", val cropZoom:Int=100, val cropX:Int=0, val cropY:Int=0, val fillEnd:String="", val outline:Int=0, val outlineColor:String="#FFFFFF", val glow:Int=0, val glyph:String="", val iconTint:Boolean=false, val iconBackground:Boolean=false, val gifFile:String="", val spin:Boolean=false, val weight:Int=0, val fillAngle:Int=-1, val shadowY:Int=2, val wideBox:LayerBox?=null, val blur:Int=0, val condition:String="",val meter:String="",val linked:Boolean=false,
-    val displayOn:String="Both", val showWhen:String="Always",val tracking:Int=0,val shadowX:Int=0,val glowInk:String=""
+    val displayOn:String="Both", val showWhen:String="Always",val tracking:Int=0,val shadowX:Int=0,val glowInk:String="",val habitDay:String=""
 ) {
+    fun daily()=kind=="Checklist" && option=="Daily habit"
+    fun today(day:String=java.time.LocalDate.now().toString()):CanvasLayer{
+        if(!daily() || habitDay==day)return this
+        return copy(habitDay=day,value=value.lines().joinToString("\n"){row->
+            if(UtilityElements.checked(row))"[ ] "+UtilityElements.taskLabel(row.trimStart()) else row
+        })
+    }
     fun fitted():CanvasLayer { val w=width.coerceIn(.06f,1f);val h=height.coerceIn(.06f,1f);return copy(width=w,height=h,x=x.coerceIn(0f,1f-w),y=y.coerceIn(0f,1f-h)) }
     fun json()=JSONObject().apply {
-        put("id",id);put("kind",kind);put("label",label);put("x",x.toDouble());put("y",y.toDouble());put("width",width.toDouble());put("height",height.toDouble());put("value",value);put("color",color);put("opacity",opacity);put("size",size);put("radius",radius);put("align",align);put("font",font);put("bold",bold);put("locked",locked);put("hidden",hidden);put("photo",photo);put("app",app);put("action",action);put("url",url);put("group",group);put("fontFile",fontFile);put("iconFile",iconFile);put("option",option);put("accent",accent);put("photos",org.json.JSONArray(photos));put("interval",interval);put("latitude",latitude);put("longitude",longitude);put("stroke",stroke);put("showValue",showValue);put("rotation",rotation);put("shadow",shadow);put("progressStyle",progressStyle);put("shapeStyle",shapeStyle);put("mask",mask);put("cropZoom",cropZoom);put("cropX",cropX);put("cropY",cropY);put("fillEnd",fillEnd);put("outline",outline);put("outlineColor",outlineColor);put("glow",glow);put("glyph",glyph);put("iconTint",iconTint);put("iconBackground",iconBackground);put("gifFile",gifFile);put("spin",spin);put("weight",weight);put("fillAngle",fillAngle);put("shadowY",shadowY);put("blur",blur);put("condition",condition);put("meter",meter);put("linked",linked);put("displayOn",displayOn);put("showWhen",showWhen);put("tracking",tracking);put("shadowX",shadowX);put("glowInk",glowInk);wideBox?.let{put("wideBox",it.json())}
+        put("id",id);put("kind",kind);put("label",label);put("x",x.toDouble());put("y",y.toDouble());put("width",width.toDouble());put("height",height.toDouble());put("value",value);put("color",color);put("opacity",opacity);put("size",size);put("radius",radius);put("align",align);put("font",font);put("bold",bold);put("locked",locked);put("hidden",hidden);put("photo",photo);put("app",app);put("action",action);put("url",url);put("group",group);put("fontFile",fontFile);put("iconFile",iconFile);put("option",option);put("accent",accent);put("photos",org.json.JSONArray(photos));put("interval",interval);put("latitude",latitude);put("longitude",longitude);put("stroke",stroke);put("showValue",showValue);put("rotation",rotation);put("shadow",shadow);put("progressStyle",progressStyle);put("shapeStyle",shapeStyle);put("mask",mask);put("cropZoom",cropZoom);put("cropX",cropX);put("cropY",cropY);put("fillEnd",fillEnd);put("outline",outline);put("outlineColor",outlineColor);put("glow",glow);put("glyph",glyph);put("iconTint",iconTint);put("iconBackground",iconBackground);put("gifFile",gifFile);put("spin",spin);put("weight",weight);put("fillAngle",fillAngle);put("shadowY",shadowY);put("blur",blur);put("condition",condition);put("meter",meter);put("linked",linked);put("displayOn",displayOn);put("showWhen",showWhen);put("tracking",tracking);put("shadowX",shadowX);put("glowInk",glowInk);put("habitDay",habitDay);wideBox?.let{put("wideBox",it.json())}
     }
     companion object {
         val kinds=listOf("Text","Button","Switch","Shape","Photo","Clock","Date","Battery","Track title","Artist","Album art","Progress","Previous","Play / pause","Next","App shortcut","Icon","Analog clock","Calendar","Countdown","Ring","System info","Weather","Slideshow","HA control","GIF","Music bars","World clock","Agenda","Checklist","Screen time","Network","Settings shortcut","Photo collage")
@@ -41,7 +48,7 @@ data class CanvasLayer(
                 displayOn=j.optString("displayOn").takeIf{it in listOf("Cover","Unfolded")}?:"Both",
                 showWhen=j.optString("showWhen").takeIf{it in listOf("Collapsed","Expanded")}?:"Always",
                 tracking=j.optInt("tracking").coerceIn(-5,30),shadowX=j.optInt("shadowX").coerceIn(-24,24),
-                glowInk=j.optString("glowInk").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"").fitted()
+                habitDay=j.optString("habitDay").take(10),glowInk=j.optString("glowInk").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"").fitted()
         }
     }
 }
@@ -168,7 +175,7 @@ object CanvasArt {
                 "Ring"->AdvancedElements.ring(c,r,l,scale,tint(l),l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option))
                 "Agenda"->UtilityElements.rows(c,r,l,scale,UtilityElements.agenda(ctx),false)
-                "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
+                "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.today().value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
                 "Photo collage"->UtilityElements.collage(ctx,c,r,l,scale)
                 "Screen time"->text(ctx,c,r,l,scale,UtilityElements.usage(ctx))
                 "Network"->text(ctx,c,r,l,scale,UtilityElements.network(ctx))
@@ -198,7 +205,11 @@ object CanvasArt {
                         text(ctx,c,RectF(r.left+3*scale,mid,r.right-3*scale,r.bottom),l.copy(size=(l.size-2).coerceAtLeast(10)),scale,status)
                     }
                 }
-                "Clock"->if(!nativeClock)text(ctx,c,r,l,scale,android.text.format.DateFormat.getTimeFormat(ctx).format(now))
+                "Clock"->if(!nativeClock)text(ctx,c,r,l,scale,when(l.option){
+                    "Hours"->java.text.SimpleDateFormat("HH",java.util.Locale.getDefault()).format(now)
+                    "Minutes"->java.text.SimpleDateFormat("mm",java.util.Locale.getDefault()).format(now)
+                    else->android.text.format.DateFormat.getTimeFormat(ctx).format(now)
+                })
                 "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
                 "Battery"->{val n=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1;text(ctx,c,r,l,scale,if(n in 0..100)"$n%" else "—")}
                 "Track title"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing")
@@ -226,7 +237,7 @@ object CanvasArt {
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
             child.setViewPadding(bounds,r.left.roundToInt(),r.top.roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
             if(l.kind=="Checklist"){
-                val rows=UtilityElements.tasks(l.value)
+                val rows=UtilityElements.tasks(l.today().value)
                 val hits=RemoteViews(ctx.packageName,R.layout.task_rows)
                 hits.setViewPadding(R.id.task_bounds,r.left.roundToInt(),r.top.roundToInt(),
                     (wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
@@ -244,7 +255,12 @@ object CanvasArt {
                 return@forEach
             }
             if(clock){
-                child.setTextColor(target,tint(l));val chars=if(l.kind=="Date")12f else if(l.kind=="World clock")5f else 8f
+                child.setTextColor(target,tint(l));val chars=if(l.kind=="Date")12f else if(l.option in listOf("Hours","Minutes"))2f else 5f
+                if(l.kind=="Clock" && l.option in listOf("Hours","Minutes")){
+                    val format=if(l.option=="Hours")"HH" else "mm"
+                    child.setCharSequence(target,"setFormat12Hour",format)
+                    child.setCharSequence(target,"setFormat24Hour",format)
+                }
                 val pixels=minOf(l.size*ctx.resources.displayMetrics.scaledDensity,r.height()*.76f,r.width()/(chars*.56f))
                 child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_PX,pixels.coerceAtLeast(1f))
                 child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
