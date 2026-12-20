@@ -541,6 +541,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(active.kind !in listOf("Checklist","Switch"))TextButton(onClick={actionOpen=!actionOpen}){Text(if(actionOpen)"▾ Tap action" else "› Tap action")}
         if(actionOpen && active.kind !in listOf("Checklist","Switch")){
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){CanvasLayer.actions.filter{it!="Home Assistant"||active.kind=="HA control"}.forEach{a->FilterChip(selected=active.action==a,onClick={edit(active.copy(action=a,showWhen=if(a=="Toggle details")"Always" else active.showWhen,value=if(active.kind=="Button"&&active.value==active.action)a else active.value))},label={Text(a)})}}
+        if(active.action in PlayerTools.modes)Text("Requires a player session offering this control. A dash means unavailable.")
+        if(active.action in PlayerTools.timers)Text("Opens your Clock app with the selected duration.")
         if(active.kind=="App shortcut"||active.action=="Open app")OutlinedButton(onClick={search="";choosingApp=true},modifier=Modifier.fillMaxWidth()){Text(if(active.app.isBlank())"Choose app" else active.app)}
         if(active.kind!="Settings shortcut"&&active.action=="Open settings")Row(Modifier.horizontalScroll(rememberScrollState())){UtilityElements.shortcuts.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o)})}}
         if(active.action=="Open URL")OutlinedTextField(active.url,{replace(active.copy(url=it.take(1000)))},label={Text("https:// URL")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -715,6 +717,14 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     },label={Text("Tasks · one per line")},modifier=Modifier.fillMaxWidth().testTag("task_input"))
     val count=layer.value.lineSequence().count{it.isNotBlank()}
     Text(if(count>8)"Only the first 8 tasks appear. Extra lines are saved." else "Tap a row here or on your widget. Up to 8 tasks.",fontSize=12.sp)
+    if(rows.isNotEmpty()){
+        val done=rows.count{UtilityElements.checked(it)}
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Text("$done of ${rows.size} complete",modifier=Modifier.weight(1f))
+            TextButton(enabled=done>0,onClick={update(layer.copy(value=UtilityElements.resetVisible(layer.value),rotation=0))},
+                modifier=Modifier.testTag("task_reset")){Text("Uncheck visible")}
+        }
+    }
     rows.forEachIndexed{index,row->
         val done=UtilityElements.checked(row)
         Row(Modifier.fillMaxWidth().testTag("task_preview_"+index).clickable{

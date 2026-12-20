@@ -22,6 +22,12 @@ object UtilityElements {
     fun tasks(value:String)=value.lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.take(8).toList()
     fun checked(row:String)=row.trimStart().startsWith("[x] ",ignoreCase=true)
     fun taskLabel(row:String)=if(checked(row)||row.startsWith("[ ] "))row.drop(4) else row
+    fun resetVisible(value:String):String {
+        var index=0
+        return value.split('\n').joinToString("\n"){line->
+            if(line.isNotBlank() && index++<8 && checked(line))"[ ] "+taskLabel(line.trimStart()) else line
+        }
+    }
     fun toggle(value:String,index:Int):String {
         if(index !in 0..7)return value
         val lines=value.split('\n').toMutableList()

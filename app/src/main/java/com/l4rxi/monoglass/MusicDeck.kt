@@ -68,7 +68,7 @@ internal object MusicDeck {
     if(preview)InteractivePreview(p,size,wide,0){preview=false}
     val active=foregroundPreview()
     val spin=p.layers.any{it.spin}
-    val motion=spin || p.layers.any{it.kind in listOf("Music bars","GIF")}
+    val motion=spin || p.layers.any{it.kind in listOf("Music bars","GIF") || it.kind=="Progress" && it.option=="Tape"}
     var ms by remember{mutableLongStateOf(0L)}
     LaunchedEffect(motion,active,preview){if(motion&&active&&!preview)while(true){ms=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){

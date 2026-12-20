@@ -50,7 +50,7 @@ internal object BlackDetails {
         }
         line(81f,65f,76f,72f,5f,185)
     }
-    fun tape(c:Canvas,r:RectF,l:CanvasLayer,part:Float)=fit(c,r,l,160f,100f){
+    fun tape(c:Canvas,r:RectF,l:CanvasLayer,part:Float,angle:Float=0f)=fit(c,r,l,160f,100f){
         box(1f,1f,159f,99f,9f,74)
         box(2f,2f,158f,98f,8f,24)
         box(10f,10f,150f,76f,5f,48)
@@ -67,7 +67,7 @@ internal object BlackDetails {
             disc(x,47f,11f,204)
             disc(x,47f,8f,7)
             c.save()
-            c.rotate(part*720,x,47f)
+            c.rotate(part*720+angle,x,47f)
             repeat(6){
                 line(x,39f,x,42f,2f,204)
                 c.rotate(60f,x,47f)
