@@ -240,7 +240,7 @@ internal object WidgetInteraction {
     fun applyTap(p:Preset,action:String):Preset? {
         val parts=action.split(":")
         val id=parts.getOrNull(1)?:return null
-        val layer=p.layers.singleOrNull{it.id==id}?:return null
+        val layer=p.layers.singleOrNull{it.id==id}?.today()?:return null
         if(p.type!="Custom" || layer.hidden || layer.rotation!=0)return null
         val next=when(parts.first()){
             "switch"->{
@@ -256,7 +256,7 @@ internal object WidgetInteraction {
             }
             else->return null
         }
-        return p.copy(layers=p.layers.map{if(it.id==id)it.copy(value=next) else it})
+        return p.copy(layers=p.layers.map{if(it.id==id)layer.copy(value=next) else it})
     }
 }
 
