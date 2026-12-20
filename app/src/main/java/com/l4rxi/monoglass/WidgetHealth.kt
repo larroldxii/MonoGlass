@@ -21,7 +21,7 @@ import java.text.DateFormat
 import java.util.Date
 
 internal object WidgetHealth {
-    private val dynamic=setOf("Calendar","Countdown","Battery","Ring","System info","Weather","Slideshow","Agenda","Screen time","Network","Track title","Artist","Album art","Play / pause","Music bars")
+    private val dynamic=setOf("HA control","Calendar","Countdown","Battery","Ring","System info","Weather","Slideshow","Agenda","Screen time","Network","Track title","Artist","Album art","Play / pause","Music bars")
     fun periodic(p:Preset)=p.kit.pages.isNotEmpty() || p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music") ||
         p.type=="Custom" && p.layers.any{l-> !l.hidden && (l.kind in dynamic || l.accent || l.kind=="Progress" ||
             l.condition.isNotBlank() || l.meter.isNotBlank() || Expressions.token.containsMatchIn(l.value))}
@@ -97,6 +97,12 @@ private fun stamp(time:Long)=if(time<=0L)"None yet" else
                 if(p!=null){
                     val last=WidgetHealth.last(c,id)
                     Text(WidgetHealth.status(c,id,p,now))
+                    val home=p.layers.filter{it.kind=="HA control"&&!it.hidden}
+                    if(home.isNotEmpty()){
+                        if(home.any{!HomeAssistant.valid(it)})Text("Check Home Assistant entity IDs in the editor.")
+                        if(home.any{HomeAssistant.status(c,it).startsWith("Stale")||HomeAssistant.status(c,it)=="Check entity"})Text("Some readings are outdated or unavailable.")
+                        OutlinedButton(onClick={launch(Intent(c,HomeAssistantActivity::class.java).putExtra("settings",true))}){Text(if(HomeAssistant.configured(c))"Home Assistant connection" else "Connect Home Assistant")}
+                    }
                     val issues=remember(now){StudioChecks.issues(c,saved?:p)}
                     issues.forEach{Text(it,color=MaterialTheme.colorScheme.error)}
                     Text("Last update · "+stamp(last),style=MaterialTheme.typography.bodySmall)
