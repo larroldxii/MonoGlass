@@ -83,5 +83,18 @@ object StudioLibrary {
         Design("Home controls","Two configurable smart-home actions","Home",true){
             design("Home controls",listOf(layer("HA control",.04f,.12f,.44f,.76f,16,"light.example",option="Toggle light",align="Center").copy(label="Lights"),layer("HA control",.52f,.12f,.44f,.76f,16,"switch.example",option="Toggle switch",align="Center").copy(label="Switch")))
         }
-    ) + CollectionsGallery.items + MusicDeck.designs
+    ) + CollectionsGallery.items + MusicDeck.designs + listOf("Evening lights","Room overview").mapIndexed{i,name->
+        Design(name,"Fold layout · choose your devices in the editor","Home",false){
+            val tiles=if(i==0)listOf("Color" to "Light color","Dimmer" to "Brightness","Lights" to "Toggle light","Relax" to "Activate scene")
+                else listOf("Room" to "Temperature","Humidity" to "Humidity","Fan" to "Toggle switch","Light" to "Brightness")
+            val layers=tiles.mapIndexed{index,(label,option)->
+                val col=index%2
+                val row=index/2
+                layer("HA control",.04f+col*.47f,.05f+row*.46f,.45f,.44f,16,"",option=option,align="Center")
+                    .copy(label=label,wideBox=LayerBox(.024f+index*.241f,.09f,.229f,.82f))
+            }
+            design(name,layers).copy(wideAt=360,glassStyle="Gradient",highlight=30,innerShade=32,
+                gradientStart=if(i==0)"#4B2933" else "#163846",gradientEnd="#09090D",gradientAngle=120)
+        }
+    }
 }
