@@ -45,7 +45,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val source=p
     var wideEdit by rememberSaveable(source.id){mutableStateOf(source.wideAt>0 && previewSize=="Wide")}
     val wide=wideEdit && source.wideAt>0
-    val p=if(wide)StudioParts.swap(source) else source
+    val base=if(source.wideAt>0)StudioParts.freezePositions(source) else source
+    val p=if(wide)StudioParts.swap(base) else base
+    var details by rememberSaveable(source.id){mutableStateOf(false)}
+    val shown=StudioParts.visible(p,wide,details)
+    val visibleLayers by rememberUpdatedState(shown.layers.filterNot{it.hidden})
     val context=LocalContext.current;val store=remember{Store(context)};val haptic=LocalHapticFeedback.current
     var fullPreview by rememberSaveable(source.id){mutableStateOf(false)};var copiedStyle by remember{mutableStateOf<CanvasLayer?>(null)};var gestureTransform by remember{mutableStateOf(false)}
     var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
@@ -69,13 +73,21 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     var search by rememberSaveable{mutableStateOf("")}
     var divisions by rememberSaveable{mutableIntStateOf(50)}
     var snap by rememberSaveable{mutableStateOf(true)}
-    var history by remember(p.id,wide){mutableStateOf<List<Preset>>(emptyList())}
-    var redo by remember(p.id,wide){mutableStateOf<List<Preset>>(emptyList())}
+    var history by remember(p.id){mutableStateOf<List<Pair<Preset,Boolean>>>(emptyList())}
+    var redo by remember(p.id){mutableStateOf<List<Pair<Preset,Boolean>>>(emptyList())}
     var photoTarget by rememberSaveable{mutableStateOf<String?>(null)}
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState<(Preset)->Unit>({next->onChange(if(wide)StudioParts.swap(next) else next)})
     fun replace(layer:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==layer.id)layer.fitted()else it}))}
-    fun checkpoint(){history=(history+current).takeLast(40);redo=emptyList()}
+    val snapshot by rememberUpdatedState(source to wide)
+    fun checkpoint(){history=(history+snapshot).takeLast(40);redo=emptyList()}
+    fun restoreEditor(entry:Pair<Preset,Boolean>){
+        wideEdit=entry.second
+        if(entry.first.wideAt>0 && wide!=entry.second)onSize(if(entry.second)"Wide" else "Large")
+        onChange(entry.first)
+    }
+    fun undoEdit(){redo=(redo+snapshot).takeLast(40);restoreEditor(history.last());history=history.dropLast(1)}
+    fun redoEdit(){history=(history+snapshot).takeLast(40);restoreEditor(redo.last());redo=redo.dropLast(1)}
     fun edit(layer:CanvasLayer){checkpoint();replace(layer)}
     val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->assetNotice=if(granted)"Calendar connected" else "Calendar access denied";Weather.refreshAll(context)}
     val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){val layer=current.layers.find{it.id==photoTarget};if(layer!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(layer.copy(photo=it))}}}
@@ -124,8 +136,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     if(!compactTools)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         FilledTonalButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
         TextButton(onClick=onCompare,modifier=Modifier.testTag("edit_compare")){Text("Compare")}
-        TextButton(enabled=history.isNotEmpty(),onClick={redo=(redo+current).takeLast(40);changed(history.last());history=history.dropLast(1)}){Text("↶ Undo")}
-        TextButton(enabled=redo.isNotEmpty(),onClick={history=(history+current).takeLast(40);changed(redo.last());redo=redo.dropLast(1)}){Text("↷ Redo")}
+        TextButton(enabled=history.isNotEmpty(),onClick={undoEdit()}){Text("↶ Undo")}
+        TextButton(enabled=redo.isNotEmpty(),onClick={redoEdit()}){Text("↷ Redo")}
         TextButton(onClick={toolbarMore=!toolbarMore}){Text(if(toolbarMore)"Less" else "Tools")}
         if(toolbarMore){FilterChip(selected=multi,onClick={multi=!multi;if(!multi){val activeLayer=current.layers.find{it.id==selected};selection=if(activeLayer==null)emptySet() else if(activeLayer.group.isBlank())setOf(activeLayer.id)else current.layers.filter{it.group==activeLayer.group}.map{it.id}.toSet()}},label={Text("Multi")})
         FilterChip(selected=panMode,onClick={panMode=!panMode},label={Text("Pan")})
@@ -141,6 +153,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(source.wideAt>0){
             FilterChip(modifier=Modifier.testTag("layout_cover"),selected=!wide,onClick={wideEdit=false;onSize("Large")},label={Text("Cover")})
             FilterChip(modifier=Modifier.testTag("layout_unfolded"),selected=wide,onClick={wideEdit=true;onSize("Wide")},label={Text("Unfolded")})
+        }
+        if(p.layers.any{it.showWhen!="Always"||it.action=="Toggle details"}){
+            FilterChip(selected=details,onClick={details=!details},modifier=Modifier.testTag("details_preview"),label={Text(if(details)"Expanded" else "Collapsed")})
         }
         listOf("Small","Medium","Wide","Large","Custom").forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(when(sz){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";"Large"->"4×4";else->sz})})}
     }
@@ -165,10 +180,10 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         val cw=maxWidth;val ch=maxHeight;val d=LocalDensity.current
         val w=with(d){cw.toPx()}.coerceAtLeast(1f);val h=with(d){ch.toPx()}.coerceAtLeast(1f)
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
-        val b=remember(p,clock,w,h,animate){CanvasArt.render(context,p,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L)}
+        val b=remember(shown,clock,w,h,animate){CanvasArt.render(context,shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(p.layers.isEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Add a layer to start",color=MaterialTheme.colorScheme.secondary)}
-        p.layers.filterNot{it.hidden}.forEach{l->
+        visibleLayers.forEach{l->
             val isSelected=l.id in selection||selected==l.id
             Box(Modifier.offset(cw*l.x,ch*l.y).size(cw*l.width,ch*l.height)
                 .then(if(isSelected)Modifier.border(1.dp,Color(0xFF80ADFF))else Modifier)
@@ -186,7 +201,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                                 val ax=dx.coerceIn(-origins.minOf{it.x},1f-origins.maxOf{it.x+it.width})
                                 val ay=dy.coerceIn(-origins.minOf{it.y},1f-origins.maxOf{it.y+it.height})
                                 val left=origins.minOf{it.x};val right=origins.maxOf{it.x+it.width};val top=origins.minOf{it.y};val bottom=origins.maxOf{it.y+it.height}
-                                val others=current.layers.filter{it.id !in selection&&!it.hidden};val mx=if(snap)snapAxis(ax,left,right,divisions,others.flatMap{listOf(it.x,it.x+it.width/2,it.x+it.width)})else ax
+                                val others=visibleLayers.filter{it.id !in selection};val mx=if(snap)snapAxis(ax,left,right,divisions,others.flatMap{listOf(it.x,it.x+it.width/2,it.x+it.width)})else ax
                                 val my=if(snap)snapAxis(ay,top,bottom,divisions,others.flatMap{listOf(it.y,it.y+it.height/2,it.y+it.height)})else ay
                                 val moved=origins.associate{it.id to it.copy(x=it.x+mx.coerceIn(-left,1f-right),y=it.y+my.coerceIn(-top,1f-bottom)).fitted()}
                                 changed(current.copy(layers=current.layers.map{moved[it.id]?:it}))
@@ -200,24 +215,24 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                             var origin:CanvasLayer?=null;var dx=0f;var dy=0f
                             detectDragGestures(onDragStart={checkpoint();origin=current.layers.find{it.id==l.id};dx=0f;dy=0f;haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)}){change,delta->
                                 change.consume();val start=origin?:return@detectDragGestures
-                                if(!gestureTransform){dx+=delta.x/w;dy+=delta.y/h;replace(CanvasGeometry.resize(start,dx,dy,left,top,snap,divisions))}
+                                if(!gestureTransform){dx+=delta.x/w;dy+=delta.y/h;replace(CanvasGeometry.resize(start,dx,dy,left,top,snap,divisions,visibleLayers))}
                             }
                         },contentAlignment=Alignment.Center){Box(Modifier.size(10.dp).background(Color(0xFF80ADFF),RoundedCornerShape(3.dp)).border(1.dp,Color.White,RoundedCornerShape(3.dp)))}
                     }
                 }
             }
         }
-    if(guides)androidx.compose.foundation.Canvas(Modifier.matchParentSize()){
+    if(guides || (snap && selected!=null))androidx.compose.foundation.Canvas(Modifier.matchParentSize()){
         val col=Color(0xFF80ADFF).copy(alpha=.32f)
-        for(i in 1 until divisions){
+        if(guides)for(i in 1 until divisions){
             val x=size.width*i/divisions;val y=size.height*i/divisions
             val line=col.copy(alpha=if(i%5==0).20f else .08f)
             drawLine(line,Offset(x,0f),Offset(x,size.height),1f)
             drawLine(line,Offset(0f,y),Offset(size.width,y),1f)
         }
-        active?.let{a->
+        active?.takeIf{it in visibleLayers}?.let{a->
             val edge=Color(0xFF65DCCA)
-            val others=p.layers.filter{!it.hidden && it.id !in selection}
+            val others=visibleLayers.filter{it.id !in selection}
             for(x in listOf(a.x,a.x+a.width/2,a.x+a.width)){
                 if(others.any{b->listOf(b.x,b.x+b.width/2,b.x+b.width).any{kotlin.math.abs(it-x)<.001f}})
                     drawLine(edge,Offset(size.width*x,0f),Offset(size.width*x,size.height),2f)
@@ -304,6 +319,30 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
             OutlinedButton(onClick={styleOpen=true;geometryOpen=false},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=4.dp)){Text("Style")}
             OutlinedButton(onClick={geometryOpen=true;styleOpen=false},modifier=Modifier.weight(1f).testTag("layer_position"),contentPadding=PaddingValues(horizontal=4.dp)){Text("Position")}
+        }
+        if(!geometryOpen && !styleOpen){
+            if(p.wideAt>0){
+                Text("Show on",fontSize=12.sp)
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    listOf("Both","Cover","Unfolded").forEach{screen->
+                        FilterChip(selected=active.displayOn==screen,enabled=!active.locked,onClick={
+                            edit(active.copy(displayOn=screen))
+                            if(screen!="Both"){wideEdit=screen=="Unfolded";onSize(if(wideEdit)"Wide" else "Large")}
+                        },label={Text(screen)},modifier=Modifier.testTag("show_on_"+screen))
+                    }
+                }
+            }
+            if(active.action!="Toggle details"){
+                Text("Show when",fontSize=12.sp)
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    listOf("Always","Collapsed","Expanded").forEach{state->
+                        FilterChip(selected=active.showWhen==state,enabled=!active.locked,onClick={
+                            edit(active.copy(showWhen=state))
+                            if(state!="Always")details=state=="Expanded"
+                        },label={Text(state)},modifier=Modifier.testTag("show_when_"+state))
+                    }
+                }
+            }
         }
         if(geometryOpen){
         Text("Nudge · 0.5% per tap",fontSize=12.sp)
@@ -444,25 +483,36 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
         if(active.kind !in listOf("Checklist","Switch"))TextButton(onClick={actionOpen=!actionOpen}){Text(if(actionOpen)"▾ Tap action" else "› Tap action")}
         if(actionOpen && active.kind !in listOf("Checklist","Switch")){
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){CanvasLayer.actions.filter{it!="Home Assistant"||active.kind=="HA control"}.forEach{a->FilterChip(selected=active.action==a,onClick={edit(active.copy(action=a,value=if(active.kind=="Button"&&active.value==active.action)a else active.value))},label={Text(a)})}}
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){CanvasLayer.actions.filter{it!="Home Assistant"||active.kind=="HA control"}.forEach{a->FilterChip(selected=active.action==a,onClick={edit(active.copy(action=a,showWhen=if(a=="Toggle details")"Always" else active.showWhen,value=if(active.kind=="Button"&&active.value==active.action)a else active.value))},label={Text(a)})}}
         if(active.kind=="App shortcut"||active.action=="Open app")OutlinedButton(onClick={search="";choosingApp=true},modifier=Modifier.fillMaxWidth()){Text(if(active.app.isBlank())"Choose app" else active.app)}
         if(active.kind!="Settings shortcut"&&active.action=="Open settings")Row(Modifier.horizontalScroll(rememberScrollState())){UtilityElements.shortcuts.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o)})}}
         if(active.action=="Open URL")OutlinedTextField(active.url,{replace(active.copy(url=it.take(1000)))},label={Text("https:// URL")},singleLine=true,modifier=Modifier.fillMaxWidth())
         }
     }
     if(tab=="Widget"){
+        if(p.layers.none{it.action=="Toggle details"}){
+            OutlinedButton(enabled=p.layers.size<24,onClick={
+                val toggle=CanvasLayer.create("Button").copy(value="Details ↕",action="Toggle details",y=.78f,height=.2f)
+                checkpoint()
+                changed(current.copy(layers=current.layers+toggle))
+                selected=toggle.id
+                selection=setOf(toggle.id)
+            },modifier=Modifier.testTag("add_details")){Text("+ Details button")}
+        }
+        Text("Use Show when in layer properties to swap controls. Tap Details in Preview or on the home screen.",fontSize=12.sp)
         Row(verticalAlignment=Alignment.CenterVertically){
             Text("Separate Fold layouts",Modifier.weight(1f))
             Switch(source.wideAt>0,{enabled->
+                checkpoint()
                 wideEdit=false
-                onChange(source.copy(wideAt=if(enabled)360 else 0))
+                onChange(if(enabled)StudioParts.freezePositions(source.copy(wideAt=360)) else source.copy(wideAt=0))
             },modifier=Modifier.testTag("fold_layouts"))
         }
         if(source.wideAt>0){
             Text("Edit Cover and Unfolded above. Positions and sizes are separate. Content stays shared.",fontSize=12.sp)
             Text("Android selects the layout by widget width. Make the unfolded widget wider than the cover widget.",fontSize=12.sp)
-            LayerSlider("Unfolded from · dp",source.wideAt,160..640,true,{onChange(source.copy(wideAt=it))},{})
-            TextButton(onClick={onChange(source.copy(layers=source.layers.map{it.copy(wideBox=null)}))}){Text("Copy cover positions to unfolded")}
+            LayerSlider("Unfolded from · dp",source.wideAt,160..640,true,{onChange(source.copy(wideAt=it))},{checkpoint()})
+            TextButton(onClick={checkpoint();onChange(StudioParts.freezePositions(source.copy(layers=source.layers.map{it.copy(wideBox=null)})))}){Text("Copy cover positions to unfolded")}
         }
         Row(Modifier.fillMaxWidth()){
             TextButton(onClick={checkpoint();changed(QuickStyles.apply(current,"Transparent").copy(borderWidth=0))}){Text("Transparent")}
@@ -527,7 +577,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             if(compactTools){
                 TextButton(enabled=p.layers.size<24,onClick={elementSearch="";adding=true}){Text("+ Add element")}
                 TextButton(onClick={fullPreview=true}){Text("View")}
-                TextButton(enabled=history.isNotEmpty(),onClick={redo=(redo+current).takeLast(40);changed(history.last());history=history.dropLast(1)}){Text("Undo")}
+                TextButton(enabled=history.isNotEmpty(),onClick={undoEdit()}){Text("Undo")}
             }else{
                 TextButton(onClick={tab="Layers"}){Text("Order")}
                 TextButton(onClick={tab="Properties";styleOpen=true}){Text("Style tools")}
