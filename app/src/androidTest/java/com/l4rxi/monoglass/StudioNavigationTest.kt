@@ -239,6 +239,7 @@ class StudioNavigationTest {
         compose.onNodeWithTag("category_Favorites").performScrollTo().performClick()
         fun verifyFavorites() {
             compose.waitForIdle()
+            compose.onNodeWithTag("category_Favorites").assertIsSelected()
             val starred=StudioPreferences(compose.activity).favorites
             check("Time / mono" in starred) { "Favorite was not saved" }
             StudioLibrary.designs.forEach { design ->
