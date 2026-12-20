@@ -56,10 +56,13 @@ internal object MusicDeck {
     }
 }
 
-@Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,edit:(Preset,String)->Unit){
+@Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,startWide:Boolean,edit:(Preset,String)->Unit){
     val c=LocalContext.current
-    val p=remember(design.title){design.build()}
-    var wide by rememberSaveable(design.title){mutableStateOf(design.wide)}
+    val base=remember(design.title){design.build()}
+    var styleKey by rememberSaveable(design.title){mutableStateOf(GalleryLook.original.joinToString(","))}
+    val style=GalleryLook.decode(styleKey)?:GalleryLook.original
+    val p=remember(base,styleKey){GalleryLook.apply(base,style)}
+    var wide by rememberSaveable(design.title){mutableStateOf(if(base.wideAt>0)startWide else design.wide)}
     val size=if(wide)"Wide" else "Large"
     val active=foregroundPreview()
     val spin=p.layers.any{it.spin}
@@ -79,6 +82,8 @@ internal object MusicDeck {
                         CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=ms)
                     }
                     Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=400.dp),contentScale=ContentScale.Fit)
+                    LookPanel(design,style){styleKey=it.joinToString(",")}
+                    LockPreview(p)
                     Text(p.layers.map{it.kind}.distinct().joinToString("  ·  "))
                     if(p.wideAt>0)Text("Changes layout at "+p.wideAt+" dp of widget width.")
                     if(WidgetHealth.media(p))Text("Allow notification access for music and start playback.")

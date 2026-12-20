@@ -29,7 +29,7 @@ internal object DesignSets{
             val original=before.layers.find{it.id==l.id && it.kind==l.kind}
             val now=installed.layers.find{it.id==l.id && it.kind==l.kind}
             if(l.kind in listOf("Checklist","Switch") && l.value==original?.value && now!=null)
-                l.copy(value=now.value) else l
+                l.copy(value=now.value,habitDay=now.habitDay) else l
         })
     }
 }

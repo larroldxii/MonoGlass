@@ -68,7 +68,7 @@ internal object StackEngine {
         val design=if(i==0)p else p.copy(layers=p.layers.map{l->
             if(l.kind!="Switch" && l.kind!="Checklist")l else {
                 val value=sp.getString(p.id+"/"+l.id+"/"+l.value.hashCode(),null)
-                if(value==null)l else l.copy(value=value)
+                if(value==null)l else l.copy(value=value,habitDay=if(l.daily())sp.getString("day/"+p.id+"/"+l.id,"").orEmpty() else l.habitDay)
             }
         })
         return Page(design,i,pages.size,kit.indicator)
@@ -77,7 +77,8 @@ internal object StackEngine {
         val original=Store(c).presets().firstOrNull{it.id==before.id}?:return
         val editor=prefs(c,id).edit()
         after.layers.zip(before.layers).forEach{(a,b)->
-            if(a.value!=b.value)original.layers.find{it.id==a.id}?.let{editor.putString(original.id+"/"+it.id+"/"+it.value.hashCode(),a.value)}
+            if(a.daily() && a.habitDay!=b.habitDay)editor.putString("day/"+original.id+"/"+a.id,a.habitDay)
+            if(a.value!=b.value || a.habitDay!=b.habitDay)original.layers.find{it.id==a.id}?.let{editor.putString(original.id+"/"+it.id+"/"+it.value.hashCode(),a.value)}
         }
         editor.apply()
     }

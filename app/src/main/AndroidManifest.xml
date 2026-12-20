@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+    <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><package android:name="com.samsung.systemui.lockstar"/></queries>
     <application android:theme="@style/AppTheme" android:label="MonoGlass" android:icon="@drawable/logo" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
@@ -17,6 +17,10 @@
         <activity android:name=".WidgetEditorActivity" android:exported="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:taskAffinity="com.l4rxi.monoglass.widgetEditor" android:excludeFromRecents="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter></activity>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.designs" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths"/></provider>
         <activity android:name=".HomeAssistantActivity" android:exported="false"/>
+        <receiver android:name=".QuietWidget" android:label="MonoGlass Quiet" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quiet_widget"/>
+        </receiver>
         <receiver android:name=".GlassWidget" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/glass_widget"/>

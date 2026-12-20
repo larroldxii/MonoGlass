@@ -608,7 +608,12 @@ class StudioNavigationTest {
         val field=compose.onNodeWithTag("preset_name")
         field.performScrollTo().performTextReplacement("Temporary")
         field.assert(hasText("Temporary"))
-        compose.onNodeWithText("Revert edits").assertIsEnabled().performClick()
+        // Wait for the IME to finish moving the bottom toolbar before injecting a touch.
+        val revert=compose.onNodeWithText("Revert edits").assertIsEnabled()
+        val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.waitForIdle(500,5000)
+        compose.waitForIdle()
+        revert.performScrollTo().assertIsDisplayed().performTouchInput{click()}
         compose.waitUntil(timeoutMillis=5000){
             compose.onAllNodes(hasTestTag("preset_name") and hasText("Black clock")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -631,6 +636,48 @@ class StudioNavigationTest {
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
+    @Test fun newGalleryStylesAndHabitRollover(){
+        val designs=DesignLibrary.designs
+        check(designs.size==60 && designs.groupBy{it.category}.size==10)
+        check(designs.groupBy{it.category}.values.all{it.size==6})
+        check(GalleryLook.colors.distinct().size==30 && GalleryLook.gradients.size==15 && GalleryLook.finishes.size==10)
+        for((i,d) in designs.withIndex()){
+            val p=Preset.parse(d.build().json())
+            check(p.wideAt==360 && p.layers.size in 1..24 && p.layers.all{it.wideBox!=null})
+            val styled=GalleryLook.apply(p,listOf(i%4,i%30,i%15,i%10,77))
+            check(styled.opacity==77 && styled.layers.map{it.id}==p.layers.map{it.id})
+            for(width in listOf(260,440)){
+                val layout=StudioParts.forWidth(styled,width)
+                check(layout.layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+            }
+            val safe=QuietWidget.safe(p)
+            check(safe.layers.isEmpty() && safe.apps.isEmpty() && safe.photo.isEmpty() && safe.kit.pages.isEmpty())
+        }
+        val habit=designs.single{it.title=="Habit"}.build()
+        val l=habit.layers.single{it.daily()}
+        val tapped=checkNotNull(WidgetInteraction.applyTap(habit,"task:"+l.id+":0"))
+        val today=Preset.parse(tapped.json()).layers.single{it.daily()}
+        check(today.today().value.startsWith("[x]") && today.today("2099-03-02").value.startsWith("[ ]"))
+        check(WidgetHealth.periodic(habit))
+        compose.activityRule.scenario.onActivity{c->
+            val host=android.appwidget.AppWidgetHostView(c)
+            val view=QuietWidget.views(c,QuietWidget.safe(habit),200,100,"Center","Battery").apply(c,host)
+            check(!view.hasOnClickListeners() && view.findViewById<android.widget.TextView>(R.id.quiet_power).visibility==android.view.View.VISIBLE)
+        }
+    }
+    @Test fun openFoldDesignAndQuietPreview(){
+        navigate("Gallery")
+        compose.onNodeWithTag("gallery_Unfolded").performScrollTo().performClick()
+        compose.onNodeWithTag("category_Fold Exclusive").performScrollTo().performClick()
+        compose.onNodeWithTag("detail_Dual Panel").performScrollTo().performClick()
+        waitForTag("gallery_style")
+        compose.onNodeWithTag("gallery_style").performScrollTo().performClick()
+        compose.onNodeWithText("Randomize").performScrollTo().performClick()
+        compose.onNodeWithTag("quiet_preview").performScrollTo().performClick()
+        compose.onNodeWithTag("save_quiet").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Back").performClick()
+    }
+
     @Test fun renderAllGalleryDesignsInsideWidgetHost(){
         compose.activityRule.scenario.onActivity{c->
             val host=android.appwidget.AppWidgetHostView(c)

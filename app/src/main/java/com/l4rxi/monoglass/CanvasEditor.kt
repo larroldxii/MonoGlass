@@ -677,6 +677,8 @@ private fun snapAxis(delta:Float,start:Float,end:Float,divisions:Int,nearby:List
 }
 
 @Composable internal fun TaskFields(layer:CanvasLayer,update:(CanvasLayer)->Unit){
+    val layer=layer.today()
+    FilterChip(selected=layer.daily(),onClick={update(layer.copy(option=if(layer.daily())"" else "Daily habit",habitDay=java.time.LocalDate.now().toString()))},label={Text("Reset daily")})
     val rows=UtilityElements.tasks(layer.value)
     OutlinedTextField(layer.value,{raw->
         val budget=UtilityElements.tasks(raw).count{it.startsWith("[ ] ")||UtilityElements.checked(it)}*4

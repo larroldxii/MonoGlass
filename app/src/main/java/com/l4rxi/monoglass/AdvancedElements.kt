@@ -42,6 +42,22 @@ object AdvancedElements {
     fun calendar(c:Canvas,r:RectF,l:CanvasLayer,color:Int,face:Typeface){
         val today=LocalDate.now();val first=today.withDayOfMonth(1);val offset=first.dayOfWeek.value%7
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color;textAlign=Paint.Align.CENTER;typeface=face}
+        if(l.option=="Week"){
+            val cell=r.width()/7
+            paint.textSize=min(cell*.43f,r.height()*.26f)
+            repeat(7){n->
+                val day=today.plusDays(n.toLong())
+                val x=r.left+(n+.5f)*cell
+                if(n==0){
+                    paint.alpha=l.opacity*65/100
+                    c.drawCircle(x,r.top+r.height()*.7f,min(cell*.47f,r.height()*.27f),paint)
+                    paint.color=color
+                }
+                c.drawText(day.dayOfWeek.getDisplayName(TextStyle.NARROW,Locale.getDefault()),x,r.top+r.height()*.34f,paint)
+                c.drawText(day.dayOfMonth.toString(),x,r.top+r.height()*.7f-(paint.ascent()+paint.descent())/2,paint)
+            }
+            return
+        }
         val header=r.height()*.15f;val cellW=r.width()/7;val cellH=(r.height()-header)/7
         paint.textSize=min(header*.72f,r.width()/10);c.drawText(today.month.getDisplayName(TextStyle.FULL,Locale.getDefault())+" "+today.year,r.centerX(),r.top+header*.78f,paint)
         paint.textSize=min(cellH*.55f,cellW*.52f)
