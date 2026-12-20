@@ -36,8 +36,8 @@ internal object GalleryLook {
         }
         p=when(s[0]){
             1->QuickStyles.apply(p,"Black glass")
-            2->QuickStyles.apply(p,"Solid black")
-            3->QuickStyles.apply(p,"Solid black").copy(borderWidth=0)
+            2->BlackSeries.finish(p,"Matte")
+            3->BlackSeries.finish(p,"OLED")
             else->p
         }
         if(s[1]>=0)p=QuickStyles.color(p,colors[s[1]]).copy(glowColor=colors[s[1]])

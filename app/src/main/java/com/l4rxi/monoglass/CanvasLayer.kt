@@ -75,13 +75,20 @@ object CanvasArt {
     private fun native(l:CanvasLayer)=l.kind in listOf("Clock","Date","Analog clock","World clock")
     fun rect(l:CanvasLayer,w:Float,h:Float)=RectF(l.x*w,l.y*h,(l.x+l.width)*w,(l.y+l.height)*h)
     private fun tint(l:CanvasLayer):Int {val c=Color.parseColor(l.color);return Color.argb(l.opacity*255/100,Color.red(c),Color.green(c),Color.blue(c))}
-    private fun face(ctx:Context,l:CanvasLayer):Typeface { val imported=if(l.fontFile.isNotEmpty())runCatching{faces.get(l.fontFile)?:Typeface.createFromFile(File(ctx.filesDir,l.fontFile)).also{faces.put(l.fontFile,it)}}.getOrNull()else null; val base=imported?:Typeface.create(when(l.font){"Serif"->"serif";"Mono"->"monospace";"Condensed"->"sans-serif-condensed";else->"sans-serif"},Typeface.NORMAL)
+    private fun face(ctx:Context,l:CanvasLayer):Typeface {
+        if(l.kind=="Clock")when(l.option){
+            "Matrix"->return ctx.resources.getFont(R.font.mg_matrix)
+            "Segments"->return ctx.resources.getFont(R.font.mg_segments)
+        }
+        val imported=if(l.fontFile.isNotEmpty())runCatching{faces.get(l.fontFile)?:Typeface.createFromFile(File(ctx.filesDir,l.fontFile)).also{faces.put(l.fontFile,it)}}.getOrNull()else null; val base=imported?:Typeface.create(when(l.font){"Serif"->"serif";"Mono"->"monospace";"Condensed"->"sans-serif-condensed";else->"sans-serif"},Typeface.NORMAL)
         val weight=if(l.weight==0) (if(l.bold)700 else 400) else l.weight
         return if(android.os.Build.VERSION.SDK_INT>=28)Typeface.create(base,weight,false)
             else Typeface.create(base,if(weight>=600)Typeface.BOLD else Typeface.NORMAL)
     }
     private fun text(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String) {
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);typeface=face(ctx,l);textSize=l.size*scale;textAlign=when(l.align){"Left"->Paint.Align.LEFT;"Right"->Paint.Align.RIGHT;else->Paint.Align.CENTER}}
+        if(l.kind=="Clock" && l.option in listOf("Matrix","Segments"))
+            paint.textSize=minOf(paint.textSize,((r.width()-5*scale)/2.7f).coerceAtLeast(1f))
         paint.letterSpacing=l.tracking/100f
         paint.textSize=minOf(paint.textSize,r.height()*.76f)
         val x=when(l.align){"Left"->r.left+2*scale;"Right"->r.right-2*scale;else->r.centerX()}
@@ -206,6 +213,7 @@ object CanvasArt {
                     }
                 }
                 "Clock"->if(!nativeClock)text(ctx,c,r,l,scale,when(l.option){
+                    "Matrix","Segments"->java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(now)
                     "Hours"->java.text.SimpleDateFormat("HH",java.util.Locale.getDefault()).format(now)
                     "Minutes"->java.text.SimpleDateFormat("mm",java.util.Locale.getDefault()).format(now)
                     else->android.text.format.DateFormat.getTimeFormat(ctx).format(now)
@@ -233,7 +241,10 @@ object CanvasArt {
         p.layers.filterNot{it.hidden}.forEach{l->
             val r=rect(l,wp,hp);val clock=l.kind in listOf("Clock","Date","World clock");val analog=l.kind=="Analog clock"
             if(previewOnly && !clock && !analog)return@forEach
-            val child=RemoteViews(ctx.packageName,when{clock->R.layout.custom_clock;analog->R.layout.custom_analog;else->R.layout.custom_hit})
+            val child=RemoteViews(ctx.packageName,when{
+                l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
+                l.kind=="Clock" && l.option=="Segments"->R.layout.clock_segments
+                clock->R.layout.custom_clock;analog->R.layout.custom_analog;else->R.layout.custom_hit})
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
             child.setViewPadding(bounds,r.left.roundToInt(),r.top.roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
             if(l.kind=="Checklist"){
@@ -256,8 +267,8 @@ object CanvasArt {
             }
             if(clock){
                 child.setTextColor(target,tint(l));val chars=if(l.kind=="Date")12f else if(l.option in listOf("Hours","Minutes"))2f else 5f
-                if(l.kind=="Clock" && l.option in listOf("Hours","Minutes")){
-                    val format=if(l.option=="Hours")"HH" else "mm"
+                if(l.kind=="Clock" && l.option in listOf("Hours","Minutes","Matrix","Segments")){
+                    val format=when(l.option){"Hours"->"HH";"Minutes"->"mm";else->"HH:mm"}
                     child.setCharSequence(target,"setFormat12Hour",format)
                     child.setCharSequence(target,"setFormat24Hour",format)
                 }
