@@ -28,6 +28,10 @@ data class Kit(val pages:List<String> = emptyList(),val mode:String="Tap",val mi
 internal object StackEngine {
     data class Page(val design:Preset,val index:Int,val total:Int,val indicator:String)
     private fun prefs(c:Context,id:Int)=c.getSharedPreferences("stack_"+id,Context.MODE_PRIVATE)
+    fun expanded(c:Context,id:Int,p:Preset)=prefs(c,id).getBoolean("details:"+p.id,false)
+    fun toggleDetails(c:Context,id:Int,p:Preset){
+        prefs(c,id).edit().putBoolean("details:"+p.id,!expanded(c,id,p)).apply()
+    }
     fun clear(c:Context,id:Int){prefs(c,id).edit().clear().apply()}
     fun index(kit:Kit,count:Int,now:Long,last:Long,manual:Int,hour:Int,playing:Boolean,battery:Int):Int{
         if(count<=1)return 0
@@ -43,7 +47,7 @@ internal object StackEngine {
         }
     }
     fun allowed(p:Preset)=p.layers.none{it.kind=="HA control"}
-    fun resolve(c:Context,id:Int,root:Preset,advance:Boolean=false):Page{
+    fun resolve(c:Context,id:Int,root:Preset,advance:Boolean=false,previous:Boolean=false):Page{
         val kit=root.kit
         if(kit.pages.isEmpty())return Page(root,0,1,kit.indicator)
         val saved=Store(c).presets().associateBy{it.id}
@@ -57,8 +61,8 @@ internal object StackEngine {
         var i=index(kit,pages.size,now,last,manual,java.time.LocalTime.now().hour,
             kit.mode=="Playing" && Music.controller(c)?.playbackState?.state==PlaybackState.STATE_PLAYING,
             if(kit.mode=="Low battery")AdvancedElements.battery(c)?:100 else 100)
-        if(advance)i=(i+1)%pages.size
-        if(advance || !same)sp.edit().putString("key",key).putLong("last",if(advance)now else last).putInt("manual",i).apply()
+        if(previous)i=(i+pages.size-1)%pages.size else if(advance)i=(i+1)%pages.size
+        if(advance || previous || !same)sp.edit().putString("key",key).putLong("last",if(advance || previous)now else last).putInt("manual",i).apply()
         val p=pages[i]
         val design=if(i==0)p else p.copy(layers=p.layers.map{l->
             if(l.kind!="Switch" && l.kind!="Checklist")l else {
@@ -86,6 +90,8 @@ internal object StackEngine {
                 "Names"->page.design.name
                 else->(0 until page.total).joinToString("  "){if(it==page.index)"●" else "○"}
             }
+            setContentDescription(R.id.stack_previous,"Previous widget")
+            setOnClickPendingIntent(R.id.stack_previous,WidgetActions.pending(c,id,"stackPrevious"))
             setTextViewText(R.id.stack_next,label+"    ›")
             setContentDescription(R.id.stack_next,"Page ${page.index+1} of ${page.total}. Next widget")
             setOnClickPendingIntent(R.id.stack_next,WidgetActions.pending(c,id,"stackNext"))
