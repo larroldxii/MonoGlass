@@ -112,7 +112,7 @@ class StudioNavigationTest {
         navigate("Library")
         compose.onNodeWithTag("library_page",useUnmergedTree=true).assertIsDisplayed()
         navigate("Gallery")
-        compose.onNodeWithText("Make it yours").assertIsDisplayed()
+        compose.onNodeWithText("Widget gallery").assertIsDisplayed()
     }
 
     @Test fun settingsOpensFromClockEditorAndSurvivesRecreation() {
@@ -134,7 +134,7 @@ class StudioNavigationTest {
         navigate("Settings")
         assertSettings()
         navigate("Gallery")
-        compose.onNodeWithText("Make it yours").assertIsDisplayed()
+        compose.onNodeWithText("Widget gallery").assertIsDisplayed()
     }
 
     @Test fun draftNameSurvivesActivityRecreation(){
@@ -502,5 +502,63 @@ class StudioNavigationTest {
         compose.onNodeWithText("Layers").performScrollTo().performClick()
         waitForTag("layer_order_0")
         top.assert(hasAnyDescendant(hasText("Shape")))
+    }
+
+    @Test fun formulasAndStackRules(){
+        val vars=mapOf("battery" to 32.0)
+        check(Expressions.eval("(battery + 8) / 2",vars)==20.0)
+        check(Expressions.eval("battery >= 50",vars)==0.0)
+        check(Expressions.eval("battery / 0",vars)==null)
+        check(Expressions.eval("unknown",vars)==null)
+        check(Expressions.format("{battery:1}% {network}",vars,mapOf("network" to "Wi-Fi"))=="32.0% Wi-Fi")
+        val p=Preset(type="Custom",kit=Kit(vars="limit=20+5"),layers=listOf(
+            CanvasLayer.create("Shape").copy(width=.8f,meter="limit"),
+            CanvasLayer.create("Text").copy(condition="limit < 5",value="{limit}")))
+        val live=Expressions.resolve(compose.activity,Preset.parse(p.json()))
+        check(live.layers.last().hidden && live.layers.last().value=="25" && live.layers.first().width==.2f)
+        fun page(mode:String)=StackEngine.index(Kit(mode=mode,minutes=15),3,1800000,0,0,23,true,15)
+        check(page("Interval")==2 && page("Playing")==1 && page("Day / night")==1 && page("Low battery")==1)
+        check(StackEngine.index(Kit(mode="Interval"),3,5000,4000,2,10,false,80)==2)
+    }
+    @Test fun packRemapsPagesAndBacksUpHistory(){
+        val c=compose.activity.applicationContext
+        val a=MusicDeck.designs.first().build()
+        val b=StudioLibrary.designs.first().build().copy(kit=Kit(pages=listOf(a.id)))
+        val file=java.io.File.createTempFile("roundtrip",".zip",c.cacheDir)
+        try{
+            file.outputStream().use{StudioArchive.write(c,it,listOf(a,b),previews=true)}
+            java.util.zip.ZipFile(file).use{check(it.getEntry("previews/0.png")!=null)}
+            val loaded=StudioArchive.read(c,android.net.Uri.fromFile(file)).presets
+            check(loaded.first().id!=a.id && loaded.last().kit.pages.single()==loaded.first().id)
+        }finally{file.delete()}
+    }
+    @Test fun renderAllGalleryDesignsInsideWidgetHost(){
+        compose.activityRule.scenario.onActivity{c->
+            val host=android.appwidget.AppWidgetHostView(c)
+            StudioLibrary.designs.forEach{design->
+                val p=design.build()
+                for(width in listOf(240,440)){
+                    val body=GlassWidget.views(c,-1,p,width,220)
+                    val view=body.apply(c,host)
+                    check(view!=null)
+                    val stack=StackEngine.wrap(c,12345,StackEngine.Page(p,0,2,"Numbers"),body)
+                    val next=stack.apply(c,host).findViewById<android.widget.TextView>(R.id.stack_next)
+                    check(next.hasOnClickListeners() && next.text.toString().contains("1 / 2"))
+                }
+            }
+        }
+    }
+    @Test fun templateDetailsAndMusicEditor(){
+        navigate("Gallery")
+        compose.onNodeWithTag("category_Hi-Fi").performScrollTo().performClick()
+        compose.onNodeWithTag("detail_Turntable").performScrollTo().performClick()
+        waitForTag("template_detail")
+        compose.onNodeWithTag("template_detail").assert(hasText("Turntable"))
+        compose.onNodeWithText("Use design").performClick()
+        waitForTag("header_settings")
+        compose.onNodeWithText("Advanced").performClick()
+        compose.onNodeWithText("Background").performScrollTo().performClick()
+        compose.onNodeWithTag("stack_controls").performScrollTo().performClick()
+        compose.onNodeWithText("Interval").performScrollTo().assertExists()
     }
 }
