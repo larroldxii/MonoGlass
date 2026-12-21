@@ -1,5 +1,7 @@
 package com.l4rxi.monoglass
 
+import androidx.compose.runtime.key
+
 import android.app.Activity
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -83,10 +85,12 @@ open class MainActivity:ComponentActivity(){
         var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by rememberSaveable{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")};val scope=rememberCoroutineScope();var busy by remember{mutableStateOf(false)};var folderFilter by rememberSaveable{mutableStateOf<String?>(null)};var folderTarget by remember{mutableStateOf<Preset?>(null)};var folderName by remember{mutableStateOf("")};var galleryCategory by rememberSaveable{mutableStateOf("All")};var libraryTab by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(intent.getStringExtra("studio_destination")?.takeIf{it in listOf("Gallery","Library","Create")}?: "Gallery")}
         var advancedMode by rememberSaveable { mutableStateOf(draft.type == "Custom" && draft.layers.isEmpty()) }
         var simpleMore by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(false)};var helpAdd by rememberSaveable{mutableStateOf(false)};var leaveEditor by remember{mutableStateOf(false)};var leaveDestination by rememberSaveable{mutableStateOf("Gallery")};var settingsOpen by rememberSaveable{mutableStateOf(this is StudioSettingsActivity)};var cardMenu by remember{mutableStateOf<String?>(null)};var gallerySearch by rememberSaveable{mutableStateOf("")};var tutorial by remember{mutableStateOf(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID&&this !is StudioSettingsActivity&&!store.hasSeenTutorial())};var diagnostics by remember{mutableStateOf(false)};var choosePreset by remember{mutableStateOf(configuring&&store.pendingForNew(widgetId)==null&&saved.isNotEmpty())};val displayWidth=LocalConfiguration.current.screenWidthDp;val columns=StudioLayout.columns(displayWidth);val editorStates=rememberSaveableStateHolder()
+        var libraryQuery by rememberSaveable { mutableStateOf("") }
+        var librarySort by rememberSaveable { mutableStateOf("Recent") }
         val initialPendingToken by rememberSaveable(widgetId){mutableStateOf(store.pendingToken())}
         val initialPendingId by rememberSaveable(widgetId){mutableStateOf(if(configuring)store.pendingForNew(widgetId)?.id else null)}
         var healthOpen by rememberSaveable{mutableStateOf(false)}
-        val history=remember(draft.id,screen){editorSession.historyFor(draft,screen=="editor")}
+        val history=remember(draft.id,screen,widgetId){editorSession.historyFor(draft,screen=="editor",if(widgetId<=0)this@MainActivity else null)}
         var comparing by rememberSaveable(draft.id,screen){mutableStateOf(false)}
         var drafts by remember { mutableStateOf(store.drafts()) }
         fun openDesign(preset: Preset, size: String = "Medium") {
@@ -100,6 +104,7 @@ open class MainActivity:ComponentActivity(){
             screen = "editor"
         }
         fun discardDraft(id: String) {
+            getSharedPreferences("undo_history",0).edit().remove(id).apply()
             store.discardDraft(id)
             drafts = store.drafts()
         }
@@ -111,6 +116,7 @@ open class MainActivity:ComponentActivity(){
         val editTools:@Composable ()->Unit = { EditTools(history,draft,{draft=it},{comparing=true}) }
         fun persistDraft(){
             if(screen=="editor"&&widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID){
+                history.persist(this@MainActivity,draft)
                 if (store.presets().any { it == draft }) store.discardDraft(draft.id)
                 else store.saveDraft(WidgetDraft(draft, previewSize, advancedMode))
             }
@@ -130,7 +136,7 @@ open class MainActivity:ComponentActivity(){
         }
         fun save(){
             if(!configuring && widgetId>0)draft=DesignSets.reconcile(history.original,draft,store.widget(widgetId))
-            store.save(draft);preferences.record(draft.id);if(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID)discardDraft(draft.id);saved=store.presets(); if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){val previous=store.widget(widgetId)
+            store.save(draft);preferences.record(draft.id);if(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID)store.discardDraft(draft.id);saved=store.presets(); if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){val previous=store.widget(widgetId)
                 val rendered=runCatching{
                     check(AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider==ComponentName(this,GlassWidget::class.java))
                     store.bind(widgetId,draft)
@@ -141,7 +147,7 @@ open class MainActivity:ComponentActivity(){
                     StudioDiagnostics.record(this,"Apply failed",rendered.exceptionOrNull());notice="Could not update this widget. Try Apply again or check widget placement diagnostics in Settings.";Toast.makeText(this,notice,Toast.LENGTH_LONG).show();return};StudioDiagnostics.record(this,"Widget update submitted");if(configuring && initialPendingId!=null && initialPendingId==store.pending()?.id && initialPendingToken==store.pendingToken())store.clearPending();Weather.schedule(this);if(HomeAssistant.needsRefresh(SmartRules.effective(this,draft)))Weather.refreshOne(this,widgetId);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
         fun pin(){
             if(configuring||widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){save();return}
-            store.save(draft);preferences.record(draft.id);discardDraft(draft.id);saved=store.presets();val token=UUID.randomUUID().toString();store.setPending(draft,token)
+            store.save(draft);preferences.record(draft.id);store.discardDraft(draft.id);saved=store.presets();val token=UUID.randomUUID().toString();store.setPending(draft,token)
             val m=AppWidgetManager.getInstance(this)
             if(!runCatching{m.isRequestPinAppWidgetSupported}.getOrDefault(false)){store.setPending(draft);StudioDiagnostics.record(this,"Launcher does not support pinning");notice="Your launcher requires manual widget placement.";helpAdd=true;return}
             val i=Intent(this,WidgetActions::class.java).putExtra("action","pin").putExtra("preset",draft.id).putExtra("token",token).setData(Uri.parse("monoglass://pin/$token"))
@@ -192,7 +198,7 @@ open class MainActivity:ComponentActivity(){
         val packExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
             if(uri!=null&&!busy){
                 busy=true
-                val items=saved.filter{packFolder==null||it.folder==packFolder}
+                val items=libraryResults(saved,packFolder,libraryQuery,librarySort)
                 scope.launch{
                     val result=runCatching{withContext(Dispatchers.IO){
                         val ids=items.map{it.id}.toSet()
@@ -209,7 +215,47 @@ open class MainActivity:ComponentActivity(){
             confirmButton={TextButton(onClick={confirmPack=false;packFolder=folderFilter;packExport.launch("MonoGlass-pack.zip")}){Text("Export")}},
             dismissButton={TextButton(onClick={confirmPack=false}){Text("Cancel")}})
         val archiveExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->if(uri!=null&&!busy){busy=true;scope.launch{val result=runCatching{withContext(Dispatchers.IO){StudioArchive.write(this@MainActivity,uri,StudioArchive.all(this@MainActivity),theme)}};busy=false;notice=if(result.isSuccess)"Backup saved with imported assets" else "Backup failed: "+(result.exceptionOrNull()?.message?:"unknown error")}}}
-        val archiveImport=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null&&!busy){busy=true;scope.launch{val result=runCatching{withContext(Dispatchers.IO){StudioArchive.read(this@MainActivity,uri)}};busy=false;result.onSuccess{restored->val added=restored.install(this@MainActivity);saved=store.presets();restored.theme?.let(onTheme);notice="Imported "+restored.presets.size+" designs and "+added+" new styles.";folderFilter=null;if(!settingsOpen)libraryTab="Library"}.onFailure{notice="Import failed: "+(it.message?:"invalid archive")}}}}
+        var review by remember { mutableStateOf<Pair<Uri,StudioArchive.Preview>?>(null) }
+        fun loadArchive(uri: Uri, selection: StudioArchive.Selection? = null) {
+            if (busy) return
+            busy = true
+            scope.launch {
+                try {
+                    if (selection == null) {
+                        val preview = withContext(Dispatchers.IO) {
+                            var result: StudioArchive.Preview? = null
+                            StudioArchive.read(this@MainActivity,uri) { result = it }
+                            checkNotNull(result)
+                        }
+                        review = uri to preview
+                    } else {
+                        val restored = withContext(Dispatchers.IO) {
+                            StudioArchive.read(this@MainActivity,uri,selection)
+                        }
+                        val added = restored.install(this@MainActivity)
+                        saved = store.presets()
+                        drafts = store.drafts()
+                        restored.theme?.let(onTheme)
+                        notice = "Imported ${restored.presets.size} designs, ${restored.drafts.size} drafts and $added new styles."
+                        folderFilter = null
+                        if (!settingsOpen) libraryTab = "Library"
+                    }
+                } catch (error: Exception) {
+                    notice = "Import failed · " + (error.message ?: "invalid archive")
+                } finally {
+                    busy = false
+                }
+            }
+        }
+        val archiveImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) loadArchive(uri)
+        }
+        review?.let { (uri,preview) ->
+            ImportPreview(preview,{ review=null }) { selection ->
+                review=null
+                loadArchive(uri,selection)
+            }
+        }
         fun shareDesign(p:Preset){if(busy)return;busy=true;scope.launch{
             val result=runCatching{withContext(Dispatchers.IO){val dir=File(cacheDir,"shared-designs").apply{mkdirs()};dir.listFiles()?.filter{System.currentTimeMillis()-it.lastModified()>86400000L}?.forEach{it.delete()};val file=File(dir,"MonoGlass-"+UUID.randomUUID()+".zip");file.outputStream().use{StudioArchive.write(this@MainActivity,it,listOf(StudioArchive.shareCopy(p)))};androidx.core.content.FileProvider.getUriForFile(this@MainActivity,packageName+".designs",file)}}
             busy=false;result.onSuccess{uri->val send=Intent(Intent.ACTION_SEND).apply{type="application/zip";putExtra(Intent.EXTRA_STREAM,uri);clipData=android.content.ClipData.newRawUri("MonoGlass design",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};startActivity(Intent.createChooser(send,"Share widget design"))}.onFailure{notice="Share failed: "+(it.message?:"unknown error")}
@@ -217,7 +263,7 @@ open class MainActivity:ComponentActivity(){
         if(choosePreset){
             AlertDialog(onDismissRequest={choosePreset=false},title={Text("Choose widget design")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){saved.forEach{p->TextButton(onClick={openDesign(p);choosePreset=false},modifier=Modifier.fillMaxWidth()){Text(p.name)}}}},confirmButton={TextButton(onClick={choosePreset=false}){Text("Create new")}})
         }
-        fun manual(){store.save(draft);preferences.record(draft.id);discardDraft(draft.id);saved=store.presets();store.setPending(draft);notice="Design saved for manual placement.";helpAdd=true}
+        fun manual(){store.save(draft);preferences.record(draft.id);store.discardDraft(draft.id);saved=store.presets();store.setPending(draft);notice="Design saved for manual placement.";helpAdd=true}
         if(helpAdd)AlertDialog(onDismissRequest={helpAdd=false},title={Text("Add to your home screen")},text={Text("If Android shows an Add widget prompt, confirm it.\n\nIf there is no prompt: return to your home screen, press and hold an empty area, choose Widgets, then MonoGlass. Select your saved design and tap Apply.")},confirmButton={TextButton(onClick={helpAdd=false}){Text("Got it")}},dismissButton={TextButton(onClick={helpAdd=false;store.setPending(draft);startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}){Text("Go to home screen")}})
         // Route changes are local Compose state, never another Settings activity.
         // A detached installed widget must not retain its id in the creation flow.
@@ -356,7 +402,15 @@ open class MainActivity:ComponentActivity(){
                     }
                     val folders=saved.map{it.folder}.distinct().sorted()
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=folderFilter==null,onClick={folderFilter=null},label={Text("All")});folders.forEach{f->FilterChip(selected=folderFilter==f,onClick={folderFilter=f},label={Text(f.ifBlank{"Unfiled"})})}}
-                    val visible=saved.filter{folderFilter==null||it.folder==folderFilter}
+                    OutlinedTextField(libraryQuery,{ libraryQuery=it },label={ Text("Search name, folder or type") },
+                        singleLine=true,modifier=Modifier.fillMaxWidth())
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        listOf("Recent","Name","Folder","Type").forEach { order ->
+                            FilterChip(librarySort==order,{ librarySort=order },label={Text(order)})
+                        }
+                    }
+                    val visible = libraryResults(saved,folderFilter,libraryQuery,librarySort)
+                    val copies = GlassWidget.ids(this@MainActivity).toList().groupBy { store.widget(it)?.id }
                     OutlinedButton(enabled=!busy&&visible.isNotEmpty(),onClick={confirmPack=true},modifier=Modifier.fillMaxWidth()){Text("Export pack · "+visible.size+" designs")}
                     ManageLibrary(visible,saved,busy){message->
                         saved=store.presets()
@@ -364,9 +418,12 @@ open class MainActivity:ComponentActivity(){
                         notice=message
                     }
                     if(visible.isEmpty())Text("No saved widgets in this folder.",color=MaterialTheme.colorScheme.secondary)
-                    visible.forEach{p->Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.fillMaxWidth().padding(12.dp)){
+                    visible.forEach{p->key(p.id){Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.fillMaxWidth().padding(12.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f).clickable{openDesign(p)}){Text(p.name,fontWeight=FontWeight.Medium);Text(p.type+" · "+p.folder.ifBlank{"Unfiled"},color=MaterialTheme.colorScheme.secondary,fontSize=12.sp)};TextButton(onClick={openDesign(p)}){Text("Edit")};TextButton(modifier=Modifier.testTag("duplicate_"+p.id),onClick={openDesign(StudioParts.duplicate(p));store.save(draft);saved=store.presets();preferences.record(draft.id);notice="Independent copy saved"}){Text("Copy")};Box{TextButton(onClick={cardMenu=p.id}){Text("⋯")};DropdownMenu(expanded=cardMenu==p.id,onDismissRequest={cardMenu=null}){DropdownMenuItem(text={Text("Move to folder")},onClick={cardMenu=null;folderTarget=p;folderName=p.folder});DropdownMenuItem(text={Text("Share design")},enabled=!busy,onClick={cardMenu=null;shareDesign(p)});DropdownMenuItem(text={Text("Move to Recently deleted")},onClick={cardMenu=null;store.delete(p.id);saved=store.presets()})}}}
-                    }}}
+                        copies[p.id]?.let { ids ->
+                            UpdateCopies(this@MainActivity,p,ids) { notice=it; Toast.makeText(this@MainActivity,it,Toast.LENGTH_SHORT).show() }
+                        }
+                    }}}}
                     HorizontalDivider(color=Color(0xFF303030))
                     Text("Home screen widgets",fontSize=21.sp,fontWeight=FontWeight.Medium)
                     val installed=GlassWidget.ids(this@MainActivity)
@@ -382,14 +439,14 @@ open class MainActivity:ComponentActivity(){
                     LockPreview(Preset(),settings=true)
                     OutlinedButton(onClick={healthOpen=true},modifier=Modifier.fillMaxWidth().testTag("open_health")){Text("Widget health")}
                     PlayerPanel()
-                    RecoveryPanel{saved=store.presets();folderFilter=null}
+                    RecoveryPanel{drafts=store.drafts();saved=store.presets();folderFilter=null}
                     OutlinedButton(onClick={diagnostics=true},modifier=Modifier.fillMaxWidth()){Text("Widget placement diagnostics")}
                     listOf("Obsidian","Graphite","AMOLED").forEach{t->Row(Modifier.fillMaxWidth().clickable{onTheme(t)}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(32.dp).background(studioColors(t,"Theme").background,RoundedCornerShape(9.dp)));Text(if(t=="Obsidian")"Dark · Obsidian" else t,Modifier.weight(1f).padding(start=12.dp));RadioButton(selected=t==theme || (t=="Obsidian" && theme !in listOf("Graphite","AMOLED")),onClick={onTheme(t)})}}
                     AccentChooser(preferences,if(theme=="Follow system"){if(androidx.compose.foundation.isSystemInDarkTheme())"Obsidian" else "Light"}else theme)
                     Text("Choose a gray tone for app controls. Saved widgets keep their appearance.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
                     HorizontalDivider()
                     Text("Backup and restore",fontSize=21.sp,fontWeight=FontWeight.Medium)
-                    Text("Back up designs, folders, personal styles, theme and imported assets. Restore adds copies. Recently deleted designs, home screen placement and Home Assistant credentials stay on this phone.",fontSize=13.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text("Back up designs, drafts, folders, personal styles, theme and imported assets. Restore adds copies. Recently deleted designs, home screen placement and Home Assistant credentials stay on this phone.",fontSize=13.sp,color=MaterialTheme.colorScheme.secondary)
                     Button(enabled=!busy,onClick={archiveExport.launch("MonoGlass-backup.zip")},modifier=Modifier.fillMaxWidth()){Text("Create backup")}
                     OutlinedButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))},modifier=Modifier.fillMaxWidth()){Text("Restore / import archive")}
                     OutlinedButton(onClick={startActivity(Intent(this@MainActivity,HomeAssistantActivity::class.java).putExtra("settings",true))},modifier=Modifier.fillMaxWidth()){Text("Home Assistant connection")}

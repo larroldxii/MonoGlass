@@ -1,0 +1,140 @@
+package com.l4rxi.monoglass
+
+import android.content.Context
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+@Composable internal fun FoldPreviewButton(source: Preset, details: Boolean) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { open = true }) { Text("Compare layouts") }
+    if (!open) return
+    AlertDialog(onDismissRequest = { open = false }, title = { Text("Fold layouts") }, text = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (wide in listOf(false,true)) {
+                val label = if (wide) "Unfolded" else "Cover"
+                val layout = StudioParts.forWidth(source,if (wide) source.wideAt else source.wideAt - 1,details)
+                Column(Modifier.weight(1f)) {
+                    Text(label)
+                    val image = liveCanvasImage(layout.copy(wideAt=0,layers=layout.layers.map { it.copy(showWhen="Always") }),
+                        if (wide) "Wide" else "Large")
+                    Image(image.asImageBitmap(), "$label preview", Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = { open = false }) { Text("Done") } })
+}
+
+internal fun libraryResults(saved: List<Preset>, folder: String?, query: String, sort: String): List<Preset> {
+    val matches = saved.filter { p ->
+        (folder == null || p.folder == folder) &&
+            listOf(p.name,p.folder.ifBlank { "Unfiled" },p.type).any { it.contains(query.trim(),true) }
+    }
+    return when (sort) {
+        "Name" -> matches.sortedBy { it.name.lowercase() }
+        "Type" -> matches.sortedBy { it.type }
+        "Folder" -> matches.sortedBy { it.folder.lowercase() }
+        else -> matches.asReversed()
+    }
+}
+
+@Composable private fun Choice(label: String, checked: Boolean, change: (Boolean)->Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked,role=Role.Checkbox,onValueChange=change)
+        .heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+        Checkbox(checked,null)
+        Text(label,Modifier.padding(start=10.dp))
+    }
+}
+
+@Composable internal fun ImportPreview(preview: StudioArchive.Preview, close: ()->Unit,
+    install: (StudioArchive.Selection)->Unit) {
+    val all = preview.entries.indices.toSet()
+    var chosen by remember(preview) { mutableStateOf(all) }
+    val hasSettings = preview.styleCount > 0 || preview.theme != null
+    var settings by remember(preview) { mutableStateOf(hasSettings) }
+    AlertDialog(onDismissRequest=close,title={ Text("Review import") },text={
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("${chosen.size} of ${all.size} selected · ${preview.files.size} assets in archive")
+            TextButton(onClick={ chosen = if (chosen == all) emptySet() else all }) {
+                Text(if (chosen == all) "Clear selection" else "Select all")
+            }
+            if (hasSettings) Choice("Theme and ${preview.styleCount} personal styles",settings) { settings = it }
+            preview.entries.forEachIndexed { index,p ->
+                val kind = if (index < preview.savedCount) p.type else "Draft"
+                val files = StudioArchive.assets(p)
+                val types = files.filter { it in preview.files }.groupingBy { it.substringAfterLast('.') }
+                    .eachCount().map { (ext,count) -> "$count ${ext.uppercase()}" }
+                val missing = files.count { it !in preview.files }
+                val label = listOf(p.name.ifBlank { "Untitled" },kind) + types +
+                    if (missing > 0) listOf("$missing missing") else emptyList()
+                Choice(label.joinToString(" · "),index in chosen) {
+                    chosen = if (it) chosen + index else chosen - index
+                }
+            }
+            Text("Imports create copies. Include linked designs to keep their connections.")
+        }
+    }, confirmButton={
+        TextButton(enabled=chosen.isNotEmpty() || settings,
+            onClick={ install(StudioArchive.Selection(chosen,settings,preview.manifest)) }) { Text("Import selected") }
+    },dismissButton={ TextButton(onClick=close) { Text("Cancel") } })
+}
+
+internal fun updateCopy(design: Preset, installed: Preset): Preset {
+    require(design.id == installed.id)
+    val merged = DesignSets.reconcile(design,design,installed)
+    return merged.copy(
+        title=if (installed.type=="Weather") installed.title else merged.title,
+        subtitle=if (installed.type=="Weather") installed.subtitle else merged.subtitle,
+        kit=installed.kit,smart=installed.smart,layout=installed.layout,
+        wideLayout=installed.wideLayout,layers=merged.layers.map { layer ->
+            val local = installed.layers.find { it.id == layer.id && it.kind == layer.kind }
+            if (local == null) layer else layer.copy(action=local.action,url=local.url,app=local.app,
+                latitude=local.latitude,longitude=local.longitude,
+                value=if (layer.kind=="HA control") local.value else layer.value)
+        })
+}
+
+@Composable internal fun UpdateCopies(context: Context, design: Preset, ids: List<Int>, done: (String)->Unit) {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick={ open=true }) { Text("Update home screen copies (${ids.size})") }
+    if (!open) return
+    var chosen by remember(ids) { mutableStateOf(ids.toSet()) }
+    AlertDialog(onDismissRequest={open=false}, title={ Text("Apply ${design.name}?") }, text={
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("Replace layers and appearance. Matching layers keep checklist and switch state, tap actions and connections. Each copy keeps its layout settings, stack and rules.")
+            ids.forEach { id ->
+                Choice("Widget #$id",id in chosen) { chosen = if (it) chosen + id else chosen - id }
+            }
+        }
+    }, confirmButton={
+        TextButton(enabled=chosen.isNotEmpty(),onClick={
+            val store = Store(context)
+            val live = GlassWidget.ids(context).toSet()
+            var updated = 0
+            for (id in chosen) {
+                val previous = store.widget(id) ?: continue
+                if (id !in live || previous.id != design.id) continue
+                val next = updateCopy(design,previous)
+                store.bind(id,next)
+                try {
+                    GlassWidget.render(context,id)
+                    updated++
+                } catch (error: Exception) {
+                    store.bind(id,previous)
+                    StudioDiagnostics.record(context,"Copy update failed",error)
+                }
+            }
+            Weather.schedule(context)
+            open=false
+            done("Updated $updated of ${chosen.size} widgets")
+        }) { Text("Apply to selected") }
+    },dismissButton={TextButton(onClick={open=false}) { Text("Cancel") }})
+}

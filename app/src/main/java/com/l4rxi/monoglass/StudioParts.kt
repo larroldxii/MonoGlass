@@ -50,8 +50,18 @@ internal object StudioParts {
         val layers=p.layers.filter{it.id in ids}
         val group=if(layers.size>1)UUID.randomUUID().toString() else ""
         return Preset(type="Custom",name=name.trim().take(70),folder="Components",
-            layers=copies(layers).map{it.copy(group=group,locked=false)},wideAt=p.wideAt)
+            layers=copies(layers).map{it.copy(group=group,locked=false,componentId="",componentLayer="")},wideAt=p.wideAt)
     }
+    fun syncStyles(target: Preset, component: Preset): Preset {
+        if (target.id == component.id || target.layers.none { it.componentId == component.id }) return target
+        return target.copy(layers = target.layers.map { layer ->
+            val style = component.layers.find { it.id == layer.componentLayer && it.kind == layer.kind }
+            if (layer.componentId != component.id || style == null) layer
+            else CanvasGeometry.pasteStyle(layer, style).copy(tracking = style.tracking,
+                glowInk = style.glowInk, shadowX = style.shadowX)
+        })
+    }
+
     fun reorder(p:Preset,layerId:String,steps:Int):Preset{
         val list=p.layers.toMutableList()
         val from=list.indexOfFirst{it.id==layerId}

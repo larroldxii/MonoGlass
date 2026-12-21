@@ -1064,6 +1064,45 @@ class StudioNavigationTest {
         check(BlackSeries.finish(raised,"OLED").finish.relief=="Flat")
     }
 
+    @Test fun persistentHistoryAndSelectiveDraftRestore() {
+        val c = compose.activity.applicationContext
+        val prefix = java.util.UUID.randomUUID().toString()
+        val isolated = object:android.content.ContextWrapper(c) {
+            override fun getSharedPreferences(name:String,mode:Int) = c.getSharedPreferences(prefix+name,mode)
+        }
+        val file = java.io.File(c.cacheDir,prefix+".zip")
+        val original = Preset(name="First")
+        val draft = original.copy(name="Second")
+        try {
+            val history = StudioHistory(original)
+            history.record(original,draft,"name")
+            history.canvas.mark(original to true)
+            history.persist(isolated,draft)
+            val reopened = StudioHistory(draft)
+            reopened.restore(isolated,draft)
+            check(reopened.undo(draft)==original && reopened.redo(original)==draft)
+            val canvas = StudioHistory(draft)
+            canvas.restore(isolated,draft)
+            check(canvas.canvas.past.single()==(original to true))
+            Store(isolated).saveDraft(WidgetDraft(draft,"Wide"))
+            file.outputStream().use { StudioArchive.write(isolated,it,listOf(original),"Obsidian") }
+            val uri = android.net.Uri.fromFile(file)
+            var review: StudioArchive.Preview? = null
+            StudioArchive.read(isolated,uri) { review=it }
+            val preview = checkNotNull(review)
+            check(preview.entries==listOf(original,draft))
+            val result = StudioArchive.read(isolated,uri,StudioArchive.Selection(setOf(1),false,preview.manifest))
+            check(result.presets.isEmpty() && result.theme==null)
+            check(result.drafts.single().previewSize=="Wide")
+            check(result.drafts.single().preset.id!=original.id)
+            result.install(isolated)
+            check(Store(isolated).drafts().size==2)
+        } finally {
+            file.delete()
+            listOf("monoglass","undo_history","local_history","personal_styles_v1").forEach { c.deleteSharedPreferences(prefix+it) }
+        }
+    }
+
     @Test fun bulkManagementAndPrivateStyleBackups(){
         val c=compose.activity.applicationContext
         val prefix="library_"+java.util.UUID.randomUUID().toString()

@@ -5,6 +5,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun linkedStylesAndInstalledCopiesKeepLocalData() {
+        val base = CanvasLayer.create("Checklist").copy(value="[ ] Read",color="#112233")
+        val component = Preset(type="Custom",folder="Components",layers=listOf(base))
+        val local = base.copy(id="instance",componentId=component.id,componentLayer=base.id,
+            color="#FFFFFF",x=.15f,action="Open URL",url="https://example.org",value="[x] Read")
+        val copy = Preset(type="Custom",layers=listOf(local),folder="Home",name="Zulu")
+        val styled = StudioParts.syncStyles(Preset.parse(copy.json()),component)
+        assertEquals(local.copy(color=base.color),styled.layers.single())
+        assertEquals("",StudioArchive.shareCopy(copy).layers.single().componentId)
+        val saved = styled.copy(layers=listOf(local.copy(value="[ ] Read",action="None",url="",size=36)))
+        assertEquals(local.copy(size=36), updateCopy(saved,copy).layers.single())
+        val all = listOf(copy,component.copy(name="Alpha"))
+        assertEquals(copy,libraryResults(all,null,"hOmE","Recent").single())
+        assertEquals("Alpha",libraryResults(all,null,"custom","Name").first().name)
+        assertTrue(libraryResults(all,"Home","Alpha","Type").isEmpty())
+    }
+
     @Test fun editionSetsFitBothScreens(){
         assertEquals(listOf(6,6),BlackEdition.designs.groupBy{it.category}.values.map{it.size})
         for(card in BlackEdition.designs){
