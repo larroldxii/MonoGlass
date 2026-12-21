@@ -18,13 +18,30 @@ internal object DeviceChanges {
             val store=Store(c)
             GlassWidget.ids(c).forEach{id->
                 val p=store.widget(id)?:return@forEach
-                if(p.smart.mode in listOf("Charging","Headphones") || p.kit.pages.isNotEmpty()){
-                    val mode=StackEngine.resolve(c,id,p).design.smart.mode
-                    if(mode=="Charging" || mode=="Headphones")Weather.refreshOne(c,id)
+                val triggers = setOf("Charging","Headphones","Wi-Fi")
+                if(p.smart.mode in triggers || p.kit.pages.isNotEmpty() || p.hasCapsule()){
+                    val page=StackEngine.resolve(c,id,p).design
+                    if(page.smart.mode in triggers || page.hasCapsule()) Weather.refreshOne(c,id)
                 }
             }
         }
         fun queue(){handler.removeCallbacks(update);handler.postDelayed(update,600)}
+        runCatching {
+            val manager = c.getSystemService(android.net.ConnectivityManager::class.java)
+            var wifi = SmartRules.wifi(c)
+            manager?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                private fun changed(next: Boolean) {
+                    if (wifi != next) {
+                        wifi = next
+                        queue()
+                    }
+                }
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    changed(caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI))
+                }
+                override fun onLost(network: android.net.Network) = changed(false)
+            })
+        }
         runCatching{
             c.getSystemService(AudioManager::class.java)?.registerAudioDeviceCallback(object:AudioDeviceCallback(){
                 override fun onAudioDevicesAdded(added:Array<out AudioDeviceInfo>){queue()}

@@ -43,7 +43,7 @@ internal object WidgetHealth {
                 && now-last(c,id) !in 0L..120000L)Weather.refreshOne(c,id)
         }
     }
-    fun mediaLayer(l:CanvasLayer)=!l.hidden && (l.accent ||
+    fun mediaLayer(l:CanvasLayer)=!l.hidden && (l.accent || l.option=="Live capsule" ||
         l.action in PlayerTools.modes || l.action in setOf("Previous","Next","Play / pause","Back 10s","Forward 10s") || l.kind in mediaKinds || l.kind=="Progress" && l.meter.isBlank() || l.kind=="Ring" && l.option=="Music" && l.meter.isBlank())
     private val mediaKinds=setOf("Artist","Album art","Track title","Music bars","Play / pause")
     fun media(p:Preset)=p.smart.mode=="Playing music" || p.type=="Music" || p.smart.mode=="Album artwork" || p.layers.any(::mediaLayer)

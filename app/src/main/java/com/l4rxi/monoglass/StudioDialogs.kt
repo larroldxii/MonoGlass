@@ -113,6 +113,20 @@ import androidx.compose.ui.window.DialogProperties
                     FilterChip(transparent,{transparent=!transparent},{Text("Transparent preview")})
                     if(backdrop!=null)TextButton(onClick={backdrop=null;coverX=.5f;wideX=.5f;coverY=.5f;wideY=.5f;hint="Background removed"}){Text("Remove wallpaper")}
                 }
+                backdrop?.let { image ->
+                    val suggestion = remember(image,horizontal,placement) {
+                        val x = (horizontal * (image.width-1)).toInt()
+                        val y = (placement * (image.height-1)).toInt()
+                        val brightness = (-2..2).flatMap { dx -> (-2..2).map { dy ->
+                            android.graphics.Color.luminance(image.getPixel(
+                                (x+dx*image.width/16).coerceIn(0,image.width-1),
+                                (y+dy*image.height/16).coerceIn(0,image.height-1)))
+                        } }.average()
+                        if (brightness > .18) "Bright area · use a darker glass finish for white text."
+                        else "Dark area · try transparent glass with white text."
+                    }
+                    Text(suggestion,style=MaterialTheme.typography.bodySmall)
+                }
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).then(if(backdrop!=null)Modifier.clipToBounds() else Modifier),contentAlignment=Alignment.Center){
                     backdrop?.let{Image(it.asImageBitmap(),"Wallpaper preview",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
                     val w=minOf(maxWidth,maxHeight*ratio)*(if(backdrop!=null).88f else 1f)
@@ -179,6 +193,7 @@ private fun previewPhoto(c:android.content.Context,uri:android.net.Uri):android.
     if(android.os.Build.VERSION.SDK_INT>=28){
         val source=android.graphics.ImageDecoder.createSource(resolver,uri)
         return android.graphics.ImageDecoder.decodeBitmap(source){decoder,info,_->
+            decoder.allocator=android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
             val longest=maxOf(info.size.width,info.size.height)
             if(longest>1440)decoder.setTargetSize(
                 (info.size.width*1440L/longest).toInt().coerceAtLeast(1),

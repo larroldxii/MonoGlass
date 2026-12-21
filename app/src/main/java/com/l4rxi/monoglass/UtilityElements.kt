@@ -36,15 +36,18 @@ object UtilityElements {
         lines[pos]=(if(checked(row))"[ ] " else "[x] ")+taskLabel(row)
         return lines.joinToString("\n")
     }
-    fun agenda(ctx:Context):List<String> {
-        if(ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)return listOf("Allow calendar access")
+    fun agenda(ctx:Context, hours: Int = 168):List<String> {
+        val upcomingOnly = hours < 168
+        fun message(value: String) = if (upcomingOnly) emptyList() else listOf(value)
+        if(ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)return message("Allow calendar access")
         return runCatching{
-            val now=System.currentTimeMillis();val uri=CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(now.toString()).appendPath((now+7*86400000L).toString()).build()
+            val now=System.currentTimeMillis();val uri=CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(now.toString()).appendPath((now+hours*3600000L).toString()).build()
             val projection=arrayOf(CalendarContract.Instances.TITLE,CalendarContract.Instances.BEGIN,CalendarContract.Instances.ALL_DAY)
             val result=mutableListOf<String>();ctx.contentResolver.query(uri,projection,null,null,CalendarContract.Instances.BEGIN+" ASC")?.use{cursor->
-                while(cursor.moveToNext()&&result.size<5){val stamp=Instant.ofEpochMilli(cursor.getLong(1)).atZone(if(cursor.getInt(2)==1)ZoneOffset.UTC else ZoneId.systemDefault());val fmt=DateTimeFormatter.ofPattern(if(cursor.getInt(2)==1)"EEE · MMM d" else "EEE HH:mm",Locale.getDefault());result.add(stamp.format(fmt)+"  "+(cursor.getString(0)?:"Event").take(80))}
-            };result.ifEmpty{listOf("No upcoming events")}
-        }.getOrDefault(listOf("Calendar unavailable"))
+                while(cursor.moveToNext()&&result.size<5){if (upcomingOnly && (cursor.getInt(2)==1 || cursor.getLong(1)<now)) continue
+                    val stamp=Instant.ofEpochMilli(cursor.getLong(1)).atZone(if(cursor.getInt(2)==1)ZoneOffset.UTC else ZoneId.systemDefault());val fmt=DateTimeFormatter.ofPattern(if(cursor.getInt(2)==1)"EEE · MMM d" else "EEE HH:mm",Locale.getDefault());result.add(stamp.format(fmt)+"  "+(cursor.getString(0)?:"Event").take(80))}
+            };result.ifEmpty{message("No upcoming events")}
+        }.getOrDefault(message("Calendar unavailable"))
     }
     fun hasUsage(ctx:Context):Boolean=runCatching{val m=ctx.getSystemService(AppOpsManager::class.java);m?.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),ctx.packageName)==AppOpsManager.MODE_ALLOWED}.getOrDefault(false)
     fun usage(ctx:Context):String{

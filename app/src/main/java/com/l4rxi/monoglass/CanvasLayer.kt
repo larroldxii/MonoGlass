@@ -25,7 +25,7 @@ data class CanvasLayer(
     val size:Int=24, val radius:Int=10, val align:String="Center", val font:String="Sans",
     val bold:Boolean=false, val locked:Boolean=false, val hidden:Boolean=false,
     val photo:String="", val app:String="", val action:String="None", val url:String="", val group:String="", val fontFile:String="", val iconFile:String="", val option:String="", val accent:Boolean=false, val photos:List<String> = emptyList(), val interval:Int=15, val latitude:String="", val longitude:String="", val stroke:Int=6, val showValue:Boolean=true, val rotation:Int=0, val shadow:Int=0, val progressStyle:String="Rounded", val shapeStyle:String="Rounded", val mask:String="Rounded", val cropZoom:Int=100, val cropX:Int=0, val cropY:Int=0, val fillEnd:String="", val outline:Int=0, val outlineColor:String="#FFFFFF", val glow:Int=0, val glyph:String="", val iconTint:Boolean=false, val iconBackground:Boolean=false, val gifFile:String="", val spin:Boolean=false, val weight:Int=0, val fillAngle:Int=-1, val shadowY:Int=2, val wideBox:LayerBox?=null, val blur:Int=0, val condition:String="",val meter:String="",val linked:Boolean=false,
-    val displayOn:String="Both", val showWhen:String="Always",val tracking:Int=0,val shadowX:Int=0,val glowInk:String="",val habitDay:String="", val componentId:String="", val componentLayer:String=""
+    val displayOn:String="Both", val showWhen:String="Always",val tracking:Int=0,val shadowX:Int=0,val glowInk:String="",val habitDay:String="", val componentId:String="", val componentLayer:String="", val lineHeight:Int=110
 ) {
     fun daily()=kind=="Checklist" && option=="Daily habit"
     fun today(day:String=java.time.LocalDate.now().toString()):CanvasLayer{
@@ -37,6 +37,7 @@ data class CanvasLayer(
     fun fitted():CanvasLayer { val w=width.coerceIn(.06f,1f);val h=height.coerceIn(.06f,1f);return copy(width=w,height=h,x=x.coerceIn(0f,1f-w),y=y.coerceIn(0f,1f-h)) }
     fun json()=JSONObject().apply {
         put("id",id);put("kind",kind);put("label",label);put("x",x.toDouble());put("y",y.toDouble());put("width",width.toDouble());put("height",height.toDouble());put("value",value);put("color",color);put("opacity",opacity);put("size",size);put("radius",radius);put("align",align);put("font",font);put("bold",bold);put("locked",locked);put("hidden",hidden);put("photo",photo);put("app",app);put("action",action);put("url",url);put("group",group);put("fontFile",fontFile);put("iconFile",iconFile);put("option",option);put("accent",accent);put("photos",org.json.JSONArray(photos));put("interval",interval);put("latitude",latitude);put("longitude",longitude);put("stroke",stroke);put("showValue",showValue);put("rotation",rotation);put("shadow",shadow);put("progressStyle",progressStyle);put("shapeStyle",shapeStyle);put("mask",mask);put("cropZoom",cropZoom);put("cropX",cropX);put("cropY",cropY);put("fillEnd",fillEnd);put("outline",outline);put("outlineColor",outlineColor);put("glow",glow);put("glyph",glyph);put("iconTint",iconTint);put("iconBackground",iconBackground);put("gifFile",gifFile);put("spin",spin);put("weight",weight);put("fillAngle",fillAngle);put("shadowY",shadowY);put("blur",blur);put("condition",condition);put("meter",meter);put("linked",linked);put("displayOn",displayOn);put("showWhen",showWhen);put("tracking",tracking);put("shadowX",shadowX);put("glowInk",glowInk);put("habitDay",habitDay)
+        put("lineHeight",lineHeight)
         if (componentId.isNotEmpty()) put("componentId",componentId).put("componentLayer",componentLayer)
         wideBox?.let{put("wideBox",it.json())}
     }
@@ -50,7 +51,7 @@ data class CanvasLayer(
                 displayOn=j.optString("displayOn").takeIf{it in listOf("Cover","Unfolded")}?:"Both",
                 showWhen=j.optString("showWhen").takeIf{it in listOf("Collapsed","Expanded")}?:"Always",
                 tracking=j.optInt("tracking").coerceIn(-5,30),shadowX=j.optInt("shadowX").coerceIn(-24,24),
-                componentId=j.optString("componentId").take(80), componentLayer=j.optString("componentLayer").take(80), habitDay=j.optString("habitDay").take(10),glowInk=j.optString("glowInk").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"").fitted()
+                lineHeight=j.optInt("lineHeight",110).coerceIn(80,180), componentId=j.optString("componentId").take(80), componentLayer=j.optString("componentLayer").take(80), habitDay=j.optString("habitDay").take(10),glowInk=j.optString("glowInk").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"").fitted()
         }
     }
 }
@@ -113,6 +114,17 @@ object CanvasArt {
             else Typeface.create(base,if(weight>=600)Typeface.BOLD else Typeface.NORMAL)
     }
     private fun text(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String) {
+        if ('\n' in s) {
+            val lines = s.lines().take(12)
+            val spacing = l.lineHeight / 100f
+            val height = minOf(l.size * scale * 1.32f, r.height() / (1 + spacing * (lines.size - 1)))
+            val first = r.centerY() - height * (1 + spacing * (lines.size - 1)) / 2
+            lines.forEachIndexed { i,line ->
+                val top = first + i * height * spacing
+                text(ctx,c,RectF(r.left,top,r.right,top+height),l,scale,line)
+            }
+            return
+        }
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);typeface=face(ctx,l);textSize=l.size*scale;textAlign=when(l.align){"Left"->Paint.Align.LEFT;"Right"->Paint.Align.RIGHT;else->Paint.Align.CENTER}}
         if(l.kind=="Clock" && l.option in listOf("Matrix","Segments"))
             paint.textSize=minOf(paint.textSize,((r.width()-5*scale)/2.7f).coerceAtLeast(1f))
@@ -211,8 +223,18 @@ object CanvasArt {
                     if(b!=null){val side=min(iconRect.width(),iconRect.height());image(c,RectF(iconRect.centerX()-side/2,iconRect.centerY()-side/2,iconRect.centerX()+side/2,iconRect.centerY()+side/2),l,scale,b,l.iconTint||l.glyph.isNotBlank())}else text(ctx,c,r,l,scale,if(l.kind=="Icon")"Icon" else "App")
                 }
                 "GIF"->{val frame=AnimatedAssets.frame(ctx,l.gifFile,if(nativeClock)0 else animationMs);if(frame!=null)image(c,r,l,scale,frame)else text(ctx,c,r,l,scale,"Choose GIF")}
-                "Music bars"->{val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING;val bars=16;val step=r.width()/bars
-                    for(i in 0 until bars){val phase=if(playing&&!nativeClock)animationMs/180.0 else 0.0;val h=r.height()*(.12f+.80f*kotlin.math.abs(kotlin.math.sin(i*1.71+phase)).toFloat());val bar=RectF(r.left+i*step+step*.14f,r.centerY()-h/2,r.left+(i+1)*step-step*.14f,r.centerY()+h/2);c.drawRoundRect(bar,step*.3f,step*.3f,paint)}
+                "Music bars"->{val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING;val bars=if (l.option=="Wave") 32 else 16;val step=r.width()/bars
+                    for(i in 0 until bars){val phase=if(playing&&!nativeClock)animationMs/180.0 else 0.0;val h=r.height()*(.12f+.80f*kotlin.math.abs(kotlin.math.sin(i*(if(l.option=="Wave") .23 else 1.71)+phase)).toFloat());val bar=RectF(r.left+i*step+step*.14f,r.centerY()-h/2,r.left+(i+1)*step-step*.14f,r.centerY()+h/2);when(l.option) {
+                            "Dots" -> c.drawCircle(bar.centerX(),bar.top,step*.28f,paint)
+                            "Steps" -> {
+                                val unit = r.height()/10
+                                repeat((h/unit).toInt().coerceIn(1,10)) { n ->
+                                    val bottom=r.bottom-n*unit
+                                    c.drawRect(bar.left,bottom-unit*.72f,bar.right,bottom,paint)
+                                }
+                            }
+                            else -> c.drawRoundRect(bar,step*.3f,step*.3f,paint)
+                        }}
                 }
                 "Progress"->{val part=l.meter.toFloatOrNull()?:musicFraction?:0f
                     if(l.option=="Tape")BlackDetails.tape(c,r,l,part,if(nativeClock)0f else (animationMs%3600L)/10f)
@@ -252,7 +274,7 @@ object CanvasArt {
                 }
                 "System info"->text(ctx,c,r,l,scale,AdvancedElements.system(ctx,l.option))
                 "Weather"->{
-                    val field=Weather.field(ctx,l)
+                    val field=if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
                     if(l.value=="Forecast" && l.option=="Temperature"){
                         val split=r.top+r.height()*.68f
                         val ready=field!="Set location" && field!="—"

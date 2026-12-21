@@ -31,6 +31,10 @@ internal object StudioParts {
         return oriented.copy(layout=if(wide)oriented.wideLayout?:oriented.layout else oriented.layout,layers=oriented.layers.filter {
             (oriented.wideAt==0 || it.displayOn=="Both" || it.displayOn==screen) &&
                 (it.showWhen=="Always" || it.showWhen==state)
+        }.map { layer ->
+            if (layer.kind=="Weather" && layer.option=="Forecast switch")
+                layer.copy(option=if (expanded) "Seven days" else "Hourly")
+            else layer
         })
     }
     fun forWidth(p:Preset,width:Int,expanded:Boolean=false):Preset {

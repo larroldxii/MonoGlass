@@ -318,8 +318,11 @@ open class MainActivity:ComponentActivity(){
             if(!editing){
                 val splitGallery=page=="Gallery" && displayWidth>=600
                 val galleryColumns=if(splitGallery)if(displayWidth>=840)2 else 1 else if(displayWidth<390)1 else 2
-                val matches=remember(galleryCategory,gallerySearch,preferences.favorites,recentTitles){
-                    val catalog=if(galleryCategory=="Recent")recentTitles.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else StudioLibrary.designs
+                val matches=remember(galleryCategory,gallerySearch,preferences.favorites,preferences.favoriteOrder,recentTitles){
+                    val catalog=if (galleryCategory=="Favorites") {
+                        val byTitle = StudioLibrary.designs.associateBy { it.title }
+                        preferences.favoriteOrder.mapNotNull { byTitle[it] }
+                    } else if(galleryCategory=="Recent")recentTitles.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else StudioLibrary.designs
                     catalog.filter{(galleryCategory=="Recent"||galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}
                 }
                 var catalogPage by rememberSaveable(galleryCategory,gallerySearch){mutableIntStateOf(0)}
@@ -353,10 +356,11 @@ open class MainActivity:ComponentActivity(){
                         RecentDesigns(recents) { openDesign(it) }
                     }
                     OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi","Recent")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi","Recent","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
 
                     if(galleryCategory=="All" && gallerySearch.isBlank())FeaturedCollections{group->galleryCategory=group;gallerySearch=""}
-                    if(galleryCategory=="Recent" && recentTitles.isNotEmpty())TextButton(onClick={
+                    if(galleryCategory=="Favorites") FavoriteOrder(preferences)
+                if(galleryCategory=="Recent" && recentTitles.isNotEmpty())TextButton(onClick={
                         recentTitles=emptyList()
                         recentPrefs.edit().remove("titles").apply()
                     }){Text("Clear recent templates")}
@@ -396,6 +400,7 @@ open class MainActivity:ComponentActivity(){
                 }
                 if(page=="Library"){
                     Row(verticalAlignment=Alignment.CenterVertically){Text("My widgets",fontSize=21.sp,modifier=Modifier.weight(1f).testTag("library_page"));TextButton(onClick={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Text("JSON")};TextButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))}){Text("Import")}}
+                    LauncherStudio(saved)
                     CollectionBuilder(saved){copies,folder->
                         store.merge(copies);Vault.changed(this@MainActivity);saved=store.presets();folderFilter=folder
                         notice="Collection saved. Export this folder as a pack."

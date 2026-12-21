@@ -32,6 +32,21 @@ internal class StudioPreferences(context: Context) {
         private set
     var favorites by mutableStateOf(prefs.getStringSet("favorites", null)?.toSet().orEmpty())
         private set
+    var favoriteOrder by mutableStateOf(
+        (prefs.getString("favoriteOrder","").orEmpty().lines().filter { it in favorites } + favorites.sorted()).distinct()
+    )
+        private set
+
+    fun moveFavorite(title: String, steps: Int) {
+        val items = favoriteOrder.toMutableList()
+        val from = items.indexOf(title)
+        if (from < 0) return
+        val to = (from+steps).coerceIn(items.indices)
+        items.add(to,items.removeAt(from))
+        favoriteOrder = items
+        prefs.edit().putString("favoriteOrder",items.joinToString("\n")).apply()
+    }
+
     var recent by mutableStateOf((0..4).mapNotNull { prefs.getString("recent_$it", null) })
         private set
 
@@ -41,7 +56,9 @@ internal class StudioPreferences(context: Context) {
     }
     fun favorite(title: String) {
         favorites = if (title in favorites) favorites - title else favorites + title
-        prefs.edit().putStringSet("favorites", favorites).apply()
+        favoriteOrder = (favoriteOrder.filter { it in favorites } + favorites).distinct()
+        prefs.edit().putStringSet("favorites", favorites)
+            .putString("favoriteOrder",favoriteOrder.joinToString("\n")).apply()
     }
     fun record(id: String) {
         recent = (listOf(id) + recent.filterNot { it == id }).take(5)
