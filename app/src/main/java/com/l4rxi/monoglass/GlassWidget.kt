@@ -200,7 +200,7 @@ class MusicListener: NotificationListenerService(){
             runCatching{
                 val page=StackEngine.resolve(this,id,root).design
                 val visible=if(page.smart.mode in SmartRule.switches)SmartRules.effective(this,page) else page
-                if(page.smart.mode=="Playing music" || WidgetHealth.onMediaChange(root,visible))GlassWidget.render(this,id)
+                if(page.smart.mode=="Playing music" || visible.hasCapsule() || WidgetHealth.onMediaChange(root,visible))GlassWidget.render(this,id)
             }.onFailure{StudioDiagnostics.record(this,"Music update failed",it)}
         }
     }
@@ -224,8 +224,8 @@ class MusicListener: NotificationListenerService(){
                         })GlassWidget.render(c,id)
                     }.onFailure{StudioDiagnostics.record(c,"Progress update failed",it)}
                 }
-                if(playing.values.none{it} && controllers.none{it.playbackState?.state==PlaybackState.STATE_PLAYING})return
-                if(playing.values.none{it}){handler.postDelayed(this,60000);return}
+                if (playing.isEmpty() || controllers.none { it.playbackState?.state == PlaybackState.STATE_PLAYING }) return
+                if (playing.values.none { it }) { handler.postDelayed(this,60000); return }
             }else{
                 if(controllers.any{it.playbackState?.state==PlaybackState.STATE_PLAYING})handler.postDelayed(this,60000)
                 return
@@ -306,6 +306,11 @@ internal object FoldOptions {
         val all=raw.filter{it.width.isFinite()&&it.height.isFinite()&&it.width in 36f..1200f&&it.height in 24f..1200f}
             .distinctBy{it.width.toInt() to it.height.toInt()}.sortedBy{it.width}
         if(all.size<=4)return all
+        // On grids with one width, keep the shortest and tallest variants for both orientations.
+        if (all.first().width==all.last().width) {
+            val sorted=all.sortedBy { it.height }
+            return listOf(sorted.first(),sorted[sorted.size/3],sorted[2*sorted.size/3],sorted.last())
+        }
         val choices=listOfNotNull(all.first(),all.last(),all.lastOrNull{it.width<threshold},
             all.firstOrNull{it.width>=threshold},all.minByOrNull{it.height},all.maxByOrNull{it.height})
         return (choices+all).distinct().take(4)

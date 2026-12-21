@@ -4,7 +4,7 @@ import android.graphics.*
 import kotlin.math.*
 
 internal object BlackMaterials {
-    val names=listOf("Plain","Brushed aluminum","Carbon fiber","Frosted obsidian","Smoked glass","Black leather")
+    val names=listOf("Plain","Brushed aluminum","Carbon fiber","Frosted obsidian","Smoked glass","Black leather","Liquid steel")
     val reliefs=listOf("Flat","Raised","Recessed")
     private const val n=96
     // Periodic tiles are generated only on first use. No wallpaper or network dependencies.
@@ -45,6 +45,7 @@ internal object BlackMaterials {
                 3->noise[i]/7+(8+6*wave(x*2+y)+5*wave(x-y*3)).toInt()
                 4->(13+11*wave(x+y)+3*wave(3*x+3*y)).toInt()
                 5->leather(x,y)+noise[i]/31
+                6->(19+14*wave(x+y)+9*wave(2*x+2*y)+noise[i]/40).toInt()
                 else->0
             }.coerceIn(0,64)
             Color.argb(v,255,255,255)
@@ -62,6 +63,16 @@ internal object BlackMaterials {
             shader.setLocalMatrix(Matrix().apply{setScale(unit,unit)})
             paint.shader=shader
             paint.alpha=f.texture*p.opacity*255/10000
+            c.drawRect(b,paint)
+        }
+        if (f.material=="Liquid steel" && f.texture>0) {
+            val radians=Math.toRadians(p.gradientAngle.toDouble())
+            val dx=cos(radians).toFloat()*b.width()/2
+            val dy=sin(radians).toFloat()*b.height()/2
+            paint.shader=LinearGradient(b.centerX()-dx,b.centerY()-dy,b.centerX()+dx,b.centerY()+dy,
+                intArrayOf(Color.BLACK,Color.WHITE,Color.BLACK,Color.LTGRAY,Color.BLACK),
+                floatArrayOf(0f,.31f,.39f,.76f,1f),Shader.TileMode.CLAMP)
+            paint.alpha=f.texture*p.opacity/110
             c.drawRect(b,paint)
         }
         if(f.relief=="Flat" || f.bevel==0)return

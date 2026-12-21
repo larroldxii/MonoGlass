@@ -1044,6 +1044,21 @@ class StudioNavigationTest {
         check(store.presets().any{it==item} && store.deleted().none{it.id==item.id})
     }
 
+    @Test fun oledGalleryAndMockup() {
+        navigate("Gallery")
+        compose.onNodeWithTag("category_OLED").performScrollTo().performClick()
+        compose.onNodeWithTag("template_Week ahead").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
+        navigate("Library")
+        compose.onNodeWithText("Home screen mockup").performScrollTo().performClick()
+        compose.onNodeWithText("Home screen").assertIsDisplayed()
+        compose.onNodeWithText("5 × 6").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Done").performClick()
+        val heights = listOf(180,160,220,120,200,240).map { android.util.SizeF(300f,it.toFloat()) }
+        val sizes = FoldOptions.sizes(heights,360)
+        check(sizes.first().height==120f && sizes.last().height==240f)
+    }
+
     @Test fun materialsAreNeutralDistinctAndSaved(){
         val p=Preset(opacity=100,borderWidth=0,glassStyle="Solid")
         val images=BlackMaterials.names.map{name->

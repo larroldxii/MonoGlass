@@ -14,7 +14,7 @@ data class SmartRule(val mode:String="Off",val start:Int=18,val end:Int=7,val th
     }
     fun json()=JSONObject().put("mode",mode).put("start",start).put("end",end).put("threshold",threshold).put("style",style).put("alternate",alternate).put("night",night).put("nightStart",nightStart).put("nightEnd",nightEnd)
     companion object{
-        val switches=listOf("Scheduled design","Headphones","Charging","Playing music","Home / work / night")
+        val switches=listOf("Scheduled design","Headphones","Charging","Playing music","Home / work / night","Wi-Fi")
         val modes=listOf("Off","Time range","Low battery","System theme","Album artwork","Scheduled design","Day and night","Battery colors","Wallpaper")+switches.drop(1)
         fun parse(j:JSONObject?)=if(j==null)SmartRule()else SmartRule(j.optString("mode").takeIf{it in modes}?:"Off",j.optInt("start",18).coerceIn(0,23),j.optInt("end",7).coerceIn(0,23),j.optInt("threshold",20).coerceIn(5,100),j.optString("style").takeIf{it in QuickStyles.names}?:"Solid black",j.optString("alternate").take(80),j.optString("night").take(80),j.optInt("nightStart",22).coerceIn(0,23),j.optInt("nightEnd",7).coerceIn(0,23))
     }
@@ -30,6 +30,11 @@ object SmartRules{
         inRange(hour,rule.nightStart,rule.nightEnd)->rule.night
         weekday in 1..5 && inRange(hour,rule.start,rule.end)->rule.alternate
         else->""
+    }
+    fun wifi(c: Context): Boolean {
+        val manager = c.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        return manager.getNetworkCapabilities(manager.activeNetwork)
+            ?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true
     }
     fun headphones(c:Context)=runCatching{
         c.getSystemService(android.media.AudioManager::class.java)?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
@@ -56,6 +61,7 @@ object SmartRules{
                 val now=java.time.LocalDateTime.now()
                 val target=when(rule.mode){
                     "Home / work / night"->profile(rule,now.hour,now.dayOfWeek.value)
+                    "Wi-Fi" -> if (wifi(c)) rule.alternate else ""
                     "Charging"->if(c.getSystemService(android.os.BatteryManager::class.java)?.isCharging==true)rule.alternate else ""
                     "Headphones"->if(headphones(c))rule.alternate else ""
                     "Playing music"->if(Music.controller(c,p.kit.player)?.playbackState?.state==android.media.session.PlaybackState.STATE_PLAYING)rule.alternate else ""

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
@@ -203,6 +204,12 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }}) {
         val viewportWidth=maxWidth
         val viewportHeight=maxHeight
+        LaunchedEffect(viewportWidth,viewportHeight,previewSize,zoom) {
+            val maxX=viewportWidth.value*context.resources.displayMetrics.density*.4f
+            val maxY=viewportHeight.value*context.resources.displayMetrics.density*.4f
+            panX=panX.coerceIn(-maxX,maxX)
+            panY=panY.coerceIn(-maxY,maxY)
+        }
         val aspect=when(previewSize){"Small"->1f;"Wide"->2.2f;"Large"->1f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f}
         val fittedWidth=minOf(viewportWidth,viewportHeight*aspect)
         val fittedHeight=fittedWidth/aspect
@@ -275,6 +282,23 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         active?.takeIf{it in visibleLayers}?.let{a->
             val edge=Color(0xFFececec)
             val others=visibleLayers.filter{it.id !in selection}
+            val left = others.filter { it.x+it.width <= a.x && it.y < a.y+a.height && it.y+it.height > a.y }
+                .maxOfOrNull { it.x+it.width } ?: 0f
+            val above = others.filter { it.y+it.height <= a.y && it.x < a.x+a.width && it.x+it.width > a.x }
+                .maxOfOrNull { it.y+it.height } ?: 0f
+            val pen = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color=android.graphics.Color.WHITE
+                textSize=11.sp.toPx()
+                setShadowLayer(4f,0f,0f,android.graphics.Color.BLACK)
+            }
+            val start=Offset(size.width*a.x,size.height*a.y)
+            drawLine(edge,Offset(left*size.width,start.y),start,2f)
+            drawLine(edge,Offset(start.x,above*size.height),start,2f)
+            val gapX=((a.x-left)*size.width/density).roundToInt()
+            val gapY=((a.y-above)*size.height/density).roundToInt()
+            val label="← $gapX  ↑ $gapY dp"
+            drawContext.canvas.nativeCanvas.drawText(label,start.x.coerceAtMost((size.width-pen.measureText(label)).coerceAtLeast(0f)),
+                (start.y-4.dp.toPx()).coerceAtLeast(pen.textSize),pen)
             for(x in listOf(a.x,a.x+a.width/2,a.x+a.width)){
                 if(others.any{b->listOf(b.x,b.x+b.width/2,b.x+b.width).any{kotlin.math.abs(it-x)<.001f}})
                     drawLine(edge,Offset(size.width*x,0f),Offset(size.width*x,size.height),2f)
@@ -478,6 +502,14 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(active.kind=="Text")OutlinedTextField(active.value,{replace(active.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
         if(active.kind=="Photo")OutlinedButton(onClick={photoTarget=active.id;photo.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose image")}
         if(active.kind=="GIF"){OutlinedButton(onClick={assetTarget=active.id;gifPicker.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text("Import animated GIF")};Text("Animated editor preview only. Home screen displays the first frame.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
+        if (active.kind=="Music bars") {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                listOf("Bars","Wave","Dots","Steps").forEach { mode ->
+                    FilterChip(active.option.ifBlank { "Bars" } == mode,
+                        { edit(active.copy(option=mode)) },label={ Text(mode) })
+                }
+            }
+        }
         if(active.kind=="Music bars")Text("Decorative playback animation, not a measured audio waveform. Home screen displays static bars.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         if(active.kind=="World clock"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.zones.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o.substringAfterLast('/').replace('_',' '))})}}}
         if(active.kind=="Agenda")OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
@@ -493,13 +525,28 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(active.kind=="Ring"||active.kind=="System info"||active.kind=="Weather"){
             val options=when(active.kind){"Ring"->AdvancedElements.ringSources;"System info"->AdvancedElements.systemSources;"Weather"->AdvancedElements.weatherFields;else->AdvancedElements.haActions}
             Text("Data / action",fontWeight=FontWeight.Medium)
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){options.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o)})}}
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){options.forEach { option ->
+                FilterChip(selected=active.option==option,onClick={
+                    val action=when {
+                        option=="Forecast switch" -> "Toggle details"
+                        active.option=="Forecast switch" && active.action=="Toggle details" -> "Refresh"
+                        else -> active.action
+                    }
+                    edit(active.copy(option=option,action=action))
+                },label={Text(option)})
+            }}
         }
         if(active.kind=="Ring"){
             LayerSlider("Ring thickness",active.stroke,1..30,true,{replace(active.copy(stroke=it))},{checkpoint()})
             Row(verticalAlignment=Alignment.CenterVertically){Text("Show percentage",Modifier.weight(1f));Switch(active.showValue,{edit(active.copy(showValue=it))})}
         }
         if(active.kind=="Weather"){
+            if (active.option=="Forecast switch") Text("Tap the installed forecast to switch between hourly and seven-day views.")
+            if (active.option=="Live capsule") {
+                Text("Shows playing music, charging, an event in the next two hours, then weather.")
+                TextButton(onClick={ calendarPermission.launch(android.Manifest.permission.READ_CALENDAR) }) { Text("Allow calendar access") }
+                TextButton(onClick={ context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) { Text("Allow music access") }
+            }
             OutlinedTextField(active.latitude,{replace(active.copy(latitude=it.take(24)))},label={Text("Latitude")},singleLine=true,modifier=Modifier.fillMaxWidth())
             OutlinedTextField(active.longitude,{replace(active.copy(longitude=it.take(24)))},label={Text("Longitude")},singleLine=true,modifier=Modifier.fillMaxWidth())
             OutlinedButton(onClick={assetNotice="Fetching weather…";Weather.request(context,active){ok->assetNotice=if(ok)"Weather updated"else "Weather unavailable. Check coordinates and connection."}},modifier=Modifier.fillMaxWidth()){Text("Fetch weather")}
@@ -527,6 +574,14 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(styleOpen){
         if(active.kind !in listOf("Clock","Date","Analog clock","World clock","Checklist","Switch")){LayerSlider("Rotation · degrees",active.rotation,-180..180,!active.locked,{replace(active.copy(rotation=it))},{checkpoint()});if(active.action!="None"&&active.rotation!=0)Text("Tap area remains rectangular and unrotated.",fontSize=11.sp,color=MaterialTheme.colorScheme.secondary)}
         if(active.kind !in listOf("Clock","Date","Analog clock","Calendar","Ring","Progress","Music bars","Photo","Album art","Slideshow","GIF","Icon","App shortcut")){
+            if (active.kind in listOf("Text","Weather","Button")) {
+                LayerSlider("Line height · %",active.lineHeight,80..180,true,{replace(active.copy(lineHeight=it))},{checkpoint()})
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    TextButton(onClick={edit(active.copy(outline=0,glow=0,shadow=0))}) { Text("Plain text") }
+                    TextButton(onClick={edit(active.copy(outline=1,glow=5,shadow=0,tracking=6))}) { Text("Neon edge") }
+                    TextButton(onClick={edit(active.copy(outline=0,glow=0,shadow=7,shadowY=3,weight=600))}) { Text("Raised text") }
+                }
+            }
             if(active.kind!="Shape")LayerSlider("Letter spacing",active.tracking,-5..30,true,{replace(active.copy(tracking=it))},{checkpoint()})
             if(active.shadow>0)LayerSlider("Shadow horizontal",active.shadowX,-24..24,true,{replace(active.copy(shadowX=it))},{checkpoint()})
             if(active.glow>0 && active.kind!="Shape")Options(listOf("Match")+BlackStyle.ink,active.glowInk.ifBlank{"Match"}){edit(active.copy(glowInk=if(it=="Match")"" else it))}

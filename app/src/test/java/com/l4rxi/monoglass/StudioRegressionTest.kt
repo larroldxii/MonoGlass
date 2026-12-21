@@ -5,6 +5,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun oledAndLauncherGrids() {
+        assertEquals(6,OledGallery.designs.size)
+        val weekly=OledGallery.designs.single { it.title=="Week ahead" }.build()
+        val copy=Preset.parse(weekly.json())
+        for (width in listOf(220,440)) {
+            assertEquals("Hourly",StudioParts.forWidth(copy,width).layers.single().option)
+            assertEquals("Seven days",StudioParts.forWidth(copy,width,true).layers.single().option)
+        }
+        val capsule=OledGallery.designs.single { it.title=="Pulse capsule" }.build()
+        assertTrue(capsule.hasCapsule())
+        assertTrue(Weather.locations(capsule).isEmpty())
+        assertEquals(135,Preset.parse(capsule.json()).layers.single().lineHeight)
+        assertEquals("Wi-Fi",SmartRule.parse(SmartRule(mode="Wi-Fi").json()).mode)
+        val first=Placement("a",0,0,2,2)
+        assertFalse(Placement("b",1,1,2,2).fits(4,listOf(first)))
+        assertTrue(Placement("b",2,0,2,2).fits(4,listOf(first)))
+        assertFalse(Placement("b",3,0,2,2).fits(4,listOf(first)))
+    }
+
     @Test fun linkedStylesAndInstalledCopiesKeepLocalData() {
         val base = CanvasLayer.create("Checklist").copy(value="[ ] Read",color="#112233")
         val component = Preset(type="Custom",folder="Components",layers=listOf(base))

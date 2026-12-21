@@ -18,7 +18,7 @@ import kotlin.math.*
 object AdvancedElements {
     val ringSources=listOf("Battery","Music","RAM used","Storage used")
     val systemSources=listOf("RAM used","Storage used","Battery","Battery temperature","Charging status","Uptime")
-    val weatherFields=listOf("Temperature","Feels like","Condition","Humidity","Wind","Today high / low","Rain chance")
+    val weatherFields=listOf("Temperature","Feels like","Condition","Humidity","Wind","Today high / low","Rain chance","Hourly","Seven days","Forecast switch","Live capsule")
     val haActions=listOf("Toggle light","Brightness","Light color","Temperature","Humidity","Sensor","Toggle switch","Run script","Activate scene")
     fun battery(ctx:Context):Int?=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf{it in 0..100}
     private fun memory(ctx:Context):Pair<Long,Long>?=runCatching{val m=ActivityManager.MemoryInfo();requireNotNull(ctx.getSystemService(ActivityManager::class.java)).getMemoryInfo(m);(m.totalMem-m.availMem).coerceAtLeast(0) to m.totalMem}.getOrNull()

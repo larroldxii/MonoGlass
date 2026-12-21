@@ -3,8 +3,7 @@ package com.l4rxi.monoglass
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.foundation.layout.*
@@ -60,12 +59,12 @@ object StudioLayout {
 // Gallery thumbnails are bounded and reused across page changes and display resizing.
 // They are snapshots, not live background rendering loops.
 object StudioThumbnails{
-    private val rendering=Mutex()
+    private val rendering=kotlinx.coroutines.sync.Semaphore(2)
     @Composable internal fun preview(context:Context,key:String,p:Preset,wide:Boolean):Bitmap?{
         val image=remember(key){mutableStateOf(cache.get(key))}
         LaunchedEffect(key){
             if(image.value==null)image.value=withContext(Dispatchers.Default){
-                rendering.withLock{
+                rendering.withPermit{
                     try{get(context.applicationContext,key,p,wide)}
                     catch(e:RuntimeException){
                         StudioDiagnostics.record(context,"Gallery preview failed",e)
@@ -76,7 +75,7 @@ object StudioThumbnails{
         }
         return image.value
     }
-    private val cache=object:LruCache<String,Bitmap>(6*1024*1024){
+    private val cache=object:LruCache<String,Bitmap>(10*1024*1024){
         override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
     }
     fun clearCache()=cache.evictAll()
