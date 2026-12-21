@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -117,6 +119,31 @@ internal fun studioColors(theme:String,accent:String):ColorScheme{
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(item.name.ifBlank { "Untitled" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                     Text(item.type, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+        }
+    }
+}
+
+@Composable internal fun DraftsPanel(drafts: List<WidgetDraft>, resume: (Preset) -> Unit, discard: (String) -> Unit) {
+    if (drafts.isEmpty()) return
+    Text("Drafts", style = MaterialTheme.typography.titleMedium)
+    LazyRow(Modifier.fillMaxWidth().testTag("drafts"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(drafts, key = { it.preset.id }) { draft ->
+            val preset = draft.preset
+            OutlinedCard(Modifier.width(228.dp)) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text(preset.name.ifBlank { "Untitled" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall)
+                    Text(preset.type, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    Row {
+                        TextButton(onClick = { resume(preset) }, modifier = Modifier.testTag("resume_draft_" + preset.id)) {
+                            Text("Resume")
+                        }
+                        TextButton(onClick = { discard(preset.id) }, modifier = Modifier.testTag("discard_draft_" + preset.id)) {
+                            Text("Discard draft")
+                        }
+                    }
                 }
             }
         }

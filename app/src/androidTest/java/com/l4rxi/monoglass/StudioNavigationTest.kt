@@ -152,6 +152,71 @@ class StudioNavigationTest {
         compose.onNodeWithTag("nav_Settings",useUnmergedTree=true).assertIsDisplayed()
     }
 
+    @Test fun draftsResumeAndClearIndependently() {
+        val store = Store(compose.activity.applicationContext)
+        val name = compose.onNodeWithTag("preset_name")
+        fun startDraft(type: String, title: String, size: String) {
+            navigate("Create")
+            compose.onNodeWithTag("create_$type", useUnmergedTree = true).performScrollTo().performClick()
+            compose.onNodeWithText(size).performScrollTo().performClick()
+            name.performScrollTo().performTextReplacement(title)
+        }
+
+        val runId = java.util.UUID.randomUUID().toString().take(6)
+        val firstName = "Unfinished clock $runId"
+        val secondName = "Unfinished text $runId"
+        startDraft("Clock", firstName, "Wide")
+        navigate("Gallery")
+        startDraft("Text", secondName, "Small")
+        navigate("Gallery")
+        compose.onNodeWithText("Continue editing · $secondName").assertIsDisplayed()
+        compose.activityRule.scenario.recreate()
+
+        val first = store.drafts().single { it.preset.name == firstName }
+        val second = store.drafts().single { it.preset.name == secondName }
+        navigate("Create")
+        compose.onNodeWithTag("drafts").performScrollToKey(first.preset.id)
+        compose.onNodeWithTag("resume_draft_" + first.preset.id).performScrollTo().performClick()
+        name.performScrollTo().assert(hasText(firstName))
+        compose.onNodeWithText("Wide").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Save").assertIsDisplayed().performClick()
+        navigate("Create")
+        check(store.presets().any { it.id == first.preset.id && it.name == firstName })
+        check(store.drafts().none { it.preset.id == first.preset.id })
+        check(store.drafts().any { it.preset.id == second.preset.id && it.previewSize == "Small" })
+
+        compose.onNodeWithTag("drafts").performScrollToKey(second.preset.id)
+        compose.onNodeWithTag("discard_draft_" + second.preset.id).performScrollTo().performClick()
+        check(store.drafts().none { it.preset.id == second.preset.id })
+        check(store.presets().none { it.id == second.preset.id })
+    }
+
+    @Test fun legacyDraftRemainsAvailableAlongsideNewDrafts() {
+        val context = compose.activity.applicationContext
+        val store = Store(context)
+        val prefs = context.getSharedPreferences("monoglass", android.content.Context.MODE_PRIVATE)
+        val previous = prefs.getString("unfinished", null)
+        val legacy = Preset(name = "Legacy draft")
+        val newer = WidgetDraft(Preset(name = "New Fold draft", type = "Custom", wideAt = 360,
+            layers = listOf(CanvasLayer.create("Text"))),
+            previewSize = "Wide", advanced = true)
+        try {
+            prefs.edit().putString("unfinished", legacy.json().toString()).apply()
+            store.saveDraft(newer)
+            check(store.drafts().any { it == WidgetDraft(legacy) })
+            store.saveDraft(WidgetDraft(legacy, "Large"))
+            check(!prefs.contains("unfinished"))
+            check(store.drafts().count { it.preset.id == legacy.id && it.previewSize == "Large" } == 1)
+            store.discardDraft(legacy.id)
+            check(store.drafts().none { it.preset.id == legacy.id })
+            check(store.drafts().any { it.copy(updatedAt = 0) == newer })
+        } finally {
+            store.discardDraft(legacy.id)
+            store.discardDraft(newer.preset.id)
+            prefs.edit().putString("unfinished", previous).apply()
+        }
+    }
+
     @Test fun normalLaunchStartsInGalleryAndOffersPinInsteadOfApply(){
         compose.onNodeWithTag("gallery_page",useUnmergedTree=true).assertIsDisplayed()
         compose.onNodeWithTag("nav_Gallery",useUnmergedTree=true).assertIsSelected()
