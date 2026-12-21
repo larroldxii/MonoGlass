@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-@Composable internal fun ComponentShelf(source:Preset,selection:Set<String>,store:Store,close:()->Unit,insert:(Preset)->Unit){
+@Composable internal fun ComponentShelf(source:Preset,selection:Set<String>,store:Store,close:()->Unit,insert:(Preset, Boolean)->Unit){
     var name by rememberSaveable{mutableStateOf("")}
     var items by remember{mutableStateOf(store.presets().filter{it.type=="Custom"&&it.folder=="Components"&&it.layers.isNotEmpty()})}
     AlertDialog(onDismissRequest=close,title={Text("Components")},text={
@@ -38,9 +38,13 @@ import androidx.compose.ui.window.DialogProperties
                     store.save(component);items=listOf(component)+items;name=""
                 }){Text("Save selection")}
             }
+            Text("Link styles to follow future changes to matching layers. Position, text and actions stay local.")
             items.forEach{item->
                 val fits=source.layers.size+item.layers.size<=24
-                OutlinedButton(enabled=fits,onClick={insert(item)},modifier=Modifier.fillMaxWidth()){
+                if (item.id != source.id && source.folder != "Components") {
+                    TextButton(enabled = fits, onClick = { insert(item,true) }) { Text("Link styles · " + item.name) }
+                }
+                OutlinedButton(enabled=fits,onClick={insert(item,false)},modifier=Modifier.fillMaxWidth()){
                     Text(item.name+" · "+item.layers.size+if(fits)" layers" else " · exceeds 24 layers")
                 }
             }

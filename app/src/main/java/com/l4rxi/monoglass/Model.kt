@@ -38,7 +38,7 @@ data class Preset(val id: String = UUID.randomUUID().toString(), val name: Strin
         fun parse(j: JSONObject): Preset = Preset(j.optString("id",UUID.randomUUID().toString()), j.optString("name","My widget").take(80), j.optString("type","Clock").takeIf{it in types} ?: "Clock", j.optInt("opacity",85).coerceIn(0,100), j.optInt("radius",18).coerceIn(0,40), j.optInt("border",12).coerceIn(0,100), j.optInt("padding",16).coerceIn(4,32), j.optInt("font",100).coerceIn(70,140), j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))} ?: "#FFFFFF", j.optString("title","Hello").take(160), j.optString("subtitle","Make it yours").take(200), j.optString("photo", "").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))} ?: "", j.optJSONArray("apps")?.let { a -> (0 until minOf(a.length(),12)).map{a.optString(it)} } ?: emptyList(), j.optInt("columns",3).coerceIn(2,4), j.optBoolean("labels",false), j.optBoolean("monochrome",true), j.optBoolean("showArt",true), j.optBoolean("showProgress",true), j.optBoolean("showHeader",false), j.optString("alignment","Left").takeIf{it in listOf("Left","Center","Right")} ?: "Left", j.optInt("borderWidth",1).coerceIn(0,5), j.optString("glassStyle","Glass").takeIf{it in listOf("Glass","Solid","Clear","Gradient")} ?: "Glass", j.optJSONArray("layers")?.let{a->(0 until minOf(a.length(),24)).mapNotNull{i->a.optJSONObject(i)?.let{CanvasLayer.parse(it)}}}?:emptyList(),j.optString("folder").trim().take(60),j.optString("gradientStart","#1C1C1E").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#1C1C1E",j.optString("gradientEnd","#070709").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#070709",j.optInt("gradientAngle",135).coerceIn(0,360),j.optInt("canvasWidth",300).coerceIn(80,800),j.optInt("canvasHeight",200).coerceIn(80,800),j.optInt("highlight",0).coerceIn(0,100),j.optInt("frost",0).coerceIn(0,100),j.optInt("innerShade",0).coerceIn(0,100),j.optInt("edgeGlow",0).coerceIn(0,100),j.optString("glowColor","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",SmartRule.parse(j.optJSONObject("smart")),j.optInt("wideAt").takeIf{it in 160..640}?:0,Kit.parse(j.optJSONObject("kit")),GlassFinish.parse(j.optJSONObject("finish")),LayoutStyle.parse(j.optJSONObject("layout")),j.optJSONObject("wideLayout")?.let{LayoutStyle.parse(it)})
     }
 }
-internal data class WidgetDraft(
+data class WidgetDraft(
     val preset: Preset,
     val previewSize: String = "Medium",
     val advanced: Boolean = preset.type == "Custom" && preset.layers.isEmpty(),
@@ -64,7 +64,31 @@ internal data class WidgetDraft(
 class Store(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("monoglass", Context.MODE_PRIVATE)
     fun presets(): List<Preset> = runCatching { val a=JSONArray(prefs.getString("presets","[]")); (0 until a.length()).map{Preset.parse(a.getJSONObject(it))} }.getOrDefault(emptyList())
-    fun save(p: Preset) { val previous=presets();val old=previous.find{it.id==p.id};if(old==p)return;val list=previous.filterNot{it.id==p.id}+p; prefs.edit().putString("presets",JSONArray(list.map{it.json()}).toString()).apply();Vault.changed(ctx,old) }
+    fun save(p: Preset) {
+        val previous = presets()
+        val old = previous.find { it.id == p.id }
+        if (old == p) return
+        val list = previous.filterNot { it.id == p.id }.map { StudioParts.syncStyles(it,p) } + p
+        val editor = prefs.edit().putString("presets", JSONArray(list.map { it.json() }).toString())
+        val changed = mutableListOf<Int>()
+        if (old != null) {
+            for (id in GlassWidget.ids(ctx)) {
+                val installed = widget(id) ?: continue
+                val next = StudioParts.syncStyles(installed,p)
+                if (installed != next) {
+                    editor.putString("widget:$id",next.json().toString())
+                    changed.add(id)
+                }
+            }
+            drafts().forEach { draft ->
+                val next = StudioParts.syncStyles(draft.preset,p)
+                if (next != draft.preset) editor.putString("draft:" + next.id,draft.copy(preset=next).json().toString())
+            }
+        }
+        editor.apply()
+        changed.forEach { id -> runCatching { GlassWidget.render(ctx,id) } }
+        Vault.changed(ctx,old)
+    }
     fun merge(items:List<Preset>){val list=(presets()+items).distinctBy{it.id};prefs.edit().putString("presets",JSONArray(list.map{it.json()}).toString()).apply()}
     fun theme():String=prefs.getString("studioTheme","Obsidian").orEmpty().takeIf{it in StudioThemes.names}?:"Obsidian"
     fun setTheme(value:String){if(value in StudioThemes.names)prefs.edit().putString("studioTheme",value).apply()}

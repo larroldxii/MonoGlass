@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -174,6 +175,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         TextButton(onClick={zoom=(zoom+.25f).coerceAtMost(3f)}){Text("+")}}
         if(animated)FilterChip(selected=animate,onClick={animate=!animate},label={Text(if(animate)"Preview playing" else "Preview paused")})
         if(source.wideAt>0){
+            FoldPreviewButton(source, details)
             FilterChip(modifier=Modifier.testTag("layout_cover"),selected=!wide,onClick={onSize("Large")},label={Text("Cover")})
             FilterChip(modifier=Modifier.testTag("layout_unfolded"),selected=wide,onClick={onSize("Wide")},label={Text("Unfolded")})
         }
@@ -222,7 +224,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             val isSelected=l.id in selection||selected==l.id
             Box(Modifier.offset(cw*l.x,ch*l.y).size(cw*l.width,ch*l.height)
                 .then(if(isSelected)Modifier.border(1.dp,Color(0xFFa9a9a9))else Modifier)
-                .clickable(enabled=!panMode){choose(l);if(!multi){tab="Properties";geometryOpen=false}}
+                .semantics {
+                    contentDescription = "Select ${l.label}, ${l.kind}"
+                    this.selected = isSelected
+                    if (l.locked) stateDescription = "Locked"
+                }.clickable(enabled=!panMode){choose(l);if(!multi){tab="Properties";geometryOpen=false}}
                 .pointerInput(l.id,l.locked,w,h,sx,sy,snap,divisions,panMode,multi){
                     if(!panMode){
                         var dx=0f;var dy=0f;var origins=emptyList<CanvasLayer>()
@@ -337,7 +343,17 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }}
     if(p.layers.isEmpty())Text("Tap Add element to place a clock, image, text or other item.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
     p.layers.asReversed().forEachIndexed{order,l->key(l.id){
-        Row(Modifier.fillMaxWidth().testTag("layer_order_"+order).background(if(l.id in selection)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(10.dp)).clickable{choose(l);if(!multi)tab="Properties"}.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().testTag("layer_order_"+order).semantics {
+            stateDescription = listOfNotNull("Layer ${order+1}", if (l.locked) "Locked" else null,
+                if (l.hidden) "Hidden" else null).joinToString(", ")
+            if (!l.locked) customActions = listOf("Raise layer" to 1,"Lower layer" to -1).mapNotNull { (label,step) ->
+                if (order-step !in current.layers.indices) null else CustomAccessibilityAction(label) {
+                    checkpoint()
+                    changed(StudioParts.reorder(current,l.id,step))
+                    true
+                }
+            }
+        }.background(if(l.id in selection)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(10.dp)).clickable{choose(l);if(!multi)tab="Properties"}.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
             var dragging by remember{mutableStateOf(false)}
             val density=LocalDensity.current
             Text("☰",modifier=Modifier.testTag("drag_rank_"+order).background(if(dragging)MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
@@ -400,7 +416,30 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                 }
             }
         }
+        if (active.componentId.isNotEmpty()) {
+            TextButton(onClick = { edit(active.copy(componentId="",componentLayer="")) }) {
+                Text("Unlink layer style")
+            }
+        }
         if(geometryOpen){
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            val index = current.layers.indexOfFirst { it.id == active.id }
+            for ((label,step) in listOf("Raise layer" to 1, "Lower layer" to -1)) {
+                TextButton(enabled = !active.locked && index + step in current.layers.indices, onClick = {
+                    checkpoint()
+                    changed(StudioParts.reorder(current,active.id,step))
+                }) { Text(label) }
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            for ((label,delta) in listOf("Narrower" to (-.01f to 0f), "Wider" to (.01f to 0f),
+                "Shorter" to (0f to -.01f), "Taller" to (0f to .01f))) {
+                TextButton(enabled = !active.locked, onClick = {
+                    edit(CanvasGeometry.resize(active,delta.first,delta.second,false,false,false))
+                }) { Text(label) }
+            }
+        }
+        Text("Size ${(active.width*100).roundToInt()}% by ${(active.height*100).roundToInt()}%")
         Text("Nudge · 0.5% per tap",fontSize=12.sp)
         Text("X "+(active.x*1000).roundToInt()/10f+"%   Y "+(active.y*1000).roundToInt()/10f+"%",modifier=Modifier.testTag("layer_coordinates"),fontSize=12.sp)
         Row(Modifier.fillMaxWidth()){
@@ -671,8 +710,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }
 
     }
-    if(componentsOpen)ComponentShelf(source,selection,store,{componentsOpen=false}){component->
-        val parts=StudioParts.copies(component.layers)
+    if(componentsOpen)ComponentShelf(source,selection,store,{componentsOpen=false}){component, link ->
+        val parts = StudioParts.copies(component.layers).mapIndexed { index, layer ->
+            layer.copy(componentId = if (link) component.id else "",
+                componentLayer = if (link) component.layers[index].id else "")
+        }
         checkpoint()
         onChange(source.copy(layers=source.layers+parts))
         selection=parts.map{it.id}.toSet();selected=selection.firstOrNull();componentsOpen=false;tab="Layers"

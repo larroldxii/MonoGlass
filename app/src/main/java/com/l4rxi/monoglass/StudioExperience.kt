@@ -1,6 +1,8 @@
 package com.l4rxi.monoglass
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import android.os.SystemClock
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -159,13 +161,13 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
         current ?: mutableStateOf(initial()).also { current = it }
 
     private var history: StudioHistory? = null
-    fun historyFor(draft: Preset, editing: Boolean): StudioHistory {
+    fun historyFor(draft: Preset, editing: Boolean, context: Context?): StudioHistory {
         if (!editing) {
             history = null
             return StudioHistory(draft)
         }
         return history?.takeIf { it.original.id == draft.id }
-            ?: StudioHistory(draft).also { history = it }
+            ?: StudioHistory(draft).also { if (context != null) it.restore(context,draft); history = it }
     }
 }
 
@@ -196,7 +198,7 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
     }
 }
 
-// Keep history in memory. Group continuous slider movements and typing into a single edit.
+// Keep the latest edits across sessions. Group continuous slider movements and typing into a single edit.
 internal class StudioHistory(val original: Preset) {
     val canvas=CanvasTimeline()
     private val past = mutableStateListOf<Preset>()
@@ -217,6 +219,40 @@ internal class StudioHistory(val original: Preset) {
         lastKey = key
         lastTime = now
     }
+    fun persist(context: Context, current: Preset) {
+        fun encode(entries: List<Pair<Preset,Boolean>>) = JSONArray(entries.takeLast(12).map { (preset, wide) ->
+            preset.json().put("historyWide", wide)
+        })
+        val state = JSONObject().put("current", current.json())
+            .put("past", encode(past.map { it to false }))
+            .put("future", encode(future.map { it to false }))
+            .put("canvasPast", encode(canvas.past)).put("canvasFuture", encode(canvas.future))
+        context.getSharedPreferences("undo_history",0).edit().putString(current.id,state.toString()).apply()
+    }
+
+    fun restore(context: Context, current: Preset) {
+        val raw = context.getSharedPreferences("undo_history",0).getString(current.id,null) ?: return
+        runCatching {
+            val state = JSONObject(raw)
+            if (Preset.parse(state.getJSONObject("current")) != Preset.parse(current.json())) return
+            fun decode(key: String): List<Pair<Preset,Boolean>> {
+                val entries = state.getJSONArray(key)
+                return List(entries.length()) { index ->
+                    val item = entries.getJSONObject(index)
+                    Preset.parse(item).also { require(it.id == current.id) } to item.optBoolean("historyWide")
+                }
+            }
+            val previous = decode("past")
+            val next = decode("future")
+            val canvasPrevious = decode("canvasPast")
+            val canvasNext = decode("canvasFuture")
+            past.addAll(previous.map { it.first })
+            future.addAll(next.map { it.first })
+            canvas.past = canvasPrevious
+            canvas.future = canvasNext
+        }
+    }
+
     fun undo(current: Preset): Preset {
         if (!canUndo) return current
         lastKey = ""
