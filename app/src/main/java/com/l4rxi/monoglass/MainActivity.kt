@@ -80,27 +80,49 @@ open class MainActivity:ComponentActivity(){
                 else Preset()
             }
         }
-        var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by rememberSaveable{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")};val scope=rememberCoroutineScope();var busy by remember{mutableStateOf(false)};var folderFilter by rememberSaveable{mutableStateOf<String?>(null)};var folderTarget by remember{mutableStateOf<Preset?>(null)};var folderName by remember{mutableStateOf("")};var galleryCategory by rememberSaveable{mutableStateOf("All")};var libraryTab by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(intent.getStringExtra("studio_destination")?.takeIf{it in listOf("Gallery","Library","Create")}?: "Gallery")};var advancedMode by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(draft.type=="Custom"&&draft.layers.isEmpty())};var simpleMore by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(false)};var helpAdd by rememberSaveable{mutableStateOf(false)};var leaveEditor by remember{mutableStateOf(false)};var leaveDestination by rememberSaveable{mutableStateOf("Gallery")};var settingsOpen by rememberSaveable{mutableStateOf(this is StudioSettingsActivity)};var cardMenu by remember{mutableStateOf<String?>(null)};var gallerySearch by rememberSaveable{mutableStateOf("")};var tutorial by remember{mutableStateOf(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID&&this !is StudioSettingsActivity&&!store.hasSeenTutorial())};var unfinished by remember{mutableStateOf(store.unfinished())};var diagnostics by remember{mutableStateOf(false)};var choosePreset by remember{mutableStateOf(configuring&&store.pendingForNew(widgetId)==null&&saved.isNotEmpty())};val displayWidth=LocalConfiguration.current.screenWidthDp;val columns=StudioLayout.columns(displayWidth);val editorStates=rememberSaveableStateHolder() 
+        var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by rememberSaveable{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")};val scope=rememberCoroutineScope();var busy by remember{mutableStateOf(false)};var folderFilter by rememberSaveable{mutableStateOf<String?>(null)};var folderTarget by remember{mutableStateOf<Preset?>(null)};var folderName by remember{mutableStateOf("")};var galleryCategory by rememberSaveable{mutableStateOf("All")};var libraryTab by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(intent.getStringExtra("studio_destination")?.takeIf{it in listOf("Gallery","Library","Create")}?: "Gallery")}
+        var advancedMode by rememberSaveable { mutableStateOf(draft.type == "Custom" && draft.layers.isEmpty()) }
+        var simpleMore by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(false)};var helpAdd by rememberSaveable{mutableStateOf(false)};var leaveEditor by remember{mutableStateOf(false)};var leaveDestination by rememberSaveable{mutableStateOf("Gallery")};var settingsOpen by rememberSaveable{mutableStateOf(this is StudioSettingsActivity)};var cardMenu by remember{mutableStateOf<String?>(null)};var gallerySearch by rememberSaveable{mutableStateOf("")};var tutorial by remember{mutableStateOf(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID&&this !is StudioSettingsActivity&&!store.hasSeenTutorial())};var diagnostics by remember{mutableStateOf(false)};var choosePreset by remember{mutableStateOf(configuring&&store.pendingForNew(widgetId)==null&&saved.isNotEmpty())};val displayWidth=LocalConfiguration.current.screenWidthDp;val columns=StudioLayout.columns(displayWidth);val editorStates=rememberSaveableStateHolder()
         val initialPendingToken by rememberSaveable(widgetId){mutableStateOf(store.pendingToken())}
         val initialPendingId by rememberSaveable(widgetId){mutableStateOf(if(configuring)store.pendingForNew(widgetId)?.id else null)}
         var healthOpen by rememberSaveable{mutableStateOf(false)}
         val history=remember(draft.id,screen){editorSession.historyFor(draft,screen=="editor")}
         var comparing by rememberSaveable(draft.id,screen){mutableStateOf(false)}
+        var drafts by remember { mutableStateOf(store.drafts()) }
+        fun openDesign(preset: Preset, size: String = "Medium") {
+            val unfinished = drafts.firstOrNull {
+                widgetId <= AppWidgetManager.INVALID_APPWIDGET_ID && it.preset.id == preset.id
+            }
+            val design = unfinished?.preset ?: preset
+            draft = design
+            previewSize = unfinished?.previewSize ?: size
+            advancedMode = unfinished?.advanced ?: (design.type == "Custom" && design.layers.isEmpty())
+            screen = "editor"
+        }
+        fun discardDraft(id: String) {
+            store.discardDraft(id)
+            drafts = store.drafts()
+        }
         fun edit(next:Preset,key:String=""){
             history.record(draft,next,key)
             draft=next
         }
         if(comparing) CompareDesigns(history.original,draft,previewSize){comparing=false}
         val editTools:@Composable ()->Unit = { EditTools(history,draft,{draft=it},{comparing=true}) }
-        fun persistUnfinished(){
+        fun persistDraft(){
             if(screen=="editor"&&widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID){
-                if(store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft}
-                else{store.clearUnfinished(draft.id);unfinished=store.unfinished()}
+                if (store.presets().any { it == draft }) store.discardDraft(draft.id)
+                else store.saveDraft(WidgetDraft(draft, previewSize, advancedMode))
             }
         }
-        LaunchedEffect(draft,screen,widgetId){if(screen=="editor"&&widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID){delay(650);persistUnfinished()}}
+        LaunchedEffect(draft, screen, widgetId, previewSize, advancedMode) {
+            if (screen == "editor" && widgetId <= AppWidgetManager.INVALID_APPWIDGET_ID) {
+                delay(650)
+                persistDraft()
+            }
+        }
         // Flush an edit if the cover display handoff or backgrounding occurs before the debounce.
-        val flushDraft by rememberUpdatedState(newValue={persistUnfinished()})
+        val flushDraft by rememberUpdatedState(newValue={persistDraft()})
         DisposableEffect(lifecycle){
             val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)flushDraft() else if(event==Lifecycle.Event.ON_RESUME)WidgetHealth.refreshBatteryIfNeeded(this@MainActivity)}
             lifecycle.addObserver(observer)
@@ -108,7 +130,7 @@ open class MainActivity:ComponentActivity(){
         }
         fun save(){
             if(!configuring && widgetId>0)draft=DesignSets.reconcile(history.original,draft,store.widget(widgetId))
-            store.save(draft);preferences.record(draft.id);store.clearUnfinished(draft.id);unfinished=store.unfinished(); saved=store.presets(); if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){val previous=store.widget(widgetId)
+            store.save(draft);preferences.record(draft.id);if(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID)discardDraft(draft.id);saved=store.presets(); if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){val previous=store.widget(widgetId)
                 val rendered=runCatching{
                     check(AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider==ComponentName(this,GlassWidget::class.java))
                     store.bind(widgetId,draft)
@@ -119,7 +141,7 @@ open class MainActivity:ComponentActivity(){
                     StudioDiagnostics.record(this,"Apply failed",rendered.exceptionOrNull());notice="Could not update this widget. Try Apply again or check widget placement diagnostics in Settings.";Toast.makeText(this,notice,Toast.LENGTH_LONG).show();return};StudioDiagnostics.record(this,"Widget update submitted");if(configuring && initialPendingId!=null && initialPendingId==store.pending()?.id && initialPendingToken==store.pendingToken())store.clearPending();Weather.schedule(this);if(HomeAssistant.needsRefresh(SmartRules.effective(this,draft)))Weather.refreshOne(this,widgetId);setResult(Activity.RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));Toast.makeText(this,"Widget applied to home screen",Toast.LENGTH_SHORT).show();finish()} else notice="Preset saved"}
         fun pin(){
             if(configuring||widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){save();return}
-            store.save(draft);preferences.record(draft.id);store.clearUnfinished(draft.id);unfinished=store.unfinished();saved=store.presets();val token=UUID.randomUUID().toString();store.setPending(draft,token)
+            store.save(draft);preferences.record(draft.id);discardDraft(draft.id);saved=store.presets();val token=UUID.randomUUID().toString();store.setPending(draft,token)
             val m=AppWidgetManager.getInstance(this)
             if(!runCatching{m.isRequestPinAppWidgetSupported}.getOrDefault(false)){store.setPending(draft);StudioDiagnostics.record(this,"Launcher does not support pinning");notice="Your launcher requires manual widget placement.";helpAdd=true;return}
             val i=Intent(this,WidgetActions::class.java).putExtra("action","pin").putExtra("preset",draft.id).putExtra("token",token).setData(Uri.parse("monoglass://pin/$token"))
@@ -131,7 +153,7 @@ open class MainActivity:ComponentActivity(){
         }
         val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(draft.copy(photo=it))}.onFailure{notice="Could not load photo"}}
         val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)runCatching{contentResolver.openOutputStream(uri)?.use{it.write(draft.json().toString(2).toByteArray())}?:error("No output")}.onSuccess{notice="Preset exported (local images and fonts not included)"}.onFailure{notice="Export failed"}}
-        val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)runCatching{val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("No input");require(raw.length<100000);Preset.parse(JSONObject(raw)).let{p->p.copy(id=UUID.randomUUID().toString(),photo="",layers=p.layers.map{it.copy(photo="",fontFile="",iconFile="",gifFile="",photos=emptyList())})}}.onSuccess{draft=it;screen="editor";notice="Imported; select local images and fonts again"}.onFailure{notice="Invalid preset JSON"}}
+        val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)runCatching{val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("No input");require(raw.length<100000);Preset.parse(JSONObject(raw)).let{p->p.copy(id=UUID.randomUUID().toString(),photo="",layers=p.layers.map{it.copy(photo="",fontFile="",iconFile="",gifFile="",photos=emptyList())})}}.onSuccess{openDesign(it);notice="Imported; select local images and fonts again"}.onFailure{notice="Invalid preset JSON"}}
         var galleryFormat by rememberSaveable{mutableStateOf("Cover")}
         var bundle by rememberSaveable{mutableStateOf<String?>(null)}
         val recentPrefs=remember{getSharedPreferences("template_history",0)}
@@ -139,9 +161,7 @@ open class MainActivity:ComponentActivity(){
         fun useTemplate(title:String,item:Preset,size:String){
             recentTitles=(listOf(title)+recentTitles).distinct().take(12)
             recentPrefs.edit().putString("titles",recentTitles.joinToString("\n")).apply()
-            draft=item
-            previewSize=size
-            screen="editor"
+            openDesign(item, size)
         }
         var compareFirst by rememberSaveable{mutableStateOf<String?>(null)}
         var compareSecond by rememberSaveable{mutableStateOf<String?>(null)}
@@ -195,9 +215,9 @@ open class MainActivity:ComponentActivity(){
             busy=false;result.onSuccess{uri->val send=Intent(Intent.ACTION_SEND).apply{type="application/zip";putExtra(Intent.EXTRA_STREAM,uri);clipData=android.content.ClipData.newRawUri("MonoGlass design",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)};startActivity(Intent.createChooser(send,"Share widget design"))}.onFailure{notice="Share failed: "+(it.message?:"unknown error")}
         }}
         if(choosePreset){
-            AlertDialog(onDismissRequest={choosePreset=false},title={Text("Choose widget design")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){saved.forEach{p->TextButton(onClick={draft=p;choosePreset=false},modifier=Modifier.fillMaxWidth()){Text(p.name)}}}},confirmButton={TextButton(onClick={choosePreset=false}){Text("Create new")}})
+            AlertDialog(onDismissRequest={choosePreset=false},title={Text("Choose widget design")},text={Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){saved.forEach{p->TextButton(onClick={openDesign(p);choosePreset=false},modifier=Modifier.fillMaxWidth()){Text(p.name)}}}},confirmButton={TextButton(onClick={choosePreset=false}){Text("Create new")}})
         }
-        fun manual(){store.save(draft);preferences.record(draft.id);store.clearUnfinished(draft.id);unfinished=store.unfinished();saved=store.presets();store.setPending(draft);notice="Design saved for manual placement.";helpAdd=true}
+        fun manual(){store.save(draft);preferences.record(draft.id);discardDraft(draft.id);saved=store.presets();store.setPending(draft);notice="Design saved for manual placement.";helpAdd=true}
         if(helpAdd)AlertDialog(onDismissRequest={helpAdd=false},title={Text("Add to your home screen")},text={Text("If Android shows an Add widget prompt, confirm it.\n\nIf there is no prompt: return to your home screen, press and hold an empty area, choose Widgets, then MonoGlass. Select your saved design and tap Apply.")},confirmButton={TextButton(onClick={helpAdd=false}){Text("Got it")}},dismissButton={TextButton(onClick={helpAdd=false;store.setPending(draft);startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}){Text("Go to home screen")}})
         // Route changes are local Compose state, never another Settings activity.
         // A detached installed widget must not retain its id in the creation flow.
@@ -207,9 +227,10 @@ open class MainActivity:ComponentActivity(){
                 finish()
                 return
             }
-            if(screen=="editor"&&widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID&&store.presets().none{it==draft}){store.saveUnfinished(draft);unfinished=draft}
+            persistDraft()
+            drafts = store.drafts()
             editorStates.removeState("simple:"+draft.id);editorStates.removeState("canvas:"+draft.id)
-            if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){widgetId=AppWidgetManager.INVALID_APPWIDGET_ID;draft=Preset()}
+            if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){widgetId=AppWidgetManager.INVALID_APPWIDGET_ID;draft=Preset();advancedMode=false}
             saved=store.presets();screen="home";settingsOpen=false;libraryTab=destination;notice="";choosePreset=false
         }
         fun openSettings(){settingsOpen=true}
@@ -267,18 +288,23 @@ open class MainActivity:ComponentActivity(){
                 if(page=="Create"){
                     Text("Start with a widget",modifier=Modifier.testTag("create_page"),fontSize=23.sp,fontWeight=FontWeight.SemiBold)
                     Text("Choose a widget type. You can change the look without building layers.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
-                    unfinished?.let{p->Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.fillMaxWidth().padding(12.dp)){Text("Continue editing",fontWeight=FontWeight.SemiBold);Text(p.name,color=MaterialTheme.colorScheme.secondary);Row{TextButton(onClick={draft=p;screen="editor"}){Text("Resume")};TextButton(onClick={store.clearUnfinished(p.id);unfinished=null}){Text("Discard draft")}}}}}
-                    Preset.types.filter{it!="Custom"}.chunked(columns).forEach{ row->Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.fillMaxWidth()){row.forEach{type->Card(onClick={draft=StudioThemes.apply(newPreset(type),theme);screen="editor"},modifier=Modifier.weight(1f).testTag("create_"+type),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(symbol(type),fontSize=26.sp);Text(type,fontWeight=FontWeight.Medium);Text("Customize",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}}};repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
-                    OutlinedButton(onClick={draft=newPreset("Custom");screen="editor"},modifier=Modifier.fillMaxWidth()){Text("Start from scratch · Advanced canvas")}
+                    DraftsPanel(drafts, resume = { openDesign(it) }, discard = { discardDraft(it) })
+                    Preset.types.filter{it!="Custom"}.chunked(columns).forEach{ row->Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.fillMaxWidth()){row.forEach{type->Card(onClick={openDesign(StudioThemes.apply(newPreset(type),theme))},modifier=Modifier.weight(1f).testTag("create_"+type),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(symbol(type),fontSize=26.sp);Text(type,fontWeight=FontWeight.Medium);Text("Customize",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}}};repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
+                    OutlinedButton(onClick={openDesign(newPreset("Custom"))},modifier=Modifier.fillMaxWidth()){Text("Start from scratch · Advanced canvas")}
                 }
                 if(page=="Gallery"){
                     Text("Widget gallery",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
                     Text(StudioLibrary.designs.size.toString()+" designs · Tap a card to edit or choose Preview.",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
                     Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
-                    unfinished?.let{p->OutlinedButton(onClick={draft=p;screen="editor"},modifier=Modifier.fillMaxWidth()){Text("Continue editing · "+p.name)}}
+                    val latestDraft = drafts.firstOrNull()?.preset
+                    latestDraft?.let { preset ->
+                        OutlinedButton(onClick = { openDesign(preset) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Continue editing · " + preset.name.ifBlank { "Untitled" })
+                        }
+                    }
                     if(galleryCategory=="All"&&gallerySearch.isBlank()){
-                        val recents=preferences.recent.mapNotNull{id->saved.firstOrNull{it.id==id&&it.id!=unfinished?.id}}
-                        RecentDesigns(recents){draft=it;screen="editor"}
+                        val recents=preferences.recent.mapNotNull{id->saved.firstOrNull{it.id==id&&it.id!=latestDraft?.id}}
+                        RecentDesigns(recents) { openDesign(it) }
                     }
                     OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi","Recent")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
@@ -339,7 +365,7 @@ open class MainActivity:ComponentActivity(){
                     }
                     if(visible.isEmpty())Text("No saved widgets in this folder.",color=MaterialTheme.colorScheme.secondary)
                     visible.forEach{p->Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.fillMaxWidth().padding(12.dp)){
-                        Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f).clickable{draft=p;screen="editor"}){Text(p.name,fontWeight=FontWeight.Medium);Text(p.type+" · "+p.folder.ifBlank{"Unfiled"},color=MaterialTheme.colorScheme.secondary,fontSize=12.sp)};TextButton(onClick={draft=p;screen="editor"}){Text("Edit")};TextButton(modifier=Modifier.testTag("duplicate_"+p.id),onClick={draft=StudioParts.duplicate(p);store.save(draft);saved=store.presets();preferences.record(draft.id);screen="editor";notice="Independent copy saved"}){Text("Copy")};Box{TextButton(onClick={cardMenu=p.id}){Text("⋯")};DropdownMenu(expanded=cardMenu==p.id,onDismissRequest={cardMenu=null}){DropdownMenuItem(text={Text("Move to folder")},onClick={cardMenu=null;folderTarget=p;folderName=p.folder});DropdownMenuItem(text={Text("Share design")},enabled=!busy,onClick={cardMenu=null;shareDesign(p)});DropdownMenuItem(text={Text("Move to Recently deleted")},onClick={cardMenu=null;store.delete(p.id);saved=store.presets()})}}}
+                        Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f).clickable{openDesign(p)}){Text(p.name,fontWeight=FontWeight.Medium);Text(p.type+" · "+p.folder.ifBlank{"Unfiled"},color=MaterialTheme.colorScheme.secondary,fontSize=12.sp)};TextButton(onClick={openDesign(p)}){Text("Edit")};TextButton(modifier=Modifier.testTag("duplicate_"+p.id),onClick={openDesign(StudioParts.duplicate(p));store.save(draft);saved=store.presets();preferences.record(draft.id);notice="Independent copy saved"}){Text("Copy")};Box{TextButton(onClick={cardMenu=p.id}){Text("⋯")};DropdownMenu(expanded=cardMenu==p.id,onDismissRequest={cardMenu=null}){DropdownMenuItem(text={Text("Move to folder")},onClick={cardMenu=null;folderTarget=p;folderName=p.folder});DropdownMenuItem(text={Text("Share design")},enabled=!busy,onClick={cardMenu=null;shareDesign(p)});DropdownMenuItem(text={Text("Move to Recently deleted")},onClick={cardMenu=null;store.delete(p.id);saved=store.presets()})}}}
                     }}}
                     HorizontalDivider(color=Color(0xFF303030))
                     Text("Home screen widgets",fontSize=21.sp,fontWeight=FontWeight.Medium)
@@ -376,9 +402,9 @@ open class MainActivity:ComponentActivity(){
             }
             }else{
                 AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
-                if(configuring&&saved.isNotEmpty()){Text("Use a saved preset",color=MaterialTheme.colorScheme.secondary);Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){saved.forEach{p->AssistChip(onClick={draft=p},label={Text(p.name)})}}}
+                if(configuring&&saved.isNotEmpty()){Text("Use a saved preset",color=MaterialTheme.colorScheme.secondary);Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){saved.forEach{p->AssistChip(onClick={openDesign(p)},label={Text(p.name)})}}}
                 Text("Customize "+draft.type.lowercase(),modifier=Modifier.testTag("basic_editor_page"),fontSize=23.sp,fontWeight=FontWeight.SemiBold)
-                if(configuring){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){Preset.types.forEach{t->FilterChip(selected=draft.type==t,onClick={draft=newPreset(t)},label={Text(t)})}}}
+                if(configuring){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){Preset.types.forEach{t->FilterChip(selected=draft.type==t,onClick={openDesign(newPreset(t))},label={Text(t)})}}}
                 Text("LIVE PREVIEW",fontSize=11.sp,letterSpacing=2.sp,color=MaterialTheme.colorScheme.secondary)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={previewSize=sz},label={Text(sz)})}}
                 Preview(draft,previewSize)

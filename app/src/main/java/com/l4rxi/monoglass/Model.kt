@@ -38,6 +38,29 @@ data class Preset(val id: String = UUID.randomUUID().toString(), val name: Strin
         fun parse(j: JSONObject): Preset = Preset(j.optString("id",UUID.randomUUID().toString()), j.optString("name","My widget").take(80), j.optString("type","Clock").takeIf{it in types} ?: "Clock", j.optInt("opacity",85).coerceIn(0,100), j.optInt("radius",18).coerceIn(0,40), j.optInt("border",12).coerceIn(0,100), j.optInt("padding",16).coerceIn(4,32), j.optInt("font",100).coerceIn(70,140), j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))} ?: "#FFFFFF", j.optString("title","Hello").take(160), j.optString("subtitle","Make it yours").take(200), j.optString("photo", "").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))} ?: "", j.optJSONArray("apps")?.let { a -> (0 until minOf(a.length(),12)).map{a.optString(it)} } ?: emptyList(), j.optInt("columns",3).coerceIn(2,4), j.optBoolean("labels",false), j.optBoolean("monochrome",true), j.optBoolean("showArt",true), j.optBoolean("showProgress",true), j.optBoolean("showHeader",false), j.optString("alignment","Left").takeIf{it in listOf("Left","Center","Right")} ?: "Left", j.optInt("borderWidth",1).coerceIn(0,5), j.optString("glassStyle","Glass").takeIf{it in listOf("Glass","Solid","Clear","Gradient")} ?: "Glass", j.optJSONArray("layers")?.let{a->(0 until minOf(a.length(),24)).mapNotNull{i->a.optJSONObject(i)?.let{CanvasLayer.parse(it)}}}?:emptyList(),j.optString("folder").trim().take(60),j.optString("gradientStart","#1C1C1E").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#1C1C1E",j.optString("gradientEnd","#070709").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#070709",j.optInt("gradientAngle",135).coerceIn(0,360),j.optInt("canvasWidth",300).coerceIn(80,800),j.optInt("canvasHeight",200).coerceIn(80,800),j.optInt("highlight",0).coerceIn(0,100),j.optInt("frost",0).coerceIn(0,100),j.optInt("innerShade",0).coerceIn(0,100),j.optInt("edgeGlow",0).coerceIn(0,100),j.optString("glowColor","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",SmartRule.parse(j.optJSONObject("smart")),j.optInt("wideAt").takeIf{it in 160..640}?:0,Kit.parse(j.optJSONObject("kit")),GlassFinish.parse(j.optJSONObject("finish")),LayoutStyle.parse(j.optJSONObject("layout")),j.optJSONObject("wideLayout")?.let{LayoutStyle.parse(it)})
     }
 }
+internal data class WidgetDraft(
+    val preset: Preset,
+    val previewSize: String = "Medium",
+    val advanced: Boolean = preset.type == "Custom" && preset.layers.isEmpty(),
+    val updatedAt: Long = 0L
+) {
+    fun json() = JSONObject().put("preset", preset.json()).put("previewSize", previewSize)
+        .put("advanced", advanced).put("updatedAt", updatedAt)
+
+    companion object {
+        fun parse(json: JSONObject): WidgetDraft {
+            val draft = WidgetDraft(Preset.parse(json.getJSONObject("preset")))
+            return draft.copy(
+                previewSize = json.optString("previewSize").takeIf {
+                    it in listOf("Small", "Medium", "Wide", "Large", "Custom")
+                } ?: draft.previewSize,
+                advanced = json.optBoolean("advanced", draft.advanced),
+                updatedAt = json.optLong("updatedAt")
+            )
+        }
+    }
+}
+
 class Store(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("monoglass", Context.MODE_PRIVATE)
     fun presets(): List<Preset> = runCatching { val a=JSONArray(prefs.getString("presets","[]")); (0 until a.length()).map{Preset.parse(a.getJSONObject(it))} }.getOrDefault(emptyList())
@@ -45,9 +68,36 @@ class Store(private val ctx: Context) {
     fun merge(items:List<Preset>){val list=(presets()+items).distinctBy{it.id};prefs.edit().putString("presets",JSONArray(list.map{it.json()}).toString()).apply()}
     fun theme():String=prefs.getString("studioTheme","Obsidian").orEmpty().takeIf{it in StudioThemes.names}?:"Obsidian"
     fun setTheme(value:String){if(value in StudioThemes.names)prefs.edit().putString("studioTheme",value).apply()}
-    fun unfinished():Preset?=prefs.getString("unfinished",null)?.let{runCatching{Preset.parse(JSONObject(it))}.getOrNull()}
-    fun saveUnfinished(p:Preset){prefs.edit().putString("unfinished",p.json().toString()).apply()}
-    fun clearUnfinished(id:String){if(unfinished()?.id==id)prefs.edit().remove("unfinished").apply()}
+    private fun legacyDraft() = prefs.getString("unfinished", null)?.let { raw ->
+        runCatching { WidgetDraft(Preset.parse(JSONObject(raw))) }.getOrNull()
+    }
+
+    internal fun drafts(): List<WidgetDraft> {
+        val saved = prefs.all.mapNotNull { (key, value) ->
+            val raw = value as? String
+            if (key.startsWith("draft:") && raw != null) {
+                runCatching { WidgetDraft.parse(JSONObject(raw)) }.getOrNull()
+            } else null
+        }.sortedByDescending { it.updatedAt }
+        return (saved + listOfNotNull(legacyDraft())).distinctBy { it.preset.id }
+    }
+
+    internal fun saveDraft(draft: WidgetDraft) {
+        val key = "draft:" + draft.preset.id
+        val current = prefs.getString(key, null)?.let { raw ->
+            runCatching { WidgetDraft.parse(JSONObject(raw)) }.getOrNull()
+        }
+        if (current?.copy(updatedAt = draft.updatedAt) == draft) return
+        val editor = prefs.edit().putString(key, draft.copy(updatedAt = System.currentTimeMillis()).json().toString())
+        if (legacyDraft()?.preset?.id == draft.preset.id) editor.remove("unfinished")
+        editor.apply()
+    }
+
+    internal fun discardDraft(id: String) {
+        val editor = prefs.edit().remove("draft:$id")
+        if (legacyDraft()?.preset?.id == id) editor.remove("unfinished")
+        editor.apply()
+    }
     fun hasSeenTutorial()=prefs.getBoolean("tutorialSeen",false)
     fun seenTutorial(){prefs.edit().putBoolean("tutorialSeen",true).apply()}
     fun delete(id:String){moveToTrash(setOf(id))}
