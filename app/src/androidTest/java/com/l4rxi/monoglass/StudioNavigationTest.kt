@@ -766,6 +766,13 @@ class StudioNavigationTest {
         field.performScrollTo().assert(hasText("Black clock"))
     }
 
+    @Test fun designCodeImageRoundTrip(){
+        val p=PremiumGallery.studio.first().build()
+        val copy=DesignCode.scan(DesignCode.render(DesignCode.encode(p)))
+        check(copy.id!=p.id && copy.name==p.name)
+        check(copy.layers.map{it.kind}==p.layers.map{it.kind})
+    }
+
     @Test fun packRemapsPagesAndBacksUpHistory(){
         val c=compose.activity.applicationContext
         val a=MusicDeck.designs.first().build()
@@ -776,7 +783,7 @@ class StudioNavigationTest {
         val file=java.io.File.createTempFile("roundtrip",".zip",c.cacheDir)
         try{
             file.outputStream().use{StudioArchive.write(c,it,listOf(a,b),previews=true)}
-            java.util.zip.ZipFile(file).use{check(it.getEntry("previews/0.png")!=null)}
+            java.util.zip.ZipFile(file).use{check(it.getEntry("previews/0.png")!=null && it.getEntry("icons/Moon.png")!=null)}
             val loaded=StudioArchive.read(c,android.net.Uri.fromFile(file)).presets
             check(loaded.first().id!=a.id && loaded.last().kit.pages.single()==loaded.first().id)
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)

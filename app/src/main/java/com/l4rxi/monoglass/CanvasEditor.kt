@@ -42,6 +42,8 @@ import kotlinx.coroutines.delay
 import java.util.UUID
 import kotlin.math.roundToInt
 
+@Composable private fun InspectorSection(content:@Composable ()->Unit){content()}
+
 @Composable
 fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String, onCompare:()->Unit={},timeline:CanvasTimeline=remember(p.id){CanvasTimeline()}) {
     val source=p
@@ -74,7 +76,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     var guides by rememberSaveable{mutableStateOf(false)}
     var assetNotice by remember{mutableStateOf("")}
     var geometryOpen by rememberSaveable{mutableStateOf(false)};var toolbarMore by rememberSaveable{mutableStateOf(false)};var layerMore by rememberSaveable{mutableStateOf(false)};var effectsMore by rememberSaveable{mutableStateOf(false)}
-    var styleOpen by rememberSaveable{mutableStateOf(false)};var animate by rememberSaveable{mutableStateOf(true)};var iconLibrary by remember{mutableStateOf(false)};var glyphSearch by remember{mutableStateOf("")};var importedIcons by remember{mutableStateOf(ImportedAssets.library(context))}
+    var styleOpen by rememberSaveable{mutableStateOf(false)};var animate by rememberSaveable{mutableStateOf(!savingPower(context))};var iconLibrary by remember{mutableStateOf(false)};var glyphSearch by remember{mutableStateOf("")};var importedIcons by remember{mutableStateOf(ImportedAssets.library(context))}
     var actionOpen by rememberSaveable{mutableStateOf(false)}
     var assetTarget by rememberSaveable{mutableStateOf<String?>(null)}
     var adding by rememberSaveable{mutableStateOf(false)};var elementSearch by rememberSaveable{mutableStateOf("")};var recent by remember{mutableStateOf<List<String>>(emptyList())}
@@ -111,12 +113,13 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }.getOrDefault(emptyList())) }
     val separate=source.wideAt>0 && source.layers.isNotEmpty() && source.layers.none{it.displayOn=="Both"}
     val target=if(!separate)"Both" else if(wide)"Unfolded" else "Cover"
+    var wallpaper by rememberSaveable{mutableStateOf(false)}
     var texture by rememberSaveable{mutableStateOf(false)}
     val backgroundPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->
         if(uri!=null && source.layers.size<24)runCatching{store.copyPhoto(uri)}.onSuccess{
             val layer=CanvasLayer.create("Photo").copy(photo=it,x=0f,y=0f,width=1f,height=1f,
-                label=if(texture)"Texture" else "Background",mask="Rectangle",radius=0,
-                opacity=if(texture)25 else 100,option=if(texture)"Texture" else "",displayOn=target)
+                label=if(wallpaper)"Wallpaper" else if(texture)"Texture" else "Background",blur=if(wallpaper)15 else 0,mask="Rectangle",radius=0,
+                opacity=if(wallpaper)66 else if(texture)25 else 100,option=if(texture)"Texture" else "",displayOn=target)
             checkpoint()
             onChange(source.copy(layers=listOf(layer)+source.layers))
             selected=layer.id
@@ -132,7 +135,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     fun updateSelection(transform:(CanvasLayer)->CanvasLayer){
         checkpoint();changed(current.copy(layers=current.layers.map{if(it.id in selection&&!it.locked)transform(it).fitted()else it}))
     }
-    val fontPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.font(context,uri)}.onSuccess{edit(layer.copy(fontFile=it));assetNotice="Font imported"}.onFailure{assetNotice="Could not import font. Select a valid TTF or OTF file."}}}
+    val fontPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.font(context,uri)}.onSuccess{rememberFont(context,uri,it);edit(layer.copy(fontFile=it));assetNotice="Font imported"}.onFailure{assetNotice="Could not import font. Select a valid TTF or OTF file."}}}
     val iconPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){val layer=current.layers.find{it.id==assetTarget};if(layer!=null)runCatching{ImportedAssets.icon(context,uri)}.onSuccess{edit(layer.copy(iconFile=it,glyph=""));assetNotice="Icon imported"}.onFailure{assetNotice="Could not import image."}}}
     val slidePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->
         val layer=current.layers.find{it.id==assetTarget}
@@ -151,7 +154,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     LaunchedEffect(p.layers){selection=selection.intersect(p.layers.map{it.id}.toSet());if(selected==null||!selection.contains(selected.orEmpty()))selected=selection.firstOrNull()}
     var clock by remember{mutableIntStateOf(0)}
     val live=shown.layers.any{!it.hidden&&(it.kind=="HA control"||Expressions.active(it)||it.accent||it.kind in listOf("Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist","Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock","Agenda","Screen time","Network"))}
-    val animated=shown.layers.any{!it.hidden&&(it.kind=="GIF"||it.kind=="Music bars"||it.kind=="Album art"&&it.spin)}
+    val animated=shown.motionLayers()
+    val spectrum=remember{Spectrum()}
     val foreground=foregroundPreview()
     val motion=animated && animate
     val previewDelay=when{
@@ -197,9 +201,10 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(toolbarMore){TextButton(onClick={zoom=(zoom-.25f).coerceAtLeast(.5f)}){Text("−")}
         TextButton(onClick={zoom=1f;panX=0f;panY=0f}){Text("${(zoom*100).roundToInt()}%")}
         TextButton(onClick={zoom=(zoom+.25f).coerceAtMost(3f)}){Text("+")}}
+        if(shown.layers.any{it.kind=="Music bars"&&!it.hidden})SpectrumControl(motion && foreground && !fullPreview,spectrum)
         if(animated)FilterChip(selected=animate,onClick={animate=!animate},label={Text(if(animate)"Preview playing" else "Preview paused")})
         if(source.wideAt>0){
-            FoldPreviewButton(source, details)
+            FoldPreviewButton(source, details){checkpoint();onChange(it)}
             FilterChip(modifier=Modifier.testTag("layout_cover"),selected=!wide,onClick={onSize("Large")},label={Text("Cover")})
             FilterChip(modifier=Modifier.testTag("layout_unfolded"),selected=wide,onClick={onSize("Wide")},label={Text("Unfolded")})
         }
@@ -242,7 +247,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
         // The full-screen preview owns the frame clock while the dialog is visible.
         val frame=if(fullPreview)0 else clock
-        val (b,overflow)=remember(shown,frame,w,h,animate){val clipped=mutableSetOf<String>();CanvasArt.render(context,if(shown.smart.mode=="Album artwork")SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L,overflow={clipped.add(it)}) to clipped}
+        val (b,overflow)=remember(shown,frame,w,h,animate){val clipped=mutableSetOf<String>();CanvasArt.render(context,if(shown.smart.mode=="Album artwork")SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),overflow={clipped.add(it)}) to clipped}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(overflow.isNotEmpty())Text("Text cut off · "+shown.layers.filter{it.id in overflow}.joinToString { it.label },
             modifier=Modifier.align(Alignment.BottomCenter).background(MaterialTheme.colorScheme.errorContainer).padding(4.dp),
@@ -351,7 +356,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }
     HorizontalDivider(color=Color(0xFF353535))
     Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(inspectorScroll).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    if(tab=="Layers"){
+    if(tab=="Layers") InspectorSection {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             FilterChip(selected=multi,onClick={multi=!multi;if(!multi){selection=emptySet();selected=null}},label={Text("Multi · "+selection.size)})
             TextButton(onClick={componentsOpen=true},modifier=Modifier.testTag("components")){Text("Components")}
@@ -565,6 +570,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             OutlinedTextField(active.value,{replace(active.copy(value=it.take(10)))},label={Text("Target date · YYYY-MM-DD")},singleLine=true,modifier=Modifier.fillMaxWidth())
             Text(AdvancedElements.countdown(active.value),color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
         }
+        if(active.kind=="Battery")FilterChip(active.option=="Charging bar",{edit(active.copy(option=if(active.option=="Charging bar")"" else "Charging bar"))},{Text("Charging bar")})
         if(active.kind=="Calendar")Text("Current month with today highlighted. Sunday-first layout.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         if(active.kind=="Analog clock")Text("Live native hour and minute hands. Custom tint on Android 12+.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         if(active.kind=="Ring"||active.kind=="System info"||active.kind=="Weather"){
@@ -674,7 +680,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                 }
             }
         }
-        if(active.kind!="Clock"&&active.kind!="Date"){OutlinedButton(onClick={assetTarget=active.id;fontPicker.launch(arrayOf("*/*"))}){Text(if(active.fontFile.isEmpty())"Import font (TTF / OTF)" else "Replace imported font")};if(active.fontFile.isNotEmpty())TextButton(onClick={edit(active.copy(fontFile=""))}){Text("Use system font")}}
+        if(active.kind!="Clock"&&active.kind!="Date"){FontShelf(active){edit(active.copy(fontFile=it))};OutlinedButton(onClick={assetTarget=active.id;fontPicker.launch(arrayOf("*/*"))}){Text(if(active.fontFile.isEmpty())"Import font (TTF / OTF)" else "Replace imported font")};if(active.fontFile.isNotEmpty())TextButton(onClick={edit(active.copy(fontFile=""))}){Text("Use system font")}}
         if(active.kind in listOf("Icon","App shortcut")){OutlinedButton(onClick={assetTarget=active.id;iconPicker.launch(arrayOf("image/*","image/svg+xml","application/octet-stream","text/xml"))}){Text("Import PNG / SVG icon")};if(active.iconFile.isNotEmpty())TextButton(onClick={edit(active.copy(iconFile=""))}){Text("Remove imported icon")};OutlinedButton(onClick={glyphSearch="";iconLibrary=true}){Text("Icon library")};Row(verticalAlignment=Alignment.CenterVertically){Text("Tint icon",Modifier.weight(1f));Switch(active.iconTint,{edit(active.copy(iconTint=it))})};Row(verticalAlignment=Alignment.CenterVertically){Text("Icon tile background",Modifier.weight(1f));Switch(active.iconBackground,{edit(active.copy(iconBackground=it))})}}
         }
         if(active.kind !in listOf("Checklist","Switch"))TextButton(onClick={actionOpen=!actionOpen}){Text(if(actionOpen)"▾ Tap action" else "› Tap action")}
@@ -687,7 +693,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(active.action=="Open URL")OutlinedTextField(active.url,{replace(active.copy(url=it.take(1000)))},label={Text("https:// URL")},singleLine=true,modifier=Modifier.fillMaxWidth())
         }
     }
-    if(tab=="Widget"){
+    if(tab=="Widget") InspectorSection {
         if(p.layers.none{it.action=="Toggle details"}){
             OutlinedButton(enabled=p.layers.size<24,onClick={
                 val toggle=CanvasLayer.create("Button").copy(value="Details ↕",action="Toggle details",y=.78f,height=.2f)
@@ -719,14 +725,19 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             TextButton(onClick={checkpoint();onChange(StudioParts.freezePositions(source.copy(layers=source.layers.map{it.copy(wideBox=null)})))}){Text("Copy cover positions to unfolded")}
         }
         Row(Modifier.horizontalScroll(rememberScrollState())){
-            TextButton(enabled=p.layers.size<24,onClick={texture=false;backgroundPicker.launch("image/*")}){Text("Import background")}
-            TextButton(enabled=p.layers.size<24,onClick={texture=true;backgroundPicker.launch("image/*")}){Text("Tile texture")}
+            TextButton(enabled=p.layers.size<24,onClick={wallpaper=true;texture=false;backgroundPicker.launch("image/*")}){Text("Frost wallpaper")}
+            TextButton(enabled=p.layers.size<24,onClick={wallpaper=false;texture=false;backgroundPicker.launch("image/*")}){Text("Import background")}
+            TextButton(enabled=p.layers.size<24,onClick={wallpaper=false;texture=true;backgroundPicker.launch("image/*")}){Text("Tile texture")}
         }
         Row(Modifier.fillMaxWidth()){
             TextButton(onClick={checkpoint();changed(QuickStyles.apply(current,"Transparent").copy(borderWidth=0))}){Text("Transparent")}
             TextButton(onClick={checkpoint();changed(QuickStyles.apply(current,"Frosted").copy(borderWidth=1))}){Text("Frosted")}
         }
-        Text("For photo glass, add a Photo layer, move it to the back and adjust Blur.",fontSize=12.sp)
+        Row(Modifier.horizontalScroll(rememberScrollState())){
+            OutlinedButton(onClick={checkpoint();changed(BlackSeries.finish(current,"OLED"))}){Text("Pure black OLED")}
+            TextButton(onClick={checkpoint();onChange(StudioParts.freezePositions(source.copy(wideAt=340)));onSize("Wide")}){Text("Galaxy Fold preset")}
+        }
+        Text("Pair a wallpaper sample with the design. Adjust crop and blur on its photo layer.",fontSize=12.sp)
         OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Glass","Solid","Clear","Gradient").forEach{t->FilterChip(selected=p.glassStyle==t,onClick={changed(current.copy(glassStyle=t))},label={Text(t)})}}
         if(p.glassStyle=="Gradient"){

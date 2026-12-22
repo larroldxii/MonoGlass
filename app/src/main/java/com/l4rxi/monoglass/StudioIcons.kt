@@ -5,6 +5,16 @@ import android.graphics.*
 object StudioIcons {
     val names=listOf("Music","Play","Pause","Previous","Next","Heart","Star","Home","Search","Settings","Camera","Mail","Phone","Battery","Wifi","Sun","Moon","Folder","Clock","Headphones","Check","Plus","Arrow","Cloud")
     private val cache=android.util.LruCache<String,Bitmap>(24)
+    fun tile(name:String,radius:Int):Bitmap {
+        val tile=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(tile)
+        val r=radius.coerceIn(0,128).toFloat()
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        paint.color=Color.BLACK
+        canvas.drawRoundRect(0f,0f,256f,256f,r,r,paint)
+        canvas.drawBitmap(requireNotNull(bitmap(name)),null,Rect(56,56,200,200),paint)
+        return tile
+    }
     fun bitmap(name:String):Bitmap? {
         if(name !in names)return null
         cache.get(name)?.let{return it}

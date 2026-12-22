@@ -90,6 +90,7 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
     val available = (restored + saved).distinctBy { it.id }
     var columns by rememberSaveable { mutableIntStateOf(4) }
     val formats = listOf("Cover","Unfolded","Landscape","Tablet")
+    var dual by rememberSaveable { mutableStateOf(false) }
     var format by rememberSaveable { mutableStateOf("Cover") }
     var selected by rememberSaveable { mutableStateOf(saved.lastOrNull()?.id.orEmpty()) }
     var width by rememberSaveable { mutableIntStateOf(2) }
@@ -119,7 +120,7 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                 OutlinedTextField(name,{name=it.take(48)},label={Text("New mockup name")},singleLine=true)
                 TextButton(enabled=name.isNotBlank() && placed.isNotEmpty() && !shelf.contains(name.trim()),onClick={
                     val cards=available.filter { p -> placed.any { it.id==p.id } }
-                    val json=JSONObject().put("columns",columns).put("format",format)
+                    val json=JSONObject().put("columns",columns).put("format",format).put("dual",dual)
                         .put("positions",JSONArray(data.value)).put("designs",JSONArray(cards.map { it.json() }))
                     shelf.edit().putString(name.trim(),json.toString()).apply()
                     name=""
@@ -138,6 +139,7 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                             restored=items
                             columns=json.getInt("columns")
                             format=json.getString("format")
+                            dual=json.optBoolean("dual")
                             data.value=layout
                             selected=items.first().id
                             val parts=layout.first { it.substringAfterLast(",")==selected }.split(",")
@@ -161,12 +163,19 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                     TextButton(onClick={open=false}) { Text("Done") }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    FilterChip(true,{ format=formats[(formats.indexOf(format)+1)%formats.size] },{Text("$format ▾")})
+                    FilterChip(dual,{dual=!dual},{Text("Dual screen")})
+                    FilterChip(!dual,{ dual=false;format=formats[(formats.indexOf(format)+1)%formats.size] },{Text("$format ▾")})
                     for (n in 4..6) FilterChip(columns==n,{
                         if (placed.all { it.x+it.w<=n }) { columns=n; width=minOf(width,n); message="" }
                         else message="Move widgets into the first $n columns first."
                     },{Text("$n × 6")})
                 }
+                Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                for(panel in if(dual)listOf("Cover","Unfolded") else listOf(format)){
+                val screenWidth=if(dual)if(panel=="Cover")360 else 720 else screenWidth
+                val cellHeight=if(dual)120 else cellHeight
+                Column(Modifier.weight(1f)){
+                if(dual)Text(panel)
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                     val boardWidth=minOf(maxWidth,maxHeight*screenWidth/(cellHeight*6))
                     val cell=boardWidth/columns
@@ -183,7 +192,7 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                         }
                         placed.forEach { item ->
                             val preset=available.find { it.id==item.id } ?: return@forEach
-                            val image=remember(preset,item.w,item.h,columns,format) {
+                            val image=remember(preset,item.w,item.h,columns,screenWidth,cellHeight) {
                                 runCatching { snapshot(context,preset,screenWidth*item.w/columns,item.h*cellHeight) }.getOrNull()
                             }
                             Box(Modifier.offset(cell*item.x,row*item.y).size(cell*item.w,row*item.h)
@@ -195,6 +204,7 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                         }
                     }
                 }
+                } } }
                 Text(message.ifEmpty { "Select a widget and size, then tap a cell to place or move it." },style=MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     available.asReversed().forEach { p -> FilterChip(selected==p.id,{choose(p.id)},{Text(p.name.ifBlank{"Untitled"})}) }

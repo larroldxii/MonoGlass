@@ -214,7 +214,7 @@ open class MainActivity:ComponentActivity(){
             }
         }
         if(confirmPack)AlertDialog(onDismissRequest={confirmPack=false},title={Text("Export widget pack?")},
-            text={Text("Includes the selected folder’s designs, text, checklists, imported assets and custom layout previews. Location fields, URL actions and Home Assistant targets are removed. Review your content before sharing.")},
+            text={Text("Includes designs, text, checklists, assets, previews, 24 monochrome PNG icons styled to the first design, and the first paired wallpaper sample if present. Extract the ZIP to use icons or wallpaper manually. Location fields, URL actions and Home Assistant targets are removed. Review your content before sharing.")},
             confirmButton={TextButton(onClick={confirmPack=false;packFolder=folderFilter;packExport.launch("MonoGlass-pack.zip")}){Text("Export")}},
             dismissButton={TextButton(onClick={confirmPack=false}){Text("Cancel")}})
         val archiveExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->if(uri!=null&&!busy){busy=true;scope.launch{val result=runCatching{withContext(Dispatchers.IO){StudioArchive.write(this@MainActivity,uri,StudioArchive.all(this@MainActivity),theme)}};busy=false;notice=if(result.isSuccess)"Backup saved with imported assets" else "Backup failed: "+(result.exceptionOrNull()?.message?:"unknown error")}}}
@@ -333,6 +333,7 @@ open class MainActivity:ComponentActivity(){
                 val pages=((matches.size+limit-1)/limit).coerceAtLeast(1)
                 val currentPage=catalogPage.coerceIn(0,pages-1)
                 val cards=matches.drop(currentPage*limit).take(limit)
+                StudioThumbnails.warmNext(this@MainActivity,matches.drop((currentPage+1)*limit).take(3),galleryFormat)
                 val stage=cards.find{it.title==selectedTemplate}?:cards.firstOrNull()
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)){
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -408,6 +409,13 @@ open class MainActivity:ComponentActivity(){
                 if(page=="Library"){
                     Row(verticalAlignment=Alignment.CenterVertically){Text("My widgets",fontSize=21.sp,modifier=Modifier.weight(1f).testTag("library_page"));TextButton(onClick={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Text("JSON")};TextButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))}){Text("Import")}}
                     LauncherStudio(saved)
+                    CodeTools(saved){p->
+                        store.save(p)
+                        saved=store.presets()
+                        folderFilter=null
+                        libraryQuery=""
+                        notice="Design added to Library"
+                    }
                     CollectionBuilder(saved){copies,folder->
                         store.merge(copies);Vault.changed(this@MainActivity);saved=store.presets();folderFilter=folder
                         notice="Collection saved. Export this folder as a pack."
@@ -446,6 +454,7 @@ open class MainActivity:ComponentActivity(){
                     Text("App settings",fontSize=20.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.testTag("settings_page"))
                     if(screen=="editor")OutlinedButton(onClick={settingsOpen=false},modifier=Modifier.fillMaxWidth()){Text("Return to widget editor")}
                     UpdatePanel()
+                    MaintenanceOptions()
                     AssetStorage(draft)
                     AccessoryPicker()
                     Text("Studio theme",fontSize=21.sp,fontWeight=FontWeight.Medium)

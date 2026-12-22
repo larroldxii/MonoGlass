@@ -5,9 +5,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun qrAndHabitProgress(){
+        val day=java.time.LocalDate.now().toString()
+        val task=CanvasLayer.create("Checklist").copy(option="Daily habit",habitDay=day,value="[x] Walk\n[ ] Read")
+        val p=Preset(type="Custom",layers=listOf(task,CanvasLayer.create("Button").copy(url="https://example.org",action="Open URL")))
+        val copy=DesignCode.decode(DesignCode.encode(p))
+        assertEquals(.5f,copy.habitProgress(),.001f)
+        assertEquals("",copy.layers.last().url)
+        assertNotEquals(task.id,copy.layers.first().id)
+        assertTrue(runCatching{DesignCode.encode(p.copy(photo="sample.jpg"))}.isFailure)
+        assertTrue(runCatching{DesignCode.decode("invalid")}.isFailure)
+    }
+
     @Test fun newCollectionsAndIndependentContent() {
-        assertEquals(199,StudioLibrary.designs.distinctBy{it.title}.size)
+        assertEquals(239,StudioLibrary.designs.distinctBy{it.title}.size)
         assertEquals(30,PremiumGallery.additions.size)
+        assertEquals(40,PremiumGallery.studio.size)
+        PremiumGallery.studioGroups.forEach{assertEquals(6,StudioBundle.build(it,false).size)}
+        PremiumGallery.studio.forEach { card ->
+            val p=Preset.parse(card.build().json())
+            for(width in listOf(260,540))for(expanded in listOf(true,false)){
+                val layers=StudioParts.forWidth(p,width,expanded).layers
+                assertTrue(card.title,layers.isNotEmpty())
+                assertTrue(card.title,layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+            }
+        }
         PremiumGallery.newGroups.forEach { group ->
             assertEquals(6,StudioBundle.build(group,false).size)
             assertEquals(5,StudioBundle.build(group,true).first().kit.pages.size)
@@ -180,6 +202,7 @@ class StudioRegressionTest {
         val j=JSONObject("""{"tag_name":"v0.1.100","assets":[{"name":"MonoGlass.apk","browser_download_url":"https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk","size":10000},{"name":"signing-certificate-sha256.txt"}]}""")
         assertEquals(100L,AppUpdater.parse(j).code)
         assertEquals(182L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.0"))).code)
+        assertEquals(189L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.4.0"))).code)
         assertEquals(188L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.3.0"))).code)
         assertEquals(183L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.1"))).code)
         j.getJSONArray("assets").getJSONObject(0).put("browser_download_url","https://example.com/MonoGlass.apk")

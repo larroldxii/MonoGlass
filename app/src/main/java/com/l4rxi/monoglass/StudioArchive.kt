@@ -73,6 +73,23 @@ object StudioArchive {
             zip.putNextEntry(ZipEntry("manifest.json"));zip.write(bytes);zip.closeEntry()
             if(previews){
                 var left=LIMIT-files.sumOf{it.length()}
+                // Theme extras are standalone files for launchers, never installed as widget assets.
+                fun extra(name:String,data:ByteArray) {
+                    require(data.size<=left){"Theme pack exceeds 128 MB"}
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(data)
+                    zip.closeEntry()
+                    left-=data.size
+                }
+                val radius=(presets.first().radius*3).coerceIn(0,128)
+                StudioIcons.names.forEach { name->
+                    val bytes=ByteArrayOutputStream()
+                    StudioIcons.tile(name,radius).compress(android.graphics.Bitmap.CompressFormat.PNG,100,bytes)
+                    extra("icons/"+name+".png",bytes.toByteArray())
+                }
+                val wallpaper=presets.asSequence().flatMap{it.layers.asSequence()}
+                    .firstOrNull{it.label=="Wallpaper" && it.photo.endsWith(".jpg")}?.photo
+                files.find{it.name==wallpaper && it.length()<=15L*1024*1024}?.let{extra("wallpaper.jpg",it.readBytes())}
                 presets.forEachIndexed{index,p->
                     if(p.type=="Custom" && left>0){
                         val preview=p.copy(layers=p.layers.map{l->
@@ -107,10 +124,12 @@ object StudioArchive {
             val source=c.contentResolver.openInputStream(uri)?:error("Cannot open archive")
             ZipInputStream(BufferedInputStream(source)).use{zip->
                 while(true){
-                    val e=zip.nextEntry?:break;count++;require(count<=1251&&!e.isDirectory){"Invalid archive"}
+                    val e=zip.nextEntry?:break;count++;require(count<=1276&&!e.isDirectory){"Invalid archive"}
                     val name=e.name
-                    require(name.matches(Regex("previews/[0-9]{1,3}[.]png"))||name=="manifest.json"||(name.startsWith("assets/")&&name.removePrefix("assets/").matches(safeName))){"Unexpected archive entry"}
-                    val file=File(temp,if(name.startsWith("previews/"))"preview-"+name.substringAfter("/") else if(name=="manifest.json")name else name.removePrefix("assets/"))
+                    val extra=name=="wallpaper.jpg" || (name.startsWith("icons/") && name.endsWith(".png") &&
+                        name.removePrefix("icons/").removeSuffix(".png") in StudioIcons.names)
+                    require(extra || name.matches(Regex("previews/[0-9]{1,3}[.]png"))||name=="manifest.json"||(name.startsWith("assets/")&&name.removePrefix("assets/").matches(safeName))){"Unexpected archive entry"}
+                    val file=File(temp,if(extra)"extra-"+name.substringAfterLast("/") else if(name.startsWith("previews/"))"preview-"+name.substringAfter("/") else if(name=="manifest.json")name else name.removePrefix("assets/"))
                     require(!file.exists()){"Duplicate archive entry"}
                     val cap=if(name=="manifest.json")4L*1024*1024 else 15L*1024*1024
                     var size=0L

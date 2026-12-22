@@ -107,6 +107,10 @@ private fun stamp(time:Long)=if(time<=0L)"None yet" else
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("widget_health"),
             verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(ids.isEmpty())Text("No widgets installed. Add a design to your home screen first.")
+            if(ids.size>1)TextButton(onClick={
+                val count=ids.count{WidgetHealth.repair(c,it)}
+                message="Repair requested for $count of "+ids.size+" widgets"
+            }){Text("Repair all widgets")}
             if(message.isNotEmpty())Text(message)
             ids.forEach { id -> key(id){
                 val saved=remember(now){store.widget(id)}
