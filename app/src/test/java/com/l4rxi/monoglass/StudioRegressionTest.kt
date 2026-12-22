@@ -5,6 +5,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun newCollectionsAndIndependentContent() {
+        assertEquals(199,StudioLibrary.designs.distinctBy{it.title}.size)
+        assertEquals(30,PremiumGallery.additions.size)
+        PremiumGallery.newGroups.forEach { group ->
+            assertEquals(6,StudioBundle.build(group,false).size)
+            assertEquals(5,StudioBundle.build(group,true).first().kit.pages.size)
+        }
+        val shared=CanvasLayer.create("Text").copy(value="Cover")
+        val split=StudioParts.separate(Preset(type="Custom",wideAt=360,layers=listOf(shared)))
+        val saved=Preset.parse(split.copy(layers=split.layers.map {
+            if(it.displayOn=="Unfolded")it.copy(value="Wide") else it
+        }).json())
+        assertEquals(shared.id,StudioParts.forWidth(saved,359).layers.single().id)
+        assertEquals("Cover",StudioParts.forWidth(saved,359).layers.single().value)
+        assertEquals("Wide",StudioParts.forWidth(saved,360).layers.single().value)
+        assertNotEquals(shared.id,StudioParts.forWidth(saved,360).layers.single().id)
+    }
+
     @Test fun oledAndLauncherGrids() {
         assertEquals(6,OledGallery.designs.size)
         val weekly=OledGallery.designs.single { it.title=="Week ahead" }.build()
@@ -162,6 +180,7 @@ class StudioRegressionTest {
         val j=JSONObject("""{"tag_name":"v0.1.100","assets":[{"name":"MonoGlass.apk","browser_download_url":"https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk","size":10000},{"name":"signing-certificate-sha256.txt"}]}""")
         assertEquals(100L,AppUpdater.parse(j).code)
         assertEquals(182L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.0"))).code)
+        assertEquals(188L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.3.0"))).code)
         assertEquals(183L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.1"))).code)
         j.getJSONArray("assets").getJSONObject(0).put("browser_download_url","https://example.com/MonoGlass.apk")
         assertTrue(runCatching{AppUpdater.parse(j)}.isFailure)

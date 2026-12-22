@@ -13,7 +13,7 @@ internal object PremiumGallery {
             val wide=LayerBox((if(side==0)0f else split/100f)+x*span/10000f,y/100f,w*span/10000f,h/100f)
             val layer=base.copy(x=x/100f,y=side*.5f+y/200f,width=w/100f,height=h/200f,
                 wideBox=wide,size=size,option=opt.ifEmpty{base.option},value=value.ifEmpty{base.value},
-                font=when(group){"Mechanical","Pixel","Studio"->"Mono";else->"Sans"},
+                font=when(group){"Mechanical","Pixel","Studio","Dot matrix","Industrial"->"Mono";else->"Sans"},
                 weight=when(group){"Minimal"->300;"Stealth"->600;else->400})
             layers+=edit(layer).fitted()
         }
@@ -44,6 +44,13 @@ internal object PremiumGallery {
         StudioLibrary.Design(name,info,group,true){
             val base=Preset(type="Custom",folder=group,name=name,wideAt=360,layers=Panel(group,split).apply(build).layers)
             when(group){
+                "Dot matrix" -> BlackSeries.finish(base,"OLED").copy(radius=10)
+                "Industrial" -> base.copy(radius=12,opacity=100,highlight=26,
+                    finish=GlassFinish(material="Brushed aluminum",relief="Recessed",bevel=86))
+                "Glass Noir" -> base.copy(radius=32,opacity=82,highlight=38,innerShade=60,
+                    finish=GlassFinish(material="Smoked glass",relief="Raised",bevel=65))
+                "Minimalist" -> base.copy(borderWidth=0,opacity=95,layers=base.layers.map { it.copy(weight=200) })
+                "Dashboard" -> base.copy(radius=22,opacity=100,finish=GlassFinish(material="Carbon fiber",texture=18))
                 "Stealth"->BlackSeries.finish(base,"OLED").copy(radius=18)
                 "Frost"->BlackSeries.finish(base,"Frost").copy(radius=30,gradientAngle=225,highlight=21)
                 "Mechanical"->BlackSeries.finish(base,"Rim").copy(radius=15,border=32,edgeGlow=10)
@@ -52,6 +59,102 @@ internal object PremiumGallery {
                 else->BlackSeries.finish(base,"Matte").copy(radius=14,border=24,highlight=8)
             }
         }
+
+    val newGroups = listOf("Dot matrix","Industrial","Glass Noir","Minimalist","Dashboard")
+    val collections = groups + newGroups
+
+    private fun Panel.shortcutRow(side:Int) {
+        repeat(3) { i ->
+            put(side,"App shortcut",5+i*31,22,28,56) { it.copy(label="Launch ${i+1}",iconBackground=true) }
+        }
+    }
+    private fun Panel.player() {
+        put(0,"Album art",0,0,100,100) {
+            it.copy(height=1f,wideBox=LayerBox(0f,0f,1f,1f),opacity=32,blur=8,mask="Rectangle")
+        }
+        title(0,20)
+        artist(0,48)
+        transport(1,26)
+    }
+    private fun Panel.nextEvent(side:Int) = put(side,"Agenda",5,12,90,76,18,"Next countdown")
+    private fun Panel.moon(side:Int) = stat(side,"Moon phase")
+    private fun Panel.solar(side:Int,field:String) {
+        label(side,field.uppercase())
+        weather(side,field)
+    }
+
+    val additions = listOf(
+        card("Dot matrix","Point zero","Matrix clock with a segmented charge strip") {
+            time("Matrix"); label(1,"POWER"); power(1); meter(1,"battery")
+        },
+        card("Dot matrix","Grid disc","Album sleeve and dotted track progress") {
+            art(true); title(1); artist(1); put(1,"Progress",7,63,86,23,opt="Dots")
+        },
+        card("Dot matrix","Pixel launch","Three assignable app shortcuts under a matrix clock") {
+            time("Matrix"); shortcutRow(1)
+        },
+        card("Dot matrix","Pulse train","Dot visualizer with playback controls") {
+            put(0,"Music bars",5,10,90,80,opt="Dots"); title(1); transport(1)
+        },
+        card("Dot matrix","Radio check","Connection type and paired accessory charge") {
+            put(0,"Network",6,23,88,54); label(1,"ACCESSORY"); stat(1,"Bluetooth battery")
+        },
+        card("Dot matrix","Day counter","Calendar and pixel time") {
+            put(0,"Calendar",5,6,90,88); time("Matrix",1)
+        },
+        card("Industrial","Rotor assembly","Analog hands and an instrument-style power gauge") {
+            put(0,"Analog clock",6,4,88,92); dial(1,"Battery")
+        },
+        card("Industrial","Twin load","Memory and storage gauges") {
+            dial(0,"RAM used"); dial(1,"Storage used")
+        },
+        card("Industrial","Thermal block","Battery temperature, charging and charge level") {
+            label(0,"CELL TEMP"); stat(0,"Battery temperature"); stat(1,"Charging status"); meter(1,"battery")
+        },
+        card("Industrial","Shift change","Segmented time and next event countdown") {
+            time("Segments"); nextEvent(1)
+        },
+        card("Industrial","Aux meter","Bluetooth accessory and phone battery") {
+            label(0,"BLUETOOTH"); stat(0,"Bluetooth battery"); dial(1,"Battery")
+        },
+        card("Industrial","Machine hours","Uptime with a segmented clock") {
+            label(0,"UPTIME"); stat(0,"Uptime"); time("Segments",1)
+        },
+        card("Glass Noir","Noir session","Full-bleed album artwork and playback controls") { player() },
+        card("Glass Noir","Last light","Local sunset and moon phase") { solar(0,"Sunset"); moon(1) },
+        card("Glass Noir","Daybreak glass","Sunrise and the current temperature") {
+            solar(0,"Sunrise"); label(1,"OUTSIDE"); weather(1,"Temperature")
+        },
+        card("Glass Noir","Darkroom","A photo beside a clock and date") {
+            put(0,"Photo",4,6,92,88); put(1,"Clock",5,8,90,49,36); date(1,63)
+        },
+        card("Glass Noir","Rain lens","Conditions and precipitation probability") {
+            label(0,"SKY"); weather(0,"Condition"); label(1,"RAIN"); weather(1,"Rain chance")
+        },
+        card("Glass Noir","Midnight dial","Analog time with shortcuts") {
+            put(0,"Analog clock",5,5,90,90); shortcutRow(1)
+        },
+        card("Minimalist","Thin air","Time and date on a borderless surface") { time(); date(1,37) },
+        card("Minimalist","Lunar line","Date and approximate lunar phase") { date(0,37); moon(1) },
+        card("Minimalist","First and last","Local sunrise and sunset") { solar(0,"Sunrise"); solar(1,"Sunset") },
+        card("Minimalist","In a moment","Next timed event and current time") { nextEvent(0); time("",1) },
+        card("Minimalist","Soft cut","Album title and playback controls") { title(0,22); artist(0,51); transport(1,28) },
+        card("Minimalist","Single charge","Battery percentage and a slim meter") { power(0); meter(1,"battery",43) },
+        card("Dashboard","Morning brief","Clock, date, conditions and temperature") {
+            put(0,"Clock",6,6,88,52,40); date(0,63); put(1,"Weather",5,6,90,33,15,"Condition"); put(1,"Weather",5,43,90,48,26,"Temperature")
+        },
+        card("Dashboard","Commute desk","Next event and transport controls") { nextEvent(0); title(1); transport(1) },
+        card("Dashboard","Control center","Battery gauge and three quick launch targets") { dial(0,"Battery"); shortcutRow(1) },
+        card("Dashboard","Pocket studio","Artwork, playback controls and battery") {
+            art(); title(1); put(1,"Battery",6,32,88,16,12); transport(1)
+        },
+        card("Dashboard","Day planner","Month view and agenda") {
+            put(0,"Calendar",5,4,90,92); put(1,"Agenda",5,8,90,84,14)
+        },
+        card("Dashboard","All day","Date, charge, temperature and current track") {
+            date(0); power(0,45); put(1,"Weather",5,8,90,35,24,"Temperature"); title(1,58)
+        }
+    )
 
     val designs=listOf(
         card("Stealth","Night line","Clock with date and fine power readout",60){

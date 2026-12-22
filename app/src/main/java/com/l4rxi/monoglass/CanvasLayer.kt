@@ -113,15 +113,16 @@ object CanvasArt {
         return if(android.os.Build.VERSION.SDK_INT>=28)Typeface.create(base,weight,false)
             else Typeface.create(base,if(weight>=600)Typeface.BOLD else Typeface.NORMAL)
     }
-    private fun text(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String) {
+    private fun text(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String,overflow:((String)->Unit)?=null) {
         if ('\n' in s) {
             val lines = s.lines().take(12)
+            if(s.count{it=='\n'}>=12)overflow?.invoke(l.id)
             val spacing = l.lineHeight / 100f
             val height = minOf(l.size * scale * 1.32f, r.height() / (1 + spacing * (lines.size - 1)))
             val first = r.centerY() - height * (1 + spacing * (lines.size - 1)) / 2
             lines.forEachIndexed { i,line ->
                 val top = first + i * height * spacing
-                text(ctx,c,RectF(r.left,top,r.right,top+height),l,scale,line)
+                text(ctx,c,RectF(r.left,top,r.right,top+height),l,scale,line,overflow)
             }
             return
         }
@@ -135,12 +136,13 @@ object CanvasArt {
             val available=(r.width()-4*scale).coerceAtLeast(1f)
             val need=paint.measureText(s)
             if(need>available){
-                val floor=if(l.kind in listOf("Text","Track title","Artist"))max(11*scale,paint.textSize*.72f) else 10*scale
+                val floor=if(l.kind=="Text" && l.option=="Fit") 6*scale else if(l.kind in listOf("Text","Track title","Artist"))max(11*scale,paint.textSize*.72f) else 10*scale
                 paint.textSize=max(min(floor,paint.textSize),paint.textSize*available/need)
             }
         }
         val fm=paint.fontMetrics;val baseline=r.centerY()-(fm.ascent+fm.descent)/2
         val text=android.text.TextUtils.ellipsize(s,android.text.TextPaint(paint),(r.width()-4*scale).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
+        if(text!=s)overflow?.invoke(l.id)
         if(l.shadow>0){
             paint.setShadowLayer(l.shadow*scale,scale*l.shadowX,scale*l.shadowY,Color.BLACK)
             if(l.glow>0)c.drawText(text,x,baseline,paint)
@@ -151,13 +153,21 @@ object CanvasArt {
     }
     private fun image(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,b:Bitmap,tinted:Boolean=false,angle:Float=0f,fit:Boolean=false) {
         val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=l.opacity*255/100;if(tinted)colorFilter=PorterDuffColorFilter(Color.parseColor(l.color),PorterDuff.Mode.SRC_IN) else if(l.kind=="Icon"||l.kind=="App shortcut")colorFilter=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(0f)})}
+        if(l.kind=="Photo" && l.option=="Texture"){
+            p.shader=android.graphics.BitmapShader(b,android.graphics.Shader.TileMode.REPEAT,android.graphics.Shader.TileMode.REPEAT).apply {
+                val factor=96f*scale*l.cropZoom/100f/max(b.width,b.height)
+                setLocalMatrix(android.graphics.Matrix().apply { setScale(factor,factor) })
+            }
+            c.drawRect(r,p)
+            return
+        }
         val z=if(fit)min(r.width()/b.width,r.height()/b.height) else max(r.width()/b.width,r.height()/b.height)*l.cropZoom/100f;val dw=b.width*z;val dh=b.height*z
         val x=if(fit)r.centerX() else r.centerX()+(dw-r.width())*l.cropX/200f;val y=if(fit)r.centerY() else r.centerY()+(dh-r.height())*l.cropY/200f
         val path=GlassEffects.shape(r,l.mask,l.radius*scale)
         c.save();c.clipPath(path);if(angle!=0f)c.rotate(angle,r.centerX(),r.centerY());c.drawBitmap(b,null,RectF(x-dw/2,y-dh/2,x+dw/2,y+dh/2),p);c.restore()
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
-    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0):Bitmap {
+    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,overflow:((String)->Unit)?=null):Bitmap {
         val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,p))
         val bitmap=if(nativeClock)WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
             else GlassArt.background(w,h,scale,p)
@@ -259,7 +269,12 @@ object CanvasArt {
                     AdvancedElements.ring(c,bounds,l,scale,tint(l),l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option))
-                "Agenda"->UtilityElements.rows(c,r,l,scale,UtilityElements.agenda(ctx),false)
+                "Agenda" -> if (l.option=="Next countdown") {
+                    val event = UtilityElements.agenda(ctx,countdown=true).firstOrNull()
+                    text(ctx,c,r,l,scale,event?.replaceFirst("  ","\n") ?: if (
+                        ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)==0
+                    ) "No timed events this week" else "Allow calendar access")
+                } else UtilityElements.rows(c,r,l,scale,UtilityElements.agenda(ctx),false)
                 "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.today().value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
                 "Photo collage"->UtilityElements.collage(ctx,c,r,l,scale)
                 "Screen time"->text(ctx,c,r,l,scale,UtilityElements.usage(ctx))
@@ -324,7 +339,7 @@ object CanvasArt {
                     if(l.option=="Transport")BlackDetails.transport(c,r,l,playing,tint(l))
                     else text(ctx,c,r,l,scale,when(l.kind){"Previous"->"|◀";"Next"->"▶|";else->if(playing)"Ⅱ" else "▶"})
                 }
-                else->text(ctx,c,r,l,scale,l.value)
+                else->text(ctx,c,r,l,scale,l.value,overflow)
             };c.restore()
         }
         if(p.layout.alpha<100)c.restore()
@@ -388,7 +403,7 @@ object CanvasArt {
                 "Toggle details"->WidgetActions.pending(ctx,id,"details:"+p.id)
                 "Refresh"->WidgetActions.pending(ctx,id,"weather")
                 "Home Assistant"->HomeAssistant.pending(ctx,id,l.id)
-                "Open settings"->UtilityElements.shortcut(ctx,l.option)?.let{PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),it,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}
+                "Open settings"->UtilityElements.shortcut(ctx,if (l.kind=="Agenda" && l.option=="Next countdown") "Calendar" else l.option)?.let{PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),it,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}
                 "Edit widget"->editPending
                 "Previous"->WidgetActions.pending(ctx,id,"previous")
                 "Next"->WidgetActions.pending(ctx,id,"next")

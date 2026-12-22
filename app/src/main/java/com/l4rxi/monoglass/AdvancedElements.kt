@@ -17,14 +17,22 @@ import kotlin.math.*
 
 object AdvancedElements {
     val ringSources=listOf("Battery","Music","RAM used","Storage used")
-    val systemSources=listOf("RAM used","Storage used","Battery","Battery temperature","Charging status","Uptime")
-    val weatherFields=listOf("Temperature","Feels like","Condition","Humidity","Wind","Today high / low","Rain chance","Hourly","Seven days","Forecast switch","Live capsule")
+    val systemSources=listOf("RAM used","Storage used","Battery","Battery temperature","Charging status","Uptime","Bluetooth battery","Moon phase")
+    val weatherFields=listOf("Temperature","Feels like","Condition","Humidity","Wind","Today high / low","Rain chance","Hourly","Seven days","Sunrise","Sunset","Forecast switch","Live capsule")
     val haActions=listOf("Toggle light","Brightness","Light color","Temperature","Humidity","Sensor","Toggle switch","Run script","Activate scene")
     fun battery(ctx:Context):Int?=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf{it in 0..100}
     private fun memory(ctx:Context):Pair<Long,Long>?=runCatching{val m=ActivityManager.MemoryInfo();requireNotNull(ctx.getSystemService(ActivityManager::class.java)).getMemoryInfo(m);(m.totalMem-m.availMem).coerceAtLeast(0) to m.totalMem}.getOrNull()
     private fun storage(ctx:Context):Pair<Long,Long>?=runCatching{val s=StatFs(ctx.filesDir.path);(s.totalBytes-s.availableBytes).coerceAtLeast(0) to s.totalBytes}.getOrNull()
     private fun ratio(p:Pair<Long,Long>?):Float?=p?.takeIf{it.second>0}?.let{(it.first.toDouble()/it.second).toFloat().coerceIn(0f,1f)}
     fun fraction(ctx:Context,source:String,music:Float?):Float?=when(source){"Music"->music;"RAM used"->ratio(memory(ctx));"Storage used"->ratio(storage(ctx));else->battery(ctx)?.div(100f)}
+    internal fun moonPhase(time: Long): String {
+        // Approximate synodic cycle from the new moon on 6 January 2000 at 18:14 UTC.
+        val cycles = (time - 947182440000L) / 86400000.0 / 29.530588853
+        val index = ((cycles - floor(cycles)) * 8).roundToInt() % 8
+        return listOf("New moon","Waxing crescent","First quarter","Waxing gibbous",
+            "Full moon","Waning gibbous","Last quarter","Waning crescent")[index]
+    }
+
     fun system(ctx:Context,source:String):String {
         fun gb(n:Long)=String.format(Locale.ROOT,"%.1f GiB",n/1073741824.0)
         fun used(p:Pair<Long,Long>?)=p?.let{gb(it.first)+" / "+gb(it.second)}?:"Unavailable"
@@ -34,6 +42,8 @@ object AdvancedElements {
             "Storage used"->used(storage(ctx))
             "Battery temperature"->{val t=batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Int.MIN_VALUE);if(t==null||t==Int.MIN_VALUE)"—" else String.format(Locale.ROOT,"%.1f °C",t/10f)}
             "Charging status"->when(batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS,-1)){BatteryManager.BATTERY_STATUS_CHARGING->"Charging";BatteryManager.BATTERY_STATUS_FULL->"Full";BatteryManager.BATTERY_STATUS_DISCHARGING->"Discharging";else->"Not charging"}
+            "Moon phase" -> moonPhase(System.currentTimeMillis())
+            "Bluetooth battery" -> AccessoryBattery.label(ctx)
             "Uptime"->{val minutes=SystemClock.elapsedRealtime()/60000;"${minutes/60}h ${minutes%60}m"}
             else->battery(ctx)?.let{"$it%"}?:"—"
         }

@@ -21,21 +21,25 @@ object Weather {
     fun cached(c:Context,p:Preset):Pair<String,String>?=data(c,p.title,p.subtitle)?.let{it.optString("temp","—") to it.optString("description","Weather")}
     fun field(c:Context,l:CanvasLayer):String {
         val data=data(c,l.latitude,l.longitude)?:return if(coordinates(l.latitude,l.longitude)==null)"Set location" else "—"
-        if (l.option in listOf("Hourly","Seven days")) return data.optString(l.option,"Refresh forecast")
+        if (l.option in listOf("Hourly","Seven days","Sunrise","Sunset")) return data.optString(l.option,"Refresh forecast")
         val field=when(l.option){"Feels like"->"feels";"Condition"->"condition";"Humidity"->"humidity";"Wind"->"wind";"Today high / low"->"highlow";"Rain chance"->"rain";else->"temp"}
         return data.optString(field,"—")
     }
     private fun condition(code:Int)=when(code){0->"Clear";1,2,3->"Cloudy";45,48->"Fog";51,53,55,56,57->"Drizzle";61,63,65,66,67,80,81,82->"Rain";71,73,75,77,85,86->"Snow";95,96,99->"Thunderstorm";else->"Weather"}
     private fun fetch(c:Context,lat:String,lon:String,force:Boolean=false):Boolean {
         val (a,b)=coordinates(lat,lon)?:return false
-        val old=data(c,lat,lon);if(!force&&old!=null&&old.has("Hourly")&&System.currentTimeMillis()-old.optLong("updated") in 0L until 25*60000L)return true
-        val conn=URL("https://api.open-meteo.com/v1/forecast?latitude=$a&longitude=$b&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=temperature_2m&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph").openConnection() as HttpURLConnection
+        val old=data(c,lat,lon);if(!force&&old!=null&&old.has("Sunrise")&&System.currentTimeMillis()-old.optLong("updated") in 0L until 25*60000L)return true
+        val conn=URL("https://api.open-meteo.com/v1/forecast?latitude=$a&longitude=$b&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&hourly=temperature_2m&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph").openConnection() as HttpURLConnection
         conn.connectTimeout=6000;conn.readTimeout=6000
         try{
             val root=JSONObject(conn.inputStream.bufferedReader().use{it.readText()});val j=root.getJSONObject("current");val daily=root.getJSONObject("daily")
             fun deg(n:Double)="${n.toInt()}°F"
             val con=condition(j.getInt("weather_code"));val humidity="${j.getInt("relative_humidity_2m")}%"
             val payload=JSONObject().put("updated",System.currentTimeMillis()).put("temp",deg(j.getDouble("temperature_2m"))).put("feels",deg(j.getDouble("apparent_temperature"))).put("condition",con).put("humidity",humidity).put("wind","${j.getDouble("wind_speed_10m").toInt()} mph").put("highlow",deg(daily.getJSONArray("temperature_2m_max").getDouble(0))+" / "+deg(daily.getJSONArray("temperature_2m_min").getDouble(0))).put("rain","${daily.getJSONArray("precipitation_probability_max").optInt(0,-1).let{if(it<0)"—" else "$it%"}}").put("description","$con · Humidity $humidity")
+            for (event in listOf("Sunrise","Sunset")) {
+                val stamp = daily.optJSONArray(event.lowercase())?.optString(0).orEmpty()
+                payload.put(event,stamp.substringAfter('T',"—"))
+            }
             val hourly = root.getJSONObject("hourly")
             val times = hourly.getJSONArray("time")
             val start = (0 until times.length()).firstOrNull { times.getString(it) >= j.getString("time") }
@@ -68,6 +72,10 @@ object Weather {
         "Custom" -> p.layers.filter{!it.hidden && it.kind=="Weather" && (it.option!="Live capsule" || it.latitude.isNotBlank() || it.longitude.isNotBlank())}.map{it.latitude to it.longitude}.toSet()
         else -> emptySet()
     }
+    fun conditionFor(c: Context, p: Preset): String? {
+        val (lat,lon) = locations(p).firstOrNull() ?: return null
+        return data(c,lat,lon)?.optString("condition")
+    }
     fun oldest(c:Context,p:Preset):Long? = locations(p).minOfOrNull{(a,b)->data(c,a,b)?.optLong("updated") ?: 0L}
     fun invalidLocation(p:Preset)=locations(p).any{(a,b)->coordinates(a,b)==null}
 
@@ -79,6 +87,7 @@ object Weather {
 
     fun update(c:Context,target:Int=0,manual:Boolean=false,periodic:Boolean=false):Boolean{
         val store=Store(c)
+        var accessoryChecked=false
         val entities=mutableMapOf<String,Boolean>()
         val outcomes=mutableMapOf<Pair<String,String>,Boolean>()
         var ok=true
@@ -87,14 +96,19 @@ object Weather {
             val original=store.widget(id) ?: continue
             if(periodic && !WidgetHealth.periodic(original))continue
             runCatching {
-                val p=SmartRules.effective(c,StackEngine.resolve(c,id,original).design)
+                val page=StackEngine.resolve(c,id,original).design
+                val p=SmartRules.effective(c,page)
+                if (!accessoryChecked && p.layers.any { !it.hidden && it.option=="Bluetooth battery" }) {
+                    accessoryChecked=true
+                    AccessoryBattery.refresh(c)
+                }
                 if(HomeAssistant.configured(c)){
                     for(layer in p.layers.filter{HomeAssistant.readable(it)}){
                         val read=entities.getOrPut(layer.value){entities.size<24 && HomeAssistant.refresh(c,layer,manual)}
                         if(!read)ok=false
                     }
                 }
-                val places=locations(p)
+                val places=locations(p)+locations(page)
                 val fresh=places.map { location ->
                     outcomes.getOrPut(location){
                         outcomes.size<24 && runCatching{fetch(c,location.first,location.second,manual)}.getOrDefault(false)

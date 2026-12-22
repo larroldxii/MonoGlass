@@ -87,6 +87,7 @@ open class MainActivity:ComponentActivity(){
         var simpleMore by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(false)};var helpAdd by rememberSaveable{mutableStateOf(false)};var leaveEditor by remember{mutableStateOf(false)};var leaveDestination by rememberSaveable{mutableStateOf("Gallery")};var settingsOpen by rememberSaveable{mutableStateOf(this is StudioSettingsActivity)};var cardMenu by remember{mutableStateOf<String?>(null)};var gallerySearch by rememberSaveable{mutableStateOf("")};var tutorial by remember{mutableStateOf(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID&&this !is StudioSettingsActivity&&!store.hasSeenTutorial())};var diagnostics by remember{mutableStateOf(false)};var choosePreset by remember{mutableStateOf(configuring&&store.pendingForNew(widgetId)==null&&saved.isNotEmpty())};val displayWidth=LocalConfiguration.current.screenWidthDp;val columns=StudioLayout.columns(displayWidth);val editorStates=rememberSaveableStateHolder()
         var libraryQuery by rememberSaveable { mutableStateOf("") }
         var librarySort by rememberSaveable { mutableStateOf("Recent") }
+        val availableUpdate = if (this is StudioHomeActivity) automaticUpdate() else null
         val initialPendingToken by rememberSaveable(widgetId){mutableStateOf(store.pendingToken())}
         val initialPendingId by rememberSaveable(widgetId){mutableStateOf(if(configuring)store.pendingForNew(widgetId)?.id else null)}
         var healthOpen by rememberSaveable{mutableStateOf(false)}
@@ -178,8 +179,8 @@ open class MainActivity:ComponentActivity(){
             useTemplate(design.title,design.build(),if(wide)"Wide" else "Large")
         }
         var selectedTemplate by rememberSaveable{mutableStateOf("Time / mono")}
-        bundle?.let{group->
-            BundlePreview(group,galleryFormat=="Unfolded",{bundle=null}){items->
+        fun saveSet(items:List<Preset>) {
+                libraryQuery=""
                 store.merge(items)
                 Vault.changed(this@MainActivity)
                 saved=store.presets()
@@ -187,7 +188,9 @@ open class MainActivity:ComponentActivity(){
                 bundle=null
                 libraryTab="Library"
                 notice=if(items.first().kit.pages.isEmpty())"Set saved in Library" else "Stack saved. Edit the first design to add it to your home screen."
-            }
+        }
+        bundle?.let{group->
+            BundlePreview(group,galleryFormat=="Unfolded",{bundle=null},::saveSet)
         }
         var detail by rememberSaveable{mutableStateOf<String?>(null)}
         var packFolder by rememberSaveable{mutableStateOf<String?>(null)}
@@ -294,7 +297,7 @@ open class MainActivity:ComponentActivity(){
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()){
             val transitionKey=if(editing) "editor:"+draft.type+advancedMode else page
             val entrance=remember(transitionKey){androidx.compose.animation.core.Animatable(0f)}
-            LaunchedEffect(entrance){entrance.animateTo(1f,tween(190))}
+            LaunchedEffect(entrance){entrance.animateTo(1f,tween(230))}
             Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer{
                 alpha=.82f+.18f*entrance.value
                 translationY=5.dp.toPx()*(1f-entrance.value)
@@ -317,7 +320,7 @@ open class MainActivity:ComponentActivity(){
             }
             if(!editing){
                 val splitGallery=page=="Gallery" && displayWidth>=600
-                val galleryColumns=if(splitGallery)if(displayWidth>=840)2 else 1 else if(displayWidth<390)1 else 2
+                val galleryColumns=if(splitGallery)if(displayWidth>=840)2 else 1 else if(displayWidth<440)1 else 2
                 val matches=remember(galleryCategory,gallerySearch,preferences.favorites,preferences.favoriteOrder,recentTitles){
                     val catalog=if (galleryCategory=="Favorites") {
                         val byTitle = StudioLibrary.designs.associateBy { it.title }
@@ -342,6 +345,9 @@ open class MainActivity:ComponentActivity(){
                     OutlinedButton(onClick={openDesign(newPreset("Custom"))},modifier=Modifier.fillMaxWidth()){Text("Start from scratch · Advanced canvas")}
                 }
                 if(page=="Gallery"){
+                    if (availableUpdate!=null) TextButton(onClick={openSettings()}) {
+                        Text("MonoGlass ${availableUpdate} available · Release notes")
+                    }
                     Text("Widget gallery",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
                     Text(StudioLibrary.designs.size.toString()+" designs · Tap a card to edit or choose Preview.",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
                     Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
@@ -365,8 +371,9 @@ open class MainActivity:ComponentActivity(){
                         recentPrefs.edit().remove("titles").apply()
                     }){Text("Clear recent templates")}
                     if(matches.isEmpty()) Text(if(galleryCategory=="Recent" && recentTitles.isEmpty())"Templates you open for editing appear here." else if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the star on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
-                    if(galleryCategory in PremiumGallery.groups)OutlinedButton(onClick={bundle=galleryCategory},
+                    if(galleryCategory in PremiumGallery.collections)OutlinedButton(onClick={bundle=galleryCategory},
                         modifier=Modifier.fillMaxWidth().testTag("open_bundle")){Text("Preview set or build a stack · 6 designs")}
+                    if(galleryCategory in PremiumGallery.collections)TextButton(onClick={saveSet(StudioBundle.build(galleryCategory,false))}){Text("Save matching set")}
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         listOf("Cover","Unfolded").forEach{f->FilterChip(selected=galleryFormat==f,onClick={galleryFormat=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
                         if(pages>1){
@@ -384,7 +391,7 @@ open class MainActivity:ComponentActivity(){
                         val resolved=remember(template,wide){StudioParts.forWidth(template,if(wide)440 else 280)}
                         val image=StudioThumbnails.preview(this@MainActivity,design.title+"|"+wide,resolved,wide)
                         Card(onClick={useTemplate(design.title,design.build(),if(wide)"Wide"else "Large")},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){TemplateTitle(design.title,preferences);Box(Modifier.fillMaxWidth().height((if(galleryColumns==1)262 else 190).dp).background(Color(0xFF303030),RoundedCornerShape(16.dp)).padding(6.dp),contentAlignment=Alignment.Center){if(image!=null)Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize()) else Text(design.title,color=Color.LightGray,maxLines=1)};Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);Row(Modifier.fillMaxWidth()){
+                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){TemplateTitle(design.title,preferences);Box(Modifier.fillMaxWidth().height((if(galleryColumns==1)300 else 218).dp).background(Color(0xFF303030),RoundedCornerShape(16.dp)).padding(6.dp),contentAlignment=Alignment.Center){if(image!=null)Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize()) else Text(design.title,color=Color.LightGray,maxLines=1)};Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);Row(Modifier.fillMaxWidth()){
                                 TextButton(onClick={detail=design.title},modifier=Modifier.weight(1f).testTag("detail_"+design.title),contentPadding=PaddingValues(0.dp)){Text("Preview")}
                                 TextButton(onClick={
                                     if(compareFirst==design.title)compareFirst=null
@@ -439,6 +446,8 @@ open class MainActivity:ComponentActivity(){
                     Text("App settings",fontSize=20.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.testTag("settings_page"))
                     if(screen=="editor")OutlinedButton(onClick={settingsOpen=false},modifier=Modifier.fillMaxWidth()){Text("Return to widget editor")}
                     UpdatePanel()
+                    AssetStorage(draft)
+                    AccessoryPicker()
                     Text("Studio theme",fontSize=21.sp,fontWeight=FontWeight.Medium)
                     TextButton(onClick={tutorial=true}){Text("Getting started")}
                     LockPreview(Preset(),settings=true)

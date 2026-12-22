@@ -44,6 +44,15 @@ internal object StudioParts {
     fun freezePositions(p:Preset)=p.copy(layers=p.layers.map{
         if(it.wideBox!=null)it else it.copy(wideBox=LayerBox(it.x,it.y,it.width,it.height))
     })
+    fun separate(p:Preset):Preset {
+        val shared=p.layers.filter { it.displayOn=="Both" }
+        require(p.wideAt>0 && shared.size+p.layers.size<=24)
+        val wide=copies(shared).iterator()
+        return p.copy(layers=p.layers.flatMap {
+            if(it.displayOn!="Both") listOf(it)
+            else listOf(it.copy(displayOn="Cover"),wide.next().copy(displayOn="Unfolded",componentId="",componentLayer=""))
+        })
+    }
     fun copies(layers:List<CanvasLayer>):List<CanvasLayer>{
         val groups=mutableMapOf<String,String>()
         return layers.map{it.copy(id=UUID.randomUUID().toString(),

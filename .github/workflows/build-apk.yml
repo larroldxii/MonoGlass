@@ -30,7 +30,7 @@ jobs:
       - name: Run regression tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
       - name: Compile debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug -PmonoglassVersionCode="$GITHUB_RUN_NUMBER" -PmonoglassVersionName="0.2.$((GITHUB_RUN_NUMBER-182))"
+        run: gradle --no-daemon --stacktrace :app:assembleDebug -PmonoglassVersionCode="$GITHUB_RUN_NUMBER" -PmonoglassVersionName="0.3.$((GITHUB_RUN_NUMBER-188))"
       - name: Prepare and verify APK
         id: sign
         env:
@@ -70,7 +70,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MonoGlass-v0.2-${{ github.run_number }}
+          name: MonoGlass-v0.3-${{ github.run_number }}
           path: |
             MonoGlass.apk
             signing-mode.txt
@@ -85,7 +85,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: MonoGlass-v0.2-${{ github.run_number }}
+          name: MonoGlass-v0.3-${{ github.run_number }}
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,7 +93,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="v0.2.$((GITHUB_RUN_NUMBER-182))"
+          tag="v0.3.$((GITHUB_RUN_NUMBER-188))"
           notes="Automated development build. Android 8.0 or newer. Download MonoGlass.apk directly. Not yet device-tested or intended for Play Store distribution."
           test "$(cat signing-mode.txt)" = stable
           test -s signing-certificate-sha256.txt

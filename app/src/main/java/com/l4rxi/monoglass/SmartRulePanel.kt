@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
             val items=remember(p.id){Store(context).presets().filter{it.id!=p.id&&it.layers.none{l->l.kind in listOf("Checklist","Switch","HA control")}}}
             Text(when(rule.mode){
                 "Headphones"->"While a wired, USB or Bluetooth audio output is connected"
+                "Rain or snow","Clear skies" -> "Switch based on the first weather location in this design. Set coordinates and fetch weather first."
                 "Wi-Fi" -> "Use the selected design while the active network is Wi-Fi."
                 "Charging"->"While the battery is charging"
                 "Playing music"->"While playing · select a saved music widget"
