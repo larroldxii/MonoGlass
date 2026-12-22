@@ -82,6 +82,11 @@ import androidx.compose.ui.window.DialogProperties
     var expanded by rememberSaveable(source.id){mutableStateOf(false)}
     val visible=StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
     val p=if(transparent)QuickStyles.apply(visible,"Transparent").copy(borderWidth=0) else visible
+    val foreground=foregroundPreview()
+    val playback=rememberPlayback(p,foreground)
+    val animate=foreground && p.animatedNow(playback) && !savingPower(context)
+    var animation by remember{mutableLongStateOf(0L)}
+    LaunchedEffect(animate){while(animate){animation=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
     val flash=remember{androidx.compose.animation.core.Animatable(0f)}
     var hit by remember{mutableStateOf<CanvasLayer?>(null)}
     var taps by remember{mutableIntStateOf(0)}
@@ -132,9 +137,9 @@ import androidx.compose.ui.window.DialogProperties
                     val w=minOf(maxWidth,maxHeight*ratio)*(if(backdrop!=null).88f else 1f)
                     val shift=(maxHeight-w/ratio)*(placement-.5f)
                     if(p.type=="Custom"){
-                        val bitmap=remember(p,ratio,tick){
+                        val bitmap=remember(p,ratio,tick,animation,playback){
                             val px=minOf(840,(900*ratio).toInt())
-                            CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f),animationMs=tick*125L)
+                            CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f),animationMs=if(animate)animation else 0L,playback=playback)
                         }
                         Image(bitmap.asImageBitmap(),"Interactive preview",contentScale=ContentScale.FillBounds,
                             modifier=Modifier.offset(x=(maxWidth-w)*(horizontal-.5f),y=shift).size(w,w/ratio).testTag("interactive_preview").drawWithContent{

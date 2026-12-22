@@ -32,7 +32,9 @@ internal object StudioParts {
             (oriented.wideAt==0 || it.displayOn=="Both" || it.displayOn==screen) &&
                 (it.showWhen=="Always" || it.showWhen==state)
         }.map { layer ->
-            if (layer.kind=="Weather" && layer.option=="Forecast switch")
+            if(expanded && oriented.kit.flipCover && layer.kind=="Album art" && layer.action=="Toggle details" && layer.showWhen=="Always")
+                layer.copy(option="Track details")
+            else if (layer.kind=="Weather" && layer.option=="Forecast switch")
                 layer.copy(option=if (expanded) "Seven days" else "Hourly")
             else layer
         })

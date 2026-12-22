@@ -15,7 +15,7 @@ data class SmartRule(val mode:String="Off",val start:Int=18,val end:Int=7,val th
     fun json()=JSONObject().put("mode",mode).put("start",start).put("end",end).put("threshold",threshold).put("style",style).put("alternate",alternate).put("night",night).put("nightStart",nightStart).put("nightEnd",nightEnd)
     companion object{
         val switches=listOf("Scheduled design","Headphones","Charging","Playing music","Home / work / night","Wi-Fi","Rain or snow","Clear skies")
-        val modes=listOf("Off","Time range","Low battery","System theme","Album artwork","Scheduled design","Day and night","Battery colors","Wallpaper","Weather finish","Daily light")+switches.drop(1)
+        val modes=listOf("Off","Time range","Low battery","System theme","Album artwork","Scheduled design","Day and night","Battery colors","Wallpaper","Weather finish","Daily light","Dawn / dusk")+switches.drop(1)
         fun parse(j:JSONObject?)=if(j==null)SmartRule()else SmartRule(j.optString("mode").takeIf{it in modes}?:"Off",j.optInt("start",18).coerceIn(0,23),j.optInt("end",7).coerceIn(0,23),j.optInt("threshold",20).coerceIn(5,100),j.optString("style").takeIf{it in QuickStyles.names}?:"Solid black",j.optString("alternate").take(80),j.optString("night").take(80),j.optInt("nightStart",22).coerceIn(0,23),j.optInt("nightEnd",7).coerceIn(0,23))
     }
 }
@@ -47,6 +47,7 @@ object SmartRules{
         val scheduled=inRange(LocalTime.now().hour,rule.start,rule.end)
         return when(rule.mode){
             "Battery colors"->AdvancedElements.battery(c)?.let{QuickStyles.color(p,batteryColor(it))}?:p
+            "Dawn / dusk"->QuickStyles.apply(p,if(scheduled)"Obsidian" else "Frost")
             "Day and night"->if(scheduled)
                 QuickStyles.color(QuickStyles.apply(p,"Solid black"),"#CCCCCC")
                 else QuickStyles.color(QuickStyles.apply(p,"Frosted"),"#FFFFFF")

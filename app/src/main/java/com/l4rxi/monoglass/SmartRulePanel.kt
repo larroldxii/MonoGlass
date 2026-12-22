@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.sp
         labels.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{m->FilterChip(selected=rule.mode==m,onClick={onChange(p.copy(smart=if(m=="Home / work / night" && rule.mode!=m)rule.copy(mode=m,start=9,end=17) else rule.copy(mode=m)))},label={Text(m)},modifier=Modifier.weight(1f))};repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
         val profiles=rule.mode=="Home / work / night"
         if(profiles)Text("Home uses this widget. Set weekday work hours below. Night takes priority every day.")
-        if(profiles || rule.mode in listOf("Time range","Scheduled design","Day and night")){
+        if(profiles || rule.mode in listOf("Time range","Scheduled design","Day and night","Dawn / dusk")){
             Text("Start hour: "+rule.start.toString().padStart(2,'0')+":00")
             Slider(value=rule.start.toFloat(),onValueChange={onChange(p.copy(smart=rule.copy(start=it.toInt())))},valueRange=0f..23f,steps=22)
             Text("End hour: "+rule.end.toString().padStart(2,'0')+":00")
@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
             if(rule.start==rule.end)Text("Choose different start and end hours.")
         }
         when(rule.mode){
+            "Dawn / dusk"->Text("Obsidian during these hours, Frost for the rest of the day.")
             "Day and night"->Text("Use solid black during these hours and frosted black otherwise.")
             "Album artwork"->Text("Artwork brightness controls the glass and player ink.")
             "Weather finish"->Text("Use the first Weather layer’s forecast to switch between frost, matte, rim and pure black.")
