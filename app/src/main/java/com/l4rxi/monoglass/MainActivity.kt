@@ -303,7 +303,7 @@ open class MainActivity:ComponentActivity(){
                 translationY=5.dp.toPx()*(1f-entrance.value)
             }){
         if(editing&&draft.type=="Custom"&&!advancedMode){
-            editorStates.SaveableStateProvider("simple:"+draft.id){QuickEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onChange={edit(it,"simple")},editTools=editTools,onBack={requestStudio()},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=notice)}
+            editorStates.SaveableStateProvider("simple:"+draft.id){QuickEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onChange={edit(it,if(it.glassStyle!=draft.glassStyle)"" else "simple")},editTools=editTools,onBack={requestStudio()},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=notice)}
         }else if(editing&&draft.type=="Custom"){
             editorStates.SaveableStateProvider("canvas:"+draft.id){CanvasEditor(p=draft,timeline=history.canvas,previewSize=previewSize,onSettings={openSettings()},onSimple={advancedMode=false},onChange={edit(it,"canvas")},onCompare={comparing=true},onBack={requestStudio()},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={manual()},onSize={previewSize=it},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=if(busy)"Working with design archive…" else notice)}
         }else{
@@ -551,6 +551,7 @@ open class MainActivity:ComponentActivity(){
                 }
                 Text("Appearance",fontSize=21.sp,fontWeight=FontWeight.Medium)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Glass","Solid","Clear").forEach{style->FilterChip(selected=draft.glassStyle==style,onClick={edit(draft.copy(glassStyle=style))},label={Text(style)})}}
+                PresetPanel(draft){edit(it)}
                 StylePanel(draft){edit(it,"style")}
                 GlassControls(draft){edit(it,"glass")}
                 Setting("Glass opacity",draft.opacity,0..100,"%",{edit(draft.copy(opacity=it),"opacity")})
