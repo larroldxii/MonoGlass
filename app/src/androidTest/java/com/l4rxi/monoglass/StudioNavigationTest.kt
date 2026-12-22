@@ -1149,6 +1149,9 @@ class StudioNavigationTest {
                     width=.6f,height=.6f,spin=true,mask="Circle")))
             fun render(p:Preset,state:Int,time:Long)=CanvasArt.render(ctx,p,260,260,1f,
                 animationMs=time,playback=frame(state))
+            val label=CanvasLayer.create("Text").copy(value="{remaining}")
+            val resolved=Expressions.resolve(ctx,base.copy(layers=listOf(label)),frame(pause))
+            check(resolved.layers.single().value=="−2:10")
             val paused=render(base,pause,0)
             check(paused.sameAs(render(base,pause,3000)))
             check(!paused.sameAs(render(base,play,3000)))

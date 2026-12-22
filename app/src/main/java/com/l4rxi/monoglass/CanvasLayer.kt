@@ -168,7 +168,7 @@ object CanvasArt {
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
     fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,playback:PlaybackFrame?=null,overflow:((String)->Unit)?=null):Bitmap {
-        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p) else p),ctx)
+        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p) else p,playback),ctx)
         val bitmap=WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
         val c=Canvas(bitmap)
         val ctrl=if(!sample && playback==null && (p.kit.albumGlow || p.layers.any(WidgetHealth::mediaLayer)))Music.controller(ctx,p.kit.player) else null
@@ -184,7 +184,9 @@ object CanvasArt {
         if(p.kit.albumGlow && art!=null)PlaybackStyle.glow(c,art)
         if(p.layout.alpha<100)c.saveLayerAlpha(0f,0f,w.toFloat(),h.toFloat(),p.layout.alpha*255/100)
         val musicFraction=if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f)else null
+        val flipped=p.layers.filter{!it.hidden && it.kind=="Album art" && it.spin && it.option=="Track details"}
         p.layers.filterNot{it.hidden}.forEach{layer->
+            if(flipped.any{PlaybackStyle.spindle(it,layer)})return@forEach
             val l=p.layout.typography(layer)
             val r=p.layout.box(l,w.toFloat(),h.toFloat())
             if(l.kind in listOf("Icon","App shortcut","Previous","Next","Play / pause","Settings shortcut") && p.layout.icons!=100){
@@ -223,10 +225,12 @@ object CanvasArt {
                             l.copy(align="Center",font="Mono",size=13),scale,time)
                         PlaybackStyle.waveform(c,RectF(r.left,r.top+height*.08f,r.right,r.top+height*.42f),
                             paint,"Mirror",if(playing)(animationMs%1508000L)/240f else 0f,spectrum)
-                        paint.alpha=l.opacity*70/100
-                        c.drawRoundRect(r.left,r.top+height*.86f,r.right,r.top+height*.91f,scale,scale,paint)
-                        paint.color=tint(l)
-                        c.drawRoundRect(r.left,r.top+height*.86f,r.left+width*fraction,r.top+height*.91f,scale,scale,paint)
+                        if(p.layers.none{!it.hidden && it.kind=="Progress" && it.meter.isBlank()}){
+                            paint.alpha=l.opacity*70/100
+                            c.drawRoundRect(r.left,r.top+height*.86f,r.right,r.top+height*.91f,scale,scale,paint)
+                            paint.color=tint(l)
+                            c.drawRoundRect(r.left,r.top+height*.86f,r.left+width*fraction,r.top+height*.91f,scale,scale,paint)
+                        }
                     }else if(l.option=="CD"){
                         Contour.disc(c,r,l.opacity)
                         val d=min(r.width(),r.height())*.40f

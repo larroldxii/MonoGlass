@@ -32,6 +32,11 @@ internal object PlaybackStyle {
             }
         })
     }
+    // Suppress only a small, centered vinyl hub while the record is turned over.
+    fun spindle(art:CanvasLayer,l:CanvasLayer)=l.kind=="Shape" && l.shapeStyle=="Circle" && l.action=="None" &&
+        l.width<=art.width*.2f && l.height<=art.height*.2f &&
+        abs(l.x+l.width/2-art.x-art.width/2)<=.012f && abs(l.y+l.height/2-art.y-art.height/2)<=.012f
+
     fun supports(kind:String,actions:Long):Boolean{
         if(actions==0L)return true
         val mask=when(kind){

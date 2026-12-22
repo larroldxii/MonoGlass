@@ -69,7 +69,7 @@ internal object Expressions {
     fun active(l:CanvasLayer)=l.linked || l.condition.isNotBlank() || l.meter.isNotBlank() ||
         (l.kind in listOf("Text","Button") && token.containsMatchIn(l.value))
 
-    fun resolve(c:Context,p:Preset):Preset{
+    fun resolve(c:Context,p:Preset,playback:PlaybackFrame?=null):Preset{
         if(p.layers.none{active(it)})return p
         val code=p.kit.vars+" "+p.layers.filter{active(it)}.joinToString(" "){it.value+" "+it.condition+" "+it.meter}
         val time=java.time.LocalTime.now()
@@ -80,10 +80,11 @@ internal object Expressions {
         if("ram" in code)AdvancedElements.fraction(c,"RAM used",null)?.let{vars["ram"]=it*100.0}
         if("network" in code)labels["network"]=UtilityElements.network(c)
         if("playing" in code || "progress" in code || "remaining" in code || "elapsed" in code){
-            val ctrl=Music.controller(c,p.kit.player)
-            val duration=ctrl?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
-            val position=Music.position(ctrl,duration)
-            vars["playing"]=if(ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING)1.0 else 0.0
+            val ctrl=if(playback==null)Music.controller(c,p.kit.player) else null
+            val state=playback?.state?:ctrl?.playbackState
+            val duration=(playback?.metadata?:ctrl?.metadata)?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
+            val position=Music.positionAt(state,duration)
+            vars["playing"]=if(state?.state==PlaybackState.STATE_PLAYING)1.0 else 0.0
             vars["progress"]=if(duration>0)position*100.0/duration else 0.0
             labels["elapsed"]=if(duration>0)Music.format(position) else "—"
             labels["remaining"]=if(duration>0)"−"+Music.format(duration-position) else "—"
