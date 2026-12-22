@@ -123,7 +123,7 @@ internal object StudioBundle {
             val image=StudioThumbnails.preview(context,p.name+"|"+isWide,model,isWide)
             Column(Modifier.weight(if(isWide && both)1.6f else 1f),horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.fillMaxWidth().heightIn(max=336.dp).aspectRatio(if(isWide)2.2f else 240f/220),contentAlignment=Alignment.Center){
-                    if(image!=null)Image(image.asImageBitmap(),p.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+                    if(image!=null)Image(image.asImageBitmap(),if(both)p.name+if(isWide)" unfolded" else " cover" else p.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
                     else CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)
                 }
                 if(both)Text(if(isWide)"Unfolded" else "Cover",color=Color.White,fontSize=11.sp)

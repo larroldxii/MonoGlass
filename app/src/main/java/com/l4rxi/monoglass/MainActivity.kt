@@ -351,6 +351,14 @@ open class MainActivity:ComponentActivity(){
                     }
                     Text("Widget gallery",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
                     Text(StudioLibrary.designs.size.toString()+" designs · Sample content in previews",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        listOf("Cover","Unfolded","Both").forEach{f->FilterChip(selected=galleryFormat==f,onClick={galleryFormat=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
+                        if(pages>1){
+                            TextButton(enabled=currentPage>0,onClick={catalogPage=currentPage-1}){Text("‹")}
+                            Text("${currentPage+1} / $pages")
+                            TextButton(enabled=currentPage+1<pages,onClick={catalogPage=currentPage+1}){Text("Next ›")}
+                        }else Text(matches.size.toString()+" designs",style=MaterialTheme.typography.labelMedium)
+                    }
                     Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
                     val latestDraft = drafts.firstOrNull()?.preset
                     latestDraft?.let { preset ->
@@ -375,14 +383,6 @@ open class MainActivity:ComponentActivity(){
                     if(galleryCategory in PremiumGallery.collections)OutlinedButton(onClick={bundle=galleryCategory},
                         modifier=Modifier.fillMaxWidth().testTag("open_bundle")){Text("Preview set or build a stack · 6 designs")}
                     if(galleryCategory in PremiumGallery.collections)TextButton(onClick={saveSet(StudioBundle.build(galleryCategory,false))}){Text("Save matching set")}
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        listOf("Cover","Unfolded","Both").forEach{f->FilterChip(selected=galleryFormat==f,onClick={galleryFormat=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
-                        if(pages>1){
-                            TextButton(enabled=currentPage>0,onClick={catalogPage=currentPage-1}){Text("‹")}
-                            Text("${currentPage+1} / $pages")
-                            TextButton(enabled=currentPage+1<pages,onClick={catalogPage=currentPage+1}){Text("Next ›")}
-                        }else Text(matches.size.toString()+" designs",style=MaterialTheme.typography.labelMedium)
-                    }
                     compareFirst?.let{first->
                         TextButton(onClick={compareFirst=null}){Text("Comparing with $first · Cancel")}
                     }

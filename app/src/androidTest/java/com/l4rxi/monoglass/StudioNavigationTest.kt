@@ -1061,11 +1061,15 @@ class StudioNavigationTest {
         }
     }
     @Test fun sideBySideGallery(){
-        navigate("Gallery")
-        compose.onNodeWithTag("gallery_Both").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithTag("template_Time / mono").performScrollTo()
-        compose.onAllNodesWithContentDescription("Time / mono",useUnmergedTree=true).let { nodes ->
-            compose.waitUntil(10000){nodes.fetchSemanticsNodes().size>=2}
+        waitForTag("gallery_page")
+        val both=compose.onNodeWithTag("gallery_Both")
+        both.performScrollTo().assertIsDisplayed().performTouchInput{click()}
+        compose.waitForIdle()
+        both.assertIsSelected()
+        for(side in listOf("cover","unfolded")){
+            val label="Time / mono "+side
+            compose.waitUntil(10000){compose.onAllNodesWithContentDescription(label,useUnmergedTree=true).fetchSemanticsNodes().size==1}
+            compose.onNodeWithContentDescription(label,useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         }
     }
     @Test fun templateDetailsAndMusicEditor(){
