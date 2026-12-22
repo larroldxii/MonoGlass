@@ -140,10 +140,17 @@ internal object PremiumGallery {
                 }
             }
         }
-        title(1,3)
-        put(1,"Progress",6,32,56,12){it.copy(stroke=3)}
-        put(1,"Text",64,27,32,22,12,value="{remaining}"){it.copy(font="Mono")}
-        transport(1)
+        if(group=="Plexamp"){
+            put(1,"Track title",6,4,88,22,18){it.copy(align="Left",weight=600)}
+            put(1,"Progress",6,32,56,12){it.copy(stroke=4,progressStyle="Segments",option="Ticks")}
+            put(1,"Text",64,27,32,22,12,value="{remaining}"){it.copy(font="Mono")}
+            transport(1)
+        }else{
+            title(1,4)
+            transport(1,30)
+            put(1,"Progress",7,78,59,12){it.copy(stroke=3)}
+            put(1,"Text",68,73,29,22,12,value="{remaining}"){it.copy(font="Mono")}
+        }
     }
     val edition = listOf(
         card("Type grid","Grid wake","Matrix time and next alarm",50) { time("Matrix");alarm(1) },

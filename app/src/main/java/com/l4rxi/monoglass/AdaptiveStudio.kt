@@ -71,7 +71,7 @@ object StudioThumbnails{
                         runCatching{
                             val p=item.build()
                             val wide=if(p.wideAt>0)format=="Unfolded" else item.wide
-                            get(context.applicationContext,item.title+"|"+wide,StudioParts.forWidth(p,if(wide)440 else 280),wide)
+                            get(context.applicationContext,item.title+"|"+wide,StudioParts.forWidth(p,if(wide)440 else 240),wide)
                         }
                     }
                     kotlinx.coroutines.yield()
@@ -100,7 +100,7 @@ object StudioThumbnails{
     fun clearCache()=cache.evictAll()
     fun get(context:Context,key:String,p:Preset,wide:Boolean):Bitmap{
         cache.get(key)?.let{return it}
-        val image=CanvasArt.render(context,p,360,if(wide)180 else 300,1.05f)
+        val image=CanvasArt.render(context,p,360,if(wide)164 else 330,if(wide)360f/440 else 1.5f,sample=true)
         cache.put(key,image)
         return image
     }

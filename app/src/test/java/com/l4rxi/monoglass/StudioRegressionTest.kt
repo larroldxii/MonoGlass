@@ -5,6 +5,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun galleryPresentationAndSampleIsolation(){
+        StudioLibrary.designs.forEach { d->
+            val p=d.build()
+            val original=p.json().toString()
+            assertTrue(d.title,p.wideAt>0)
+            for(width in listOf(180,240,360,440,560)){
+                val visible=StudioParts.forWidth(p,width)
+                val sample=GallerySamples.project(visible)
+                assertEquals(visible.layers.map{it.id},sample.layers.map{it.id})
+                assertTrue(d.title,sample.layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+            }
+            assertEquals(original,p.json().toString())
+        }
+    }
+
     @Test fun editionAndDayModes(){
         assertEquals(50,PremiumGallery.edition.size)
         PremiumGallery.editionGroups.forEach { group->
@@ -214,6 +229,7 @@ class StudioRegressionTest {
         val j=JSONObject("""{"tag_name":"v0.1.100","assets":[{"name":"MonoGlass.apk","browser_download_url":"https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk","size":10000},{"name":"signing-certificate-sha256.txt"}]}""")
         assertEquals(100L,AppUpdater.parse(j).code)
         assertEquals(182L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.0"))).code)
+        assertEquals(191L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.5.1"))).code)
         assertEquals(190L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.5.0"))).code)
         assertEquals(220L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.6.0")).put("body","Android build 220.")).code)
         assertEquals(189L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.4.0"))).code)

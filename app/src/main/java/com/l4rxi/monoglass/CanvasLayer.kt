@@ -136,7 +136,7 @@ object CanvasArt {
             val available=(r.width()-4*scale).coerceAtLeast(1f)
             val need=paint.measureText(s)
             if(need>available){
-                val floor=if(l.kind=="Text" && l.option=="Fit") 6*scale else if(l.kind in listOf("Text","Track title","Artist"))max(11*scale,paint.textSize*.72f) else 10*scale
+                val floor=if(l.kind in listOf("Clock","World clock","Date")) 5*scale else if(l.kind=="Text" && l.option=="Fit") 6*scale else if(l.kind in listOf("Text","Track title","Artist"))max(11*scale,paint.textSize*.72f) else 10*scale
                 paint.textSize=max(min(floor,paint.textSize),paint.textSize*available/need)
             }
         }
@@ -167,15 +167,18 @@ object CanvasArt {
         c.save();c.clipPath(path);if(angle!=0f)c.rotate(angle,r.centerX(),r.centerY());c.drawBitmap(b,null,RectF(x-dw/2,y-dh/2,x+dw/2,y+dh/2),p);c.restore()
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
-    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,overflow:((String)->Unit)?=null):Bitmap {
-        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,p))
+    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,overflow:((String)->Unit)?=null):Bitmap {
+        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p) else p))
         val bitmap=if(nativeClock)WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
             else GlassArt.background(w,h,scale,p)
         val c=Canvas(bitmap)
         if(p.layout.alpha<100)c.saveLayerAlpha(0f,0f,w.toFloat(),h.toFloat(),p.layout.alpha*255/100)
-        val ctrl=if(p.layers.any(WidgetHealth::mediaLayer))Music.controller(ctx,p.kit.player) else null
+        val ctrl=if(!sample && p.layers.any(WidgetHealth::mediaLayer))Music.controller(ctx,p.kit.player) else null
         val meta=ctrl?.metadata;val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
-        val now=java.util.Date();val art=if(p.layers.any{!it.hidden && it.kind=="Album art"})Music.art(ctrl) else null;val musicFraction=if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
+        val now=if(sample)java.util.Calendar.getInstance().apply{
+            set(java.util.Calendar.HOUR_OF_DAY,10);set(java.util.Calendar.MINUTE,8)
+        }.time else java.util.Date()
+        val art=if(p.layers.none{!it.hidden && it.kind=="Album art"})null else if(sample)GallerySamples.sleeve(p.name) else Music.art(ctrl);val musicFraction=if(sample).425f else if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
         p.layers.filterNot{it.hidden}.forEach{layer->
             val l=p.layout.typography(layer)
             val r=p.layout.box(l,w.toFloat(),h.toFloat())
@@ -203,7 +206,7 @@ object CanvasArt {
                     if(l.option=="Flap")BlackDetails.flap(c,r,l,path)
                     if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
                 }
-                "Photo"->{val b=if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(b!=null)image(c,r,l,scale,PhotoSoftener.apply(b,l.blur),fit=p.layout.fit)else text(ctx,c,r,l,scale,"Photo")}
+                "Photo"->{val b=if(sample)GallerySamples.art(p.name.hashCode()+p.layers.indexOf(layer)) else if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(b!=null)image(c,r,l,scale,PhotoSoftener.apply(b,l.blur),fit=p.layout.fit)else text(ctx,c,r,l,scale,"Photo")}
                 "Album art"->{
                     val angle=if(l.spin&&!nativeClock)(animationMs%12000)*.03f else 0f
                     if(l.option=="CD"){
@@ -237,7 +240,7 @@ object CanvasArt {
                     if(b!=null){val side=min(iconRect.width(),iconRect.height());image(c,RectF(iconRect.centerX()-side/2,iconRect.centerY()-side/2,iconRect.centerX()+side/2,iconRect.centerY()+side/2),l,scale,b,l.iconTint||l.glyph.isNotBlank())}else text(ctx,c,r,l,scale,if(l.kind=="Icon")"Icon" else "App")
                 }
                 "GIF"->{val frame=AnimatedAssets.frame(ctx,l.gifFile,if(nativeClock)0 else animationMs);if(frame!=null)image(c,r,l,scale,frame)else text(ctx,c,r,l,scale,"Choose GIF")}
-                "Music bars"->{val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING;val bars=if (l.option=="Wave") 32 else 16;val step=r.width()/bars
+                "Music bars"->{val playing=sample || ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING;val bars=if (l.option=="Wave") 32 else 16;val step=r.width()/bars
                     for(i in 0 until bars){val phase=if(playing&&!nativeClock)animationMs/180.0 else 0.0;val h=r.height()*(.12f+.80f*(spectrum?.get(i*32/bars)?:kotlin.math.abs(kotlin.math.sin(i*(if(l.option=="Wave") .23 else 1.71)+phase)).toFloat()));val bar=RectF(r.left+i*step+step*.14f,r.centerY()-h/2,r.left+(i+1)*step-step*.14f,r.centerY()+h/2);when(l.option) {
                             "Dots" -> c.drawCircle(bar.centerX(),bar.top,step*.28f,paint)
                             "Steps" -> {
@@ -260,7 +263,7 @@ object CanvasArt {
                     else {paint.alpha=l.opacity*60/100;c.drawRoundRect(bar,corner,corner,paint);paint.alpha=l.opacity*255/100;if(part>0)c.drawRoundRect(RectF(bar.left,bar.top,bar.left+bar.width()*part,bar.bottom),corner,corner,paint);if(l.progressStyle=="Dot"&&(musicFraction!=null||l.meter.isNotBlank()))c.drawCircle((bar.left+bar.width()*part).coerceIn(bar.left+half, max(bar.left+half,bar.right-half)),bar.centerY(),half*1.4f,paint)}
                 }
                 }
-                "Analog clock"->if(!nativeClock)AdvancedElements.analog(c,r,tint(l))
+                "Analog clock"->if(!nativeClock)AdvancedElements.analog(c,r,tint(l),if(sample)java.time.LocalTime.of(10,8) else java.time.LocalTime.now())
                 "Calendar"->AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
                 "Countdown"->text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
                 "Ring"->{
@@ -272,15 +275,24 @@ object CanvasArt {
                     }
                     AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
-                "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option))
-                "Agenda" -> if (l.option=="Next countdown") {
+                "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant()))
+                "Agenda" -> if(sample){
+                    if(l.option=="Next countdown")text(ctx,c,r,l,scale,"In 24m\nDesign review")
+                    else UtilityElements.rows(c,r,l,scale,listOf("09:30   Team sync","11:00   Review","14:00   Studio"),false)
+                }else if (l.option=="Next countdown") {
                     val event = UtilityElements.agenda(ctx,countdown=true).firstOrNull()
                     text(ctx,c,r,l,scale,event?.replaceFirst("  ","\n") ?: if (
                         ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)==0
                     ) "No timed events this week" else "Allow calendar access")
                 } else UtilityElements.rows(c,r,l,scale,UtilityElements.agenda(ctx),false)
                 "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.today().value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
-                "Photo collage"->UtilityElements.collage(ctx,c,r,l,scale)
+                "Photo collage"->if(sample){
+                    repeat(4){i->
+                        val x=r.left+i%2*r.width()/2
+                        val y=r.top+i/2*r.height()/2
+                        image(c,RectF(x+scale,y+scale,x+r.width()/2-scale,y+r.height()/2-scale),l,scale,GallerySamples.art(i))
+                    }
+                }else UtilityElements.collage(ctx,c,r,l,scale)
                 "Screen time"->text(ctx,c,r,l,scale,UtilityElements.usage(ctx))
                 "Network"->text(ctx,c,r,l,scale,UtilityElements.network(ctx))
                 "Settings shortcut"->{
@@ -293,17 +305,17 @@ object CanvasArt {
                 }
                 "System info"->text(ctx,c,r,l,scale,AdvancedElements.system(ctx,l.option))
                 "Weather"->{
-                    val field=if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
+                    val field=if(sample)GallerySamples.weather(l.option) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
                     if(l.value=="Forecast" && l.option=="Temperature"){
                         val split=r.top+r.height()*.68f
                         val ready=field!="Set location" && field!="—"
                         val headline=if(ready)l else l.copy(size=16)
                         text(ctx,c,RectF(r.left,r.top,r.right,split),headline,scale,field)
-                        val sub=if(ready)Weather.field(ctx,l.copy(option="Condition")) else if(field=="—")"Tap to refresh" else "In Properties"
+                        val sub=if(sample)"Clear" else if(ready)Weather.field(ctx,l.copy(option="Condition")) else if(field=="—")"Tap to refresh" else "In Properties"
                         text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(size=14,opacity=l.opacity*75/100),scale,sub)
                     }else text(ctx,c,r,l,scale,field)
                 }
-                "Slideshow"->{val b=AdvancedElements.slide(ctx,l);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Add photos")}
+                "Slideshow"->{val b=if(sample)GallerySamples.art(2) else AdvancedElements.slide(ctx,l);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Add photos")}
                 "Button"->{
                     c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(paint).apply{alpha=l.opacity*40/100})
                     val label=l.value.ifBlank{l.action}
@@ -320,7 +332,13 @@ object CanvasArt {
                 }
                 "HA control"->{
                     c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);alpha=l.opacity*35/100})
-                    val status=HomeAssistant.status(ctx,l)
+                    val status=if(!sample)HomeAssistant.status(ctx,l) else when(l.option){
+                        "Temperature"->"71°F"
+                        "Humidity"->"48%"
+                        "Brightness"->"65%"
+                        "Activate scene"->"Evening"
+                        else->"On"
+                    }
                     if(r.height()<34*scale)text(ctx,c,r,l,scale,l.label+" · "+status)
                     else{
                         val mid=r.centerY()
@@ -332,7 +350,7 @@ object CanvasArt {
                     "Matrix","Segments"->java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(now)
                     "Hours"->java.text.SimpleDateFormat("HH",java.util.Locale.getDefault()).format(now)
                     "Minutes"->java.text.SimpleDateFormat("mm",java.util.Locale.getDefault()).format(now)
-                    else->android.text.format.DateFormat.getTimeFormat(ctx).format(now)
+                    else->android.text.format.DateFormat.format(if(android.text.format.DateFormat.is24HourFormat(ctx))"HH:mm" else "h:mm",now).toString()
                 })
                 "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
                 "Battery"->{
@@ -351,10 +369,10 @@ object CanvasArt {
                         c.drawRoundRect(track,radius,radius,paint)
                     }
                 }
-                "Track title"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing")
-                "Artist"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:if(l.option=="Record")"—" else "Artist")
+                "Track title"->text(ctx,c,r,l,scale,if(sample)"Still Water" else meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing")
+                "Artist"->text(ctx,c,r,l,scale,if(sample)"North Shore" else meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:if(l.option=="Record")"—" else "Artist")
                 "Previous","Play / pause","Next"->{
-                    val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING
+                    val playing=sample || ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING
                     if(l.option=="Transport")BlackDetails.transport(c,r,l,playing,tint(l))
                     else text(ctx,c,r,l,scale,when(l.kind){"Previous"->"|◀";"Next"->"▶|";else->if(playing)"Ⅱ" else "▶"})
                 }

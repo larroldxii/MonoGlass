@@ -1038,6 +1038,19 @@ class StudioNavigationTest {
                     val body=GlassWidget.views(c,-1,p,width,220)
                     val view=body.apply(c,host)
                     check(view!=null)
+                    val preview=StudioParts.forWidth(p,width)
+                    val density=c.resources.displayMetrics.density
+                    val clocks=preview.layers.filter{!it.hidden && it.kind in listOf("Clock","Date","World clock","Analog clock")}
+                    val parent=view.findViewById<android.view.ViewGroup>(R.id.custom_layers)
+                    val native=(0 until parent.childCount).map{parent.getChildAt(it)}
+                        .filter{it.id==R.id.clock_bounds || it.id==R.id.analog_bounds}
+                    check(clocks.size==native.size){design.title+" native clock count"}
+                    clocks.zip(native).forEach{(layer,child)->
+                        val r=preview.layout.box(layer,width*density,220*density)
+                        check(kotlin.math.abs(child.paddingLeft-r.left)<1 && kotlin.math.abs(child.paddingTop-r.top)<1 &&
+                            kotlin.math.abs(width*density-child.paddingRight-r.right)<1 &&
+                            kotlin.math.abs(220*density-child.paddingBottom-r.bottom)<1){design.title+" native clock placement"}
+                    }
                     val stack=StackEngine.wrap(c,12345,StackEngine.Page(p,0,2,"Numbers"),body)
                     val frame=stack.apply(c,host)
                     check(frame.findViewById<android.widget.TextView>(R.id.stack_previous).hasOnClickListeners())
@@ -1045,6 +1058,18 @@ class StudioNavigationTest {
                     check(next.hasOnClickListeners() && next.text.toString().contains("1 / 2"))
                 }
             }
+        }
+    }
+    @Test fun sideBySideGallery(){
+        waitForTag("gallery_page")
+        val both=compose.onNodeWithTag("gallery_Both")
+        both.performScrollTo().assertIsDisplayed().performTouchInput{click()}
+        compose.waitForIdle()
+        both.assertIsSelected()
+        for(side in listOf("cover","unfolded")){
+            val label="Time / mono "+side
+            compose.waitUntil(10000){compose.onAllNodesWithContentDescription(label,useUnmergedTree=true).fetchSemanticsNodes().size==1}
+            compose.onNodeWithContentDescription(label,useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         }
     }
     @Test fun templateDetailsAndMusicEditor(){

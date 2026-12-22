@@ -320,7 +320,7 @@ open class MainActivity:ComponentActivity(){
             }
             if(!editing){
                 val splitGallery=page=="Gallery" && displayWidth>=600
-                val galleryColumns=if(splitGallery)if(displayWidth>=840)2 else 1 else if(displayWidth<440)1 else 2
+                val galleryColumns=if(galleryFormat=="Both")1 else if(splitGallery)if(displayWidth>=1080)2 else 1 else if(displayWidth<600)1 else 2
                 val matches=remember(galleryCategory,gallerySearch,preferences.favorites,preferences.favoriteOrder,recentTitles){
                     val catalog=if (galleryCategory=="Favorites") {
                         val byTitle = StudioLibrary.designs.associateBy { it.title }
@@ -350,7 +350,15 @@ open class MainActivity:ComponentActivity(){
                         Text("MonoGlass ${availableUpdate} available · Release notes")
                     }
                     Text("Widget gallery",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
-                    Text(StudioLibrary.designs.size.toString()+" designs · Tap a card to edit or choose Preview.",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
+                    Text(StudioLibrary.designs.size.toString()+" designs · Sample content in previews",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        listOf("Cover","Unfolded","Both").forEach{f->FilterChip(selected=galleryFormat==f,onClick={galleryFormat=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
+                        if(pages>1){
+                            TextButton(enabled=currentPage>0,onClick={catalogPage=currentPage-1}){Text("‹")}
+                            Text("${currentPage+1} / $pages")
+                            TextButton(enabled=currentPage+1<pages,onClick={catalogPage=currentPage+1}){Text("Next ›")}
+                        }else Text(matches.size.toString()+" designs",style=MaterialTheme.typography.labelMedium)
+                    }
                     Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
                     val latestDraft = drafts.firstOrNull()?.preset
                     latestDraft?.let { preset ->
@@ -375,24 +383,16 @@ open class MainActivity:ComponentActivity(){
                     if(galleryCategory in PremiumGallery.collections)OutlinedButton(onClick={bundle=galleryCategory},
                         modifier=Modifier.fillMaxWidth().testTag("open_bundle")){Text("Preview set or build a stack · 6 designs")}
                     if(galleryCategory in PremiumGallery.collections)TextButton(onClick={saveSet(StudioBundle.build(galleryCategory,false))}){Text("Save matching set")}
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        listOf("Cover","Unfolded").forEach{f->FilterChip(selected=galleryFormat==f,onClick={galleryFormat=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
-                        if(pages>1){
-                            TextButton(enabled=currentPage>0,onClick={catalogPage=currentPage-1}){Text("‹")}
-                            Text("${currentPage+1} / $pages")
-                            TextButton(enabled=currentPage+1<pages,onClick={catalogPage=currentPage+1}){Text("Next ›")}
-                        }else Text(matches.size.toString()+" designs",style=MaterialTheme.typography.labelMedium)
-                    }
                     compareFirst?.let{first->
                         TextButton(onClick={compareFirst=null}){Text("Comparing with $first · Cancel")}
                     }
                     cards.chunked(galleryColumns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
                         val template=remember(design.title,theme){design.build()}
                         val wide=if(template.wideAt>0)galleryFormat=="Unfolded" else design.wide
-                        val resolved=remember(template,wide){StudioParts.forWidth(template,if(wide)440 else 280)}
-                        val image=StudioThumbnails.preview(this@MainActivity,design.title+"|"+wide,resolved,wide)
                         Card(onClick={useTemplate(design.title,design.build(),if(wide)"Wide"else "Large")},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){TemplateTitle(design.title,preferences);Box(Modifier.fillMaxWidth().height((if(galleryColumns==1)300 else 218).dp).background(Color(0xFF303030),RoundedCornerShape(16.dp)).padding(6.dp),contentAlignment=Alignment.Center){if(image!=null)Image(image.asImageBitmap(),design.title,contentScale=ContentScale.Fit,modifier=Modifier.fillMaxSize()) else Text(design.title,color=Color.LightGray,maxLines=1)};Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);Row(Modifier.fillMaxWidth()){
+                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){TemplateTitle(design.title,preferences)
+                                GalleryBoard(template,wide,galleryFormat=="Both")
+                                Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);Row(Modifier.fillMaxWidth()){
                                 TextButton(onClick={detail=design.title},modifier=Modifier.weight(1f).testTag("detail_"+design.title),contentPadding=PaddingValues(0.dp)){Text("Preview")}
                                 TextButton(onClick={
                                     if(compareFirst==design.title)compareFirst=null

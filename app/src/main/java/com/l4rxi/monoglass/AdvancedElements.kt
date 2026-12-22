@@ -89,11 +89,11 @@ object AdvancedElements {
         if(part!=null)c.drawArc(circle,-90f,360f*part.coerceIn(0f,1f),false,paint)
         if(l.showValue){paint.style=Paint.Style.FILL;paint.typeface=face;paint.textAlign=Paint.Align.CENTER;paint.textSize=min(l.size*scale,radius*.65f);c.drawText(part?.let{"${(it*100).roundToInt()}%"}?:"—",r.centerX(),r.centerY()-(paint.ascent()+paint.descent())/2,paint)}
     }
-    fun analog(c:Canvas,r:RectF,color:Int){
+    fun analog(c:Canvas,r:RectF,color:Int,time:java.time.LocalTime=java.time.LocalTime.now()){
         val rad=min(r.width(),r.height())*.47f;val x=r.centerX();val y=r.centerY();val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color;strokeCap=Paint.Cap.ROUND;style=Paint.Style.STROKE;strokeWidth=max(1f,rad*.02f)}
         c.drawCircle(x,y,rad,p)
         for(i in 0..11){val a=i*PI/6;p.strokeWidth=max(1f,rad*(if(i%3==0).045f else .022f));val inner=rad*.83f;val outer=rad*.94f;c.drawLine(x+sin(a).toFloat()*inner,y-cos(a).toFloat()*inner,x+sin(a).toFloat()*outer,y-cos(a).toFloat()*outer,p)}
-        val time=java.time.LocalTime.now();val minute=time.minute/60.0;val hour=(time.hour%12+minute)/12
+        val minute=time.minute/60.0;val hour=(time.hour%12+minute)/12
         fun hand(part:Double,length:Float,width:Float){val a=part*2*PI;p.strokeWidth=max(1f,rad*width);c.drawLine(x,y,x+sin(a).toFloat()*rad*length,y-cos(a).toFloat()*rad*length,p)}
         hand(hour,.52f,.085f);hand(minute,.86f,.05f);p.style=Paint.Style.FILL;c.drawCircle(x,y,rad*.06f,p)
     }

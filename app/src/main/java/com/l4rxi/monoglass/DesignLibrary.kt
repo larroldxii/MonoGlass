@@ -147,7 +147,7 @@ internal object DesignLibrary {
                 5->when(i){
                     0->{block(5,4,90,92,"#ECE7DC",box(5,4,90,92));add("Photo",10,9,80,64,wide=box(9,10,54,80));add("Date",10,77,80,12,15,wide=box(65,36,28,24)){it.copy(color="#171717")}}
                     1->add("Slideshow",2,2,96,96,wide=box(1,2,98,96)){it.copy(interval=15)}
-                    2->{add("Photo",4,5,92,90,wide=box(2,5,96,90));add("Date",8,74,84,15,16,wide=box(55,73,40,16)){it.copy(color="#FFBD66",font="Mono")}}
+                    2->{add("Photo",4,5,92,90,wide=box(2,5,96,90)){it.copy(opacity=56)};add("Date",8,74,84,15,16,wide=box(55,73,40,16)){it.copy(color="#FFBD66",font="Mono")}}
                     3->{for(k in 0..2)add("Photo",4+k*31,16,29,68,wide=box(4+k*31,9,29,82)){it.copy(radius=1)};for(k in 0..7)block(5+k*12,5,6,6,"#BBBBBB",box(5+k*12,1,6,6))}
                     4->{add("Photo",3,4,54,92,wide=box(3,4,58,92));for(k in 0..1)add("Photo",59,4+k*47,38,45,wide=box(63,4+k*47,34,45))}
                     5->{add("Photo",0,0,100,100,wide=box(0,0,100,100)){it.copy(opacity=65,radius=24)};clock();date()}

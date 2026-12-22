@@ -64,6 +64,7 @@ internal object MusicDeck {
     val p=remember(base,styleKey){GalleryLook.apply(base,style)}
     var wide by rememberSaveable(design.title){mutableStateOf(if(base.wideAt>0)startWide else design.wide)}
     val size=if(wide)"Wide" else "Large"
+    var samples by rememberSaveable(design.title){mutableStateOf(true)}
     var preview by rememberSaveable(design.title){mutableStateOf(false)}
     if(preview)InteractivePreview(p,size,wide,0){preview=false}
     val active=foregroundPreview()
@@ -79,9 +80,10 @@ internal object MusicDeck {
                     Text(design.title,style=MaterialTheme.typography.headlineLarge,modifier=Modifier.testTag("template_detail"))
                     Text(design.description)
                     Options(listOf("Square","Wide"),if(wide)"Wide" else "Square"){wide=it=="Wide"}
-                    val image=remember(p,wide,ms){
-                        val projected=StudioParts.forWidth(SmartRules.effective(c,p),if(wide)440 else 280)
-                        CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=ms)
+                    FilterChip(samples,{samples=!samples},{Text(if(samples)"Sample content" else "Device content")})
+                    val image=remember(p,wide,ms,samples){
+                        val projected=StudioParts.forWidth(if(samples)p else SmartRules.effective(c,p),if(wide)440 else 280)
+                        CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=ms,sample=samples)
                     }
                     Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=520.dp),contentScale=ContentScale.Fit)
                     OutlinedButton(onClick={preview=true},modifier=Modifier.fillMaxWidth().testTag("try_template")){Text("Try on wallpaper")}
@@ -112,14 +114,14 @@ internal object MusicDeck {
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(Modifier.fillMaxSize().testTag("gallery_pair")){
             Column(Modifier.systemBarsPadding().padding(14.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)){
-                Text("Compare designs",style=MaterialTheme.typography.headlineSmall)
+                Text("Compare designs · Sample content",style=MaterialTheme.typography.headlineSmall)
                 Options(listOf("Cover","Unfolded"),if(wide)"Unfolded" else "Cover"){wide=it=="Unfolded"}
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     cards.forEach{card->
                         val base=remember(card.title){card.build()}
                         val bitmap=remember(base,wide){
-                            val projected=StudioParts.forWidth(SmartRules.effective(c,base),if(wide)440 else 280)
-                            CanvasArt.render(c,projected,560,if(wide)256 else 560,if(wide)1.27f else 2f)
+                            val projected=StudioParts.forWidth(base,if(wide)440 else 280)
+                            CanvasArt.render(c,projected,560,if(wide)256 else 560,if(wide)1.27f else 2f,sample=true)
                         }
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
                             Image(bitmap.asImageBitmap(),card.title,Modifier.fillMaxWidth().aspectRatio(if(wide)2.1875f else 1f))
