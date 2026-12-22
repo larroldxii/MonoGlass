@@ -766,6 +766,29 @@ class StudioNavigationTest {
         field.performScrollTo().assert(hasText("Black clock"))
     }
 
+    @Test fun setupPackPreservesPositionsAndWallpaper(){
+        val c=compose.activity.applicationContext
+        val items=StudioBundle.build("Atelier",false).take(2)
+        val setup=SetupPack(4,"Cover",true,"Orbit",true,false,items.mapIndexed{i,p->Placement(p.id,i*2,0,2,2)})
+        val file=java.io.File.createTempFile("setup",".zip",c.cacheDir)
+        try{
+            file.outputStream().use{StudioArchive.write(c,it,items,previews=true,setup=setup)}
+            java.util.zip.ZipFile(file).use{check(it.getEntry("wallpaper.jpg")!=null)}
+            val loaded=StudioArchive.read(c,android.net.Uri.fromFile(file))
+            val restored=requireNotNull(loaded.setup)
+            check(restored.paper=="Orbit" && restored.dual && restored.transparent)
+            check(restored.placed.last().id==loaded.presets.last().id && restored.placed.last().x==2)
+            check(restored.placed.first().id!=items.first().id)
+        }finally{file.delete()}
+    }
+    @Test fun settingsFiltersByTopic(){
+        navigate("Settings")
+        compose.onNodeWithTag("settings_search").performScrollTo().performTextReplacement("performance")
+        compose.onNodeWithText("Widget performance").assertExists()
+        compose.onNodeWithText("Software update").assertDoesNotExist()
+        compose.onNodeWithTag("settings_search").performTextClearance()
+        compose.onNodeWithText("Software update").assertExists()
+    }
     @Test fun designCodeImageRoundTrip(){
         val p=PremiumGallery.studio.first().build()
         val copy=DesignCode.scan(DesignCode.render(DesignCode.encode(p)))

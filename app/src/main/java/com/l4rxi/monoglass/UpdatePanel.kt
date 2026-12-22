@@ -67,7 +67,8 @@ import java.io.File
                 Text("Check GitHub on launch once a day",Modifier.weight(1f))
                 Switch(enabled,{enabled=it;prefs.edit().putBoolean("auto",it).apply()})
             }
-            if (enabled && release==null && prefs.getLong("code",0)>installed)
+            ReleaseTools()
+            if (release==null && prefs.getLong("code",0)>installed)
                 Text(prefs.getString("notes","").orEmpty().take(1800))
             Text("Android asks before installing an update.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         }

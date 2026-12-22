@@ -17,7 +17,7 @@ import kotlin.math.*
 
 object AdvancedElements {
     val ringSources=listOf("Battery","Music","RAM used","Storage used","Habits")
-    val systemSources=listOf("RAM used","Storage used","Battery","Battery temperature","Charging status","Uptime","Bluetooth battery","Moon phase")
+    val systemSources=listOf("RAM used","Storage used","Battery","Battery temperature","Charging status","Uptime","Bluetooth battery","Moon phase","Next alarm")
     val weatherFields=listOf("Temperature","Feels like","Condition","Humidity","Wind","Today high / low","Rain chance","Hourly","Seven days","Sunrise","Sunset","Forecast switch","Live capsule")
     val haActions=listOf("Toggle light","Brightness","Light color","Temperature","Humidity","Sensor","Toggle switch","Run script","Activate scene")
     fun battery(ctx:Context):Int?=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf{it in 0..100}
@@ -42,6 +42,10 @@ object AdvancedElements {
             "Storage used"->used(storage(ctx))
             "Battery temperature"->{val t=batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Int.MIN_VALUE);if(t==null||t==Int.MIN_VALUE)"—" else String.format(Locale.ROOT,"%.1f °C",t/10f)}
             "Charging status"->when(batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS,-1)){BatteryManager.BATTERY_STATUS_CHARGING->"Charging";BatteryManager.BATTERY_STATUS_FULL->"Full";BatteryManager.BATTERY_STATUS_DISCHARGING->"Discharging";else->"Not charging"}
+            "Next alarm" -> ctx.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.let{
+                val pattern=if(android.text.format.DateFormat.is24HourFormat(ctx))"EEE HH:mm" else "EEE h:mm a"
+                android.text.format.DateFormat.format(pattern,it.triggerTime).toString()
+            }?:"No alarm"
             "Moon phase" -> moonPhase(System.currentTimeMillis())
             "Bluetooth battery" -> AccessoryBattery.label(ctx)
             "Uptime"->{val minutes=SystemClock.elapsedRealtime()/60000;"${minutes/60}h ${minutes%60}m"}

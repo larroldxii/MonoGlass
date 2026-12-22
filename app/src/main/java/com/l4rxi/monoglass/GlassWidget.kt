@@ -24,11 +24,12 @@ class GlassWidget: AppWidgetProvider() {
         fun ids(c:Context)=AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,GlassWidget::class.java))
         fun renderAll(c:Context){ids(c).forEach{runCatching{render(c,it)}}}
         fun render(c:Context,id:Int){
+            val started=android.os.SystemClock.elapsedRealtime()
             try {
                 submit(c,id)
-                WidgetHealth.rendered(c,id,true)
+                WidgetHealth.rendered(c,id,true,android.os.SystemClock.elapsedRealtime()-started)
             } catch(e:Exception){
-                WidgetHealth.rendered(c,id,false)
+                WidgetHealth.rendered(c,id,false,android.os.SystemClock.elapsedRealtime()-started)
                 throw e
             }
         }

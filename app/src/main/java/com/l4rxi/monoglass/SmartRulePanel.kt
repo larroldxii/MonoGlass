@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.sp
     if(!expanded)return
     Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Automatically change this widget",fontWeight=FontWeight.SemiBold)
-        val labels=SmartRule.modes.filterNot{it=="Wallpaper"||it=="Album artwork"}
+        val labels=SmartRule.modes.filterNot{it=="Wallpaper"}
         labels.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{m->FilterChip(selected=rule.mode==m,onClick={onChange(p.copy(smart=if(m=="Home / work / night" && rule.mode!=m)rule.copy(mode=m,start=9,end=17) else rule.copy(mode=m)))},label={Text(m)},modifier=Modifier.weight(1f))};repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
         val profiles=rule.mode=="Home / work / night"
         if(profiles)Text("Home uses this widget. Set weekday work hours below. Night takes priority every day.")
@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.sp
         }
         when(rule.mode){
             "Day and night"->Text("Use solid black during these hours and frosted black otherwise.")
-            "Wallpaper","Album artwork"->Text("Widget colors stay monochrome.")
+            "Album artwork"->Text("Artwork brightness controls the glass and player ink.")
+            "Weather finish"->Text("Use the first Weather layer’s forecast to switch between frost, matte, rim and pure black.")
+            "Daily light"->Text("Frost at 06:00, matte at 09:00, rim at 17:00 and pure black at 22:00.")
             "Battery colors"->Text("Text gets brighter as the battery falls below 50% and 20%.")
             else->Unit
         }

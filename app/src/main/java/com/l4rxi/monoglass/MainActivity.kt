@@ -453,26 +453,70 @@ open class MainActivity:ComponentActivity(){
                 if(page=="Settings"){
                     Text("App settings",fontSize=20.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.testTag("settings_page"))
                     if(screen=="editor")OutlinedButton(onClick={settingsOpen=false},modifier=Modifier.fillMaxWidth()){Text("Return to widget editor")}
-                    UpdatePanel()
-                    MaintenanceOptions()
-                    AssetStorage(draft)
-                    AccessoryPicker()
-                    Text("Studio theme",fontSize=21.sp,fontWeight=FontWeight.Medium)
-                    TextButton(onClick={tutorial=true}){Text("Getting started")}
-                    LockPreview(Preset(),settings=true)
-                    OutlinedButton(onClick={healthOpen=true},modifier=Modifier.fillMaxWidth().testTag("open_health")){Text("Widget health")}
-                    PlayerPanel()
-                    RecoveryPanel{drafts=store.drafts();saved=store.presets();folderFilter=null}
-                    OutlinedButton(onClick={diagnostics=true},modifier=Modifier.fillMaxWidth()){Text("Widget placement diagnostics")}
-                    listOf("Obsidian","Graphite","AMOLED").forEach{t->Row(Modifier.fillMaxWidth().clickable{onTheme(t)}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(32.dp).background(studioColors(t,"Theme").background,RoundedCornerShape(9.dp)));Text(if(t=="Obsidian")"Dark · Obsidian" else t,Modifier.weight(1f).padding(start=12.dp));RadioButton(selected=t==theme || (t=="Obsidian" && theme !in listOf("Graphite","AMOLED")),onClick={onTheme(t)})}}
-                    AccentChooser(preferences,if(theme=="Follow system"){if(androidx.compose.foundation.isSystemInDarkTheme())"Obsidian" else "Light"}else theme)
-                    Text("Choose a gray tone for app controls. Saved widgets keep their appearance.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
-                    HorizontalDivider()
-                    Text("Backup and restore",fontSize=21.sp,fontWeight=FontWeight.Medium)
-                    Text("Back up designs, drafts, folders, personal styles, theme and imported assets. Restore adds copies. Recently deleted designs, home screen placement and Home Assistant credentials stay on this phone.",fontSize=13.sp,color=MaterialTheme.colorScheme.secondary)
-                    Button(enabled=!busy,onClick={archiveExport.launch("MonoGlass-backup.zip")},modifier=Modifier.fillMaxWidth()){Text("Create backup")}
-                    OutlinedButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))},modifier=Modifier.fillMaxWidth()){Text("Restore / import archive")}
-                    OutlinedButton(onClick={startActivity(Intent(this@MainActivity,HomeAssistantActivity::class.java).putExtra("settings",true))},modifier=Modifier.fillMaxWidth()){Text("Home Assistant connection")}
+                    var query by rememberSaveable{mutableStateOf("")}
+                    OutlinedTextField(query,{query=it.take(64)},label={Text("Search settings")},singleLine=true,
+                        modifier=Modifier.fillMaxWidth().testTag("settings_search"),trailingIcon={if(query.isNotEmpty())TextButton({query=""}){Text("Clear")}})
+                    val topics=remember{listOf(
+                        "software update notifications alerts github release history install download",
+                        "battery saver backup daily charging power",
+                        "storage imports files delete cleanup photos",
+                        "bluetooth accessory battery devices",
+                        "theme appearance accent amoled lock screen preview tutorial getting started",
+                        "widget health repair performance metrics rendering failures",
+                        "music player spotify plexamp media access",
+                        "local backups recovery restore versions",
+                        "widget placement diagnostics",
+                        "theme appearance accent amoled graphite obsidian",
+                        "backup restore export zip import archive",
+                        "home assistant"
+                    )}
+                    fun matches(words:String)=query.lowercase().trim().split(" ").all{it in words}
+                    if(matches(topics[0])){
+                        UpdatePanel()
+                    }
+                    if(matches(topics[1])){
+                        MaintenanceOptions()
+                    }
+                    if(matches(topics[2])){
+                        AssetStorage(draft)
+                    }
+                    if(matches(topics[3])){
+                        AccessoryPicker()
+                    }
+                    if(matches(topics[4])){
+                        Text("Studio theme",fontSize=21.sp,fontWeight=FontWeight.Medium)
+                        TextButton(onClick={tutorial=true}){Text("Getting started")}
+                        LockPreview(Preset(),settings=true)
+                    }
+                    if(matches(topics[5])){
+                        WidgetHealth.performance(this@MainActivity)
+                        OutlinedButton(onClick={healthOpen=true},modifier=Modifier.fillMaxWidth().testTag("open_health")){Text("Widget health")}
+                    }
+                    if(matches(topics[6])){
+                        PlayerPanel()
+                    }
+                    if(matches(topics[7])){
+                        RecoveryPanel{drafts=store.drafts();saved=store.presets();folderFilter=null}
+                    }
+                    if(matches(topics[8])){
+                        OutlinedButton(onClick={diagnostics=true},modifier=Modifier.fillMaxWidth()){Text("Widget placement diagnostics")}
+                    }
+                    if(matches(topics[9])){
+                        listOf("Obsidian","Graphite","AMOLED").forEach{t->Row(Modifier.fillMaxWidth().clickable{onTheme(t)}.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(32.dp).background(studioColors(t,"Theme").background,RoundedCornerShape(9.dp)));Text(if(t=="Obsidian")"Dark · Obsidian" else t,Modifier.weight(1f).padding(start=12.dp));RadioButton(selected=t==theme || (t=="Obsidian" && theme !in listOf("Graphite","AMOLED")),onClick={onTheme(t)})}}
+                        AccentChooser(preferences,if(theme=="Follow system"){if(androidx.compose.foundation.isSystemInDarkTheme())"Obsidian" else "Light"}else theme)
+                        Text("Choose a gray tone for app controls. Saved widgets keep their appearance.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                    }
+                    if(matches(topics[10])){
+                        HorizontalDivider()
+                        Text("Backup and restore",fontSize=21.sp,fontWeight=FontWeight.Medium)
+                        Text("Back up designs, drafts, folders, personal styles, theme and imported assets. Restore adds copies. Recently deleted designs, home screen placement and Home Assistant credentials stay on this phone.",fontSize=13.sp,color=MaterialTheme.colorScheme.secondary)
+                        Button(enabled=!busy,onClick={archiveExport.launch("MonoGlass-backup.zip")},modifier=Modifier.fillMaxWidth()){Text("Create backup")}
+                        OutlinedButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))},modifier=Modifier.fillMaxWidth()){Text("Restore / import archive")}
+                    }
+                    if(matches(topics[11])){
+                        OutlinedButton(onClick={startActivity(Intent(this@MainActivity,HomeAssistantActivity::class.java).putExtra("settings",true))},modifier=Modifier.fillMaxWidth()){Text("Home Assistant connection")}
+                    }
+                    if(!topics.any{matches(it)})Text("No matching settings")
                 }
             if(notice.isNotEmpty())Text(notice,color=MaterialTheme.colorScheme.onSurface,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface,RoundedCornerShape(12.dp)).padding(12.dp))
             Spacer(Modifier.height(8.dp))
@@ -545,7 +589,7 @@ open class MainActivity:ComponentActivity(){
             if(editing)RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}
             StudioNavigation(selected=if(settingsOpen)"Settings" else if(editing)"Editor" else libraryTab,onNavigate={navigate(it)})
         }
-        if(tutorial)AlertDialog(onDismissRequest={tutorial=false;store.seenTutorial()},title={Text("Welcome to MonoGlass")},text={Text("1. Explore a ready-made design.\n\n2. Choose a look, color and content.\n\n3. Tap Add to home screen and confirm.\n\nUse Advanced only when you want to edit individual layers.")},confirmButton={TextButton(onClick={tutorial=false;store.seenTutorial()}){Text("Get started")}})
+        if(tutorial)StudioWelcome{tutorial=false;store.seenTutorial()}
         if(healthOpen)WidgetHealthDialog{healthOpen=false}
         if(diagnostics){val report=remember{StudioDiagnostics.report(this@MainActivity)};AlertDialog(onDismissRequest={diagnostics=false},title={Text("Local diagnostics")},text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())){Text("Local display sizes, widget types, update times and error types. Review before sharing.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary);Text(report,fontSize=12.sp)}},confirmButton={TextButton(onClick={val clipboard=getSystemService(android.content.ClipboardManager::class.java);clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("MonoGlass diagnostics",report));diagnostics=false;notice="Diagnostics copied"}){Text("Copy")}},dismissButton={TextButton(onClick={StudioDiagnostics.clear(this@MainActivity);diagnostics=false}){Text("Clear log")}})}
         if(folderTarget!=null)AlertDialog(onDismissRequest={folderTarget=null},title={Text("Move to folder")},text={Column{OutlinedTextField(folderName,{folderName=it.take(60)},label={Text("Folder name")},singleLine=true);saved.map{it.folder}.distinct().forEach{f->TextButton(onClick={folderName=f}){Text(f.ifBlank{"Unfiled"})}}}},confirmButton={TextButton(onClick={folderTarget?.let{store.save(it.copy(folder=folderName.trim()));saved=store.presets()};folderTarget=null;folderFilter=null}){Text("Move")}},dismissButton={TextButton(onClick={folderTarget=null}){Text("Cancel")}})

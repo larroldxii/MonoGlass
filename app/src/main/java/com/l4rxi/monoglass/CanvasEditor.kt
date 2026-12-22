@@ -247,7 +247,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
         // The full-screen preview owns the frame clock while the dialog is visible.
         val frame=if(fullPreview)0 else clock
-        val (b,overflow)=remember(shown,frame,w,h,animate){val clipped=mutableSetOf<String>();CanvasArt.render(context,if(shown.smart.mode=="Album artwork")SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),overflow={clipped.add(it)}) to clipped}
+        val (b,overflow)=remember(shown,frame,w,h,animate){val clipped=mutableSetOf<String>();CanvasArt.render(context,if(shown.smart.mode in listOf("Album artwork","Weather finish","Daily light"))SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),overflow={clipped.add(it)}) to clipped}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(overflow.isNotEmpty())Text("Text cut off · "+shown.layers.filter{it.id in overflow}.joinToString { it.label },
             modifier=Modifier.align(Alignment.BottomCenter).background(MaterialTheme.colorScheme.errorContainer).padding(4.dp),
@@ -404,6 +404,14 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             TextButton(enabled=complete && members.size>1 && members.none{it.locked},onClick={val g=UUID.randomUUID().toString();updateSelection{it.copy(group=g)}}){Text("Group")}
             TextButton(enabled=complete && members.none{it.locked},onClick={updateSelection{it.copy(group="")}}){Text("Ungroup")}
             TextButton(enabled=selection.isNotEmpty(),onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id in selection&&!it.locked}));selection=emptySet();selected=null;selection=emptySet()}){Text("Delete")}
+            TextButton(enabled=members.size>1 && members.none{it.locked},onClick={
+                val edge=members.maxOf{it.x+it.width}
+                updateSelection{it.copy(x=edge-it.width).fitted()}
+            }){Text("Align right")}
+            TextButton(enabled=members.size>1 && members.none{it.locked},onClick={
+                val edge=members.maxOf{it.y+it.height}
+                updateSelection{it.copy(y=edge-it.height).fitted()}
+            }){Text("Align bottom")}
             TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val x=items.minOfOrNull{it.x};if(x!=null)updateSelection{it.copy(x=x)}}){Text("Align left")}
             TextButton(enabled=selection.size>1,onClick={val items=current.layers.filter{it.id in selection};val y=items.minOfOrNull{it.y};if(y!=null)updateSelection{it.copy(y=y)}}){Text("Align top")}
             TextButton(enabled=selection.isNotEmpty(),onClick={updateSelection{it.copy(x=(1f-it.width)/2)}}){Text("Center X")}
@@ -546,7 +554,13 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                 changed(current.copy(layers=listOf(background)+current.layers.filterNot{it.id==active.id}))
             }){Text("Use as blurred background")}
         }
-        if(active.kind=="Text")FilterChip(selected=active.option=="Fit",onClick={edit(active.copy(option=if(active.option=="Fit")"" else "Fit"))},label={Text("Fit long text")})
+        if(active.kind=="Text")Options(listOf("Straight","Arc","Circle"),active.option.takeIf{it in listOf("Arc","Circle")}?:"Straight"){
+            edit(active.copy(option=if(it=="Straight")"" else it))
+        }
+        if(active.kind=="Album art")Options(listOf("Sleeve","Vinyl","CD"),if(active.option=="CD")"CD" else if(active.spin)"Vinyl" else "Sleeve"){
+            edit(active.copy(option=if(it=="CD")it else "",mask=if(it=="Sleeve")"Rounded" else "Circle",spin=it!="Sleeve"))
+        }
+        if(active.kind=="Text" && active.option !in listOf("Arc","Circle"))FilterChip(selected=active.option=="Fit",onClick={edit(active.copy(option=if(active.option=="Fit")"" else "Fit"))},label={Text("Fit long text")})
         if(active.kind=="System info" && active.option=="Bluetooth battery")AccessoryPicker()
         if(active.kind=="Agenda")FilterChip(selected=active.option=="Next countdown",onClick={edit(active.copy(option=if(active.option=="Next countdown")"Calendar" else "Next countdown"))},label={Text("Next event countdown")})
         if(active.kind=="Text")OutlinedTextField(active.value,{replace(active.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
@@ -646,6 +660,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
         if(active.kind=="Shape"){
             Text("Shape",fontWeight=FontWeight.Medium)
+            ShapeDesigner(active){edit(it)}
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle").forEach{t->FilterChip(selected=active.shapeStyle==t,onClick={edit(active.copy(shapeStyle=t))},label={Text(t)})}}
             Row(verticalAlignment=Alignment.CenterVertically){Text("Gradient fill",Modifier.weight(1f));Switch(active.fillEnd.isNotEmpty(),{edit(active.copy(fillEnd=if(it)"#303030" else ""))})}
             if(active.fillEnd.isNotEmpty())LayerSlider("Fill angle",if(active.fillAngle<0)45 else active.fillAngle,0..360,true,{replace(active.copy(fillAngle=it))},{checkpoint()})

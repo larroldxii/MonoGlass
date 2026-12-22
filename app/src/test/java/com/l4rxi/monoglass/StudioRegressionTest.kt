@@ -5,6 +5,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun editionAndDayModes(){
+        assertEquals(50,PremiumGallery.edition.size)
+        PremiumGallery.editionGroups.forEach { group->
+            val items=StudioBundle.build(group,false)
+            assertEquals(6,items.size)
+            if(group in listOf("Plexamp","Spotify")) assertTrue(items.all{it.kit.player==group})
+        }
+        assertEquals(listOf(3,0,1,2,3),listOf(5,6,9,17,22).map{StackEngine.dayPeriod(it)})
+        val shape=CanvasLayer.create("Shape").copy(shapeStyle="Custom",value="1,1;90,50;1,100")
+        assertEquals(shape.shapeStyle,CanvasLayer.parse(shape.json()).shapeStyle)
+        assertEquals(3,Contour.vertices(shape.value+";invalid;200,0").size)
+    }
     @Test fun qrAndHabitProgress(){
         val day=java.time.LocalDate.now().toString()
         val task=CanvasLayer.create("Checklist").copy(option="Daily habit",habitDay=day,value="[x] Walk\n[ ] Read")
@@ -18,7 +30,7 @@ class StudioRegressionTest {
     }
 
     @Test fun newCollectionsAndIndependentContent() {
-        assertEquals(239,StudioLibrary.designs.distinctBy{it.title}.size)
+        assertEquals(289,StudioLibrary.designs.distinctBy{it.title}.size)
         assertEquals(30,PremiumGallery.additions.size)
         assertEquals(40,PremiumGallery.studio.size)
         PremiumGallery.studioGroups.forEach{assertEquals(6,StudioBundle.build(it,false).size)}
@@ -202,6 +214,8 @@ class StudioRegressionTest {
         val j=JSONObject("""{"tag_name":"v0.1.100","assets":[{"name":"MonoGlass.apk","browser_download_url":"https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk","size":10000},{"name":"signing-certificate-sha256.txt"}]}""")
         assertEquals(100L,AppUpdater.parse(j).code)
         assertEquals(182L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.0"))).code)
+        assertEquals(190L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.5.0"))).code)
+        assertEquals(220L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.6.0")).put("body","Android build 220.")).code)
         assertEquals(189L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.4.0"))).code)
         assertEquals(188L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.3.0"))).code)
         assertEquals(183L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.1"))).code)

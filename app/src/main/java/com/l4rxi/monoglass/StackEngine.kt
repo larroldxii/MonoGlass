@@ -11,7 +11,7 @@ data class Kit(val pages:List<String> = emptyList(),val mode:String="Tap",val mi
         .put("indicator",indicator).put("vars",vars).put("ink",ink).put("face",face).put("player",player)
     companion object{
         val players=listOf("Auto","Plexamp","Spotify")
-        val modes=listOf("Tap","Interval","Day / night","Playing","Low battery")
+        val modes=listOf("Tap","Interval","Daily modes","Day / night","Playing","Low battery")
         val indicators=listOf("Dots","Numbers","Names")
         val fonts=listOf("Sans","Mono","Serif","Condensed")
         fun parse(o:JSONObject?):Kit{
@@ -34,6 +34,7 @@ internal object StackEngine {
         prefs(c,id).edit().putBoolean("details:"+p.id,!expanded(c,id,p)).apply()
     }
     fun clear(c:Context,id:Int){prefs(c,id).edit().clear().apply()}
+    fun dayPeriod(hour:Int)=when(hour){in 6..8->0;in 9..16->1;in 17..21->2;else->3}
     fun index(kit:Kit,count:Int,now:Long,last:Long,manual:Int,hour:Int,playing:Boolean,battery:Int):Int{
         if(count<=1)return 0
         val elapsed=(now-last).coerceAtLeast(0L)
@@ -41,6 +42,7 @@ internal object StackEngine {
         if(last>0 && elapsed<900000L)return base
         return when(kit.mode){
             "Interval"->((base+elapsed/(kit.minutes.coerceAtLeast(15)*60000L))%count).toInt()
+            "Daily modes"->dayPeriod(hour).coerceAtMost(count-1)
             "Day / night"->if(hour>=18||hour<7)1 else 0
             "Playing"->if(playing)1 else 0
             "Low battery"->if(battery in 0..20)1 else 0

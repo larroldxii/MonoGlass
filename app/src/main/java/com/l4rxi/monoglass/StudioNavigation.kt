@@ -1,6 +1,10 @@
 package com.l4rxi.monoglass
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -34,21 +38,42 @@ import androidx.compose.ui.unit.sp
             Row(Modifier.fillMaxWidth().padding(horizontal=horizontalPadding).heightIn(min=barHeight).selectableGroup(),horizontalArrangement=Arrangement.SpaceEvenly){
                 listOf(Triple("Gallery","Explore","Search"),Triple("Library","Widgets","Folder"),Triple("Create","Create","Plus"),Triple("Settings","Settings","Settings")).forEach{(page,label,glyph)->
                     val active=selected==page
-                    val color=if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val color=animateColorAsState(if(active)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,label="Navigation ink").value
+                    val fill=animateColorAsState(if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,label="Navigation surface").value
+                    val size=animateDpAsState(if(active)if(compact)48.dp else 62.dp else 36.dp,label="Navigation width").value
                     Column(Modifier.weight(1f).heightIn(min=barHeight).testTag("nav_"+page).selectable(selected=active,onClick={
                         if (!active) feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                         onNavigate(page)
                     },role=Role.Tab).padding(vertical=if(compact)2.dp else 6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                         // Keep the icon purely decorative: only the parent tab handles touch.
-                        Box(Modifier.width(if(compact)42.dp else 56.dp).height(if(short)22.dp else 28.dp).background(if(active)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
+                        Box(Modifier.width(size).height(if(short)22.dp else 28.dp).background(fill,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
                             val bitmap=remember(glyph){StudioIcons.bitmap(glyph)}
                             bitmap?.let{Image(it.asImageBitmap(),null,modifier=Modifier.size(20.dp),colorFilter=ColorFilter.tint(color))}
                         }
-                        Text(if(page=="Gallery")"Gallery" else if(page=="Library")"Library" else label,color=color,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(fontWeight=if(active)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,text=if(page=="Gallery")"Gallery" else if(page=="Library")"Library" else label,color=color,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                 }
             }
             }
         }
     }
+}
+
+@Composable internal fun StudioWelcome(done:()->Unit){
+    AlertDialog(onDismissRequest=done,title={Text("Welcome to MonoGlass")},text={
+        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            val sample=remember{PremiumGallery.edition.first().build()}
+            val image=liveCanvasImage(sample,"Wide")
+            Image(image.asImageBitmap(),null,Modifier.fillMaxWidth().height(104.dp))
+            listOf("01   Choose a design" to "Start in Gallery or create a widget from scratch.",
+                "02   Make it yours" to "Change the finish and content. Use Advanced to position layers.",
+                "03   Place your widget" to "Tap Add to home screen and confirm. On a Fold, check both layouts first."
+            ).forEach{(title,body)->
+                Column{
+                    Text(title,style=MaterialTheme.typography.titleSmall)
+                    Text(body,style=MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    },confirmButton={Button(done){Text("Get started")}})
 }

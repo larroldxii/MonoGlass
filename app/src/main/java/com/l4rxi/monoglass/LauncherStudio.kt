@@ -1,6 +1,9 @@
 package com.l4rxi.monoglass
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
 import android.graphics.Bitmap
@@ -80,7 +83,6 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
 @Composable internal fun LauncherStudio(saved:List<Preset>) {
     val context=LocalContext.current
     val shelf=remember { context.getSharedPreferences("mockups",0) }
-    if (saved.isEmpty() && shelf.all.isEmpty()) return
     var open by rememberSaveable { mutableStateOf(false) }
     OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()) { Text("Home screen mockup") }
     if (!open) return
@@ -108,6 +110,24 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
         placed.find { it.id==id }?.let { width=it.w; height=it.h }
     }
     var message by remember { mutableStateOf("") }
+    var paper by rememberSaveable{mutableStateOf("Graphite")}
+    var clearGlass by rememberSaveable{mutableStateOf(false)}
+    var lockPair by rememberSaveable{mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    val exportSetup=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
+        if(uri!=null){
+            val items=available.filter{p->placed.any{it.id==p.id}}
+            val ids=items.associate{it.id to it.id}
+            val pack=items.map{p->StudioArchive.shareCopy(p).copy(kit=p.kit.copy(pages=p.kit.pages.filter{it in ids}),smart=p.smart.remap(ids))}
+            val setup=SetupPack(columns,format,dual,paper,clearGlass,lockPair,placed)
+            manage=false
+            message="Saving setup…"
+            scope.launch{
+                message=if(runCatching{withContext(Dispatchers.IO){StudioArchive.write(context,uri,pack,previews=true,setup=setup)}}.isSuccess)
+                    "Setup saved. Use Library → Import to restore." else "Could not save setup"
+            }
+        }
+    }
     val (screenWidth,cellHeight) = when (format) {
         "Landscape" -> 800 to 60
         "Tablet" -> 900 to 180
@@ -117,16 +137,38 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
     if (manage) {
         AlertDialog(onDismissRequest={ manage=false },title={ Text("Saved mockups") },text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if(placed.isEmpty()){
+                    Text("Start with a matching setup")
+                    listOf("Atelier" to "Orbit","Ma" to "Silk","Type grid" to "Grid","Fold desk" to "Ridges").forEach{(group,style)->
+                        TextButton({
+                            val designs=StudioBundle.build(group,false).take(3)
+                            restored=designs
+                            columns=4
+                            dual=group=="Fold desk"
+                            format="Cover"
+                            lockPair=false
+                            clearGlass=false
+                            paper=style
+                            selected=designs.first().id
+                            width=4; height=2
+                            update(designs.mapIndexed{i,p->Placement(p.id,0,i*2,4,2)})
+                            message="Save a snapshot or export to keep this setup."
+                            manage=false
+                        }){Text(group+" · "+style)}
+                    }
+                }
                 OutlinedTextField(name,{name=it.take(48)},label={Text("New mockup name")},singleLine=true)
                 TextButton(enabled=name.isNotBlank() && placed.isNotEmpty() && !shelf.contains(name.trim()),onClick={
                     val cards=available.filter { p -> placed.any { it.id==p.id } }
-                    val json=JSONObject().put("columns",columns).put("format",format).put("dual",dual)
+                    val json=JSONObject().put("columns",columns).put("format",format).put("dual",dual).put("paper",paper).put("transparent",clearGlass).put("lock",lockPair)
                         .put("positions",JSONArray(data.value)).put("designs",JSONArray(cards.map { it.json() }))
                     shelf.edit().putString(name.trim(),json.toString()).apply()
                     name=""
                     message="Mockup saved on this device"
                     manage=false
                 }) { Text("Save snapshot") }
+                Text("Export includes placed designs, their text and assets, layout, wallpaper and icons. Review personal content before sharing.")
+                OutlinedButton(enabled=placed.isNotEmpty(),onClick={exportSetup.launch("MonoGlass-setup.zip")}){Text("Export setup ZIP")}
                 shelf.all.keys.sorted().forEach { key ->
                     TextButton(onClick={
                         runCatching {
@@ -140,6 +182,9 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                             columns=json.getInt("columns")
                             format=json.getString("format")
                             dual=json.optBoolean("dual")
+                            paper=json.optString("paper","Graphite")
+                            clearGlass=json.optBoolean("transparent")
+                            lockPair=json.optBoolean("lock")
                             data.value=layout
                             selected=items.first().id
                             val parts=layout.first { it.substringAfterLast(",")==selected }.split(",")
@@ -163,24 +208,44 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                     TextButton(onClick={open=false}) { Text("Done") }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    FilterChip(dual,{dual=!dual},{Text("Dual screen")})
-                    FilterChip(!dual,{ dual=false;format=formats[(formats.indexOf(format)+1)%formats.size] },{Text("$format ▾")})
+                    FilterChip(dual,{dual=!dual;lockPair=false},{Text("Dual screen")})
+                    FilterChip(!dual,{ dual=false;lockPair=false;format=formats[(formats.indexOf(format)+1)%formats.size] },{Text("$format ▾")})
                     for (n in 4..6) FilterChip(columns==n,{
                         if (placed.all { it.x+it.w<=n }) { columns=n; width=minOf(width,n); message="" }
                         else message="Move widgets into the first $n columns first."
                     },{Text("$n × 6")})
                 }
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    FilterChip(lockPair,{lockPair=!lockPair;dual=false},{Text("Lock + home")})
+                    FilterChip(clearGlass,{clearGlass=!clearGlass},{Text("Transparent preview")})
+                    StudioPaper.styles.forEach{style->FilterChip(paper==style,{paper=style},{Text(style)})}
+                }
+                val backdrop=remember(paper){StudioPaper.bitmap(paper,540,1080).asImageBitmap()}
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                for(panel in if(dual)listOf("Cover","Unfolded") else listOf(format)){
-                val screenWidth=if(dual)if(panel=="Cover")360 else 720 else screenWidth
-                val cellHeight=if(dual)120 else cellHeight
+                for(panel in if(lockPair)listOf("Lock","Home") else if(dual)listOf("Cover","Unfolded") else listOf(format)){
+                val screenWidth=if(lockPair)360 else if(dual)if(panel=="Cover")360 else 720 else screenWidth
+                val cellHeight=if(lockPair)120 else if(dual)120 else cellHeight
                 Column(Modifier.weight(1f)){
-                if(dual)Text(panel)
+                if(dual || lockPair)Text(panel)
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                     val boardWidth=minOf(maxWidth,maxHeight*screenWidth/(cellHeight*6))
                     val cell=boardWidth/columns
                     val row=boardWidth*cellHeight/screenWidth
                     Box(Modifier.size(boardWidth,row*6).background(Color.DarkGray)) {
+                        Image(backdrop,null,Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+                        if(panel=="Lock"){
+                            Column(Modifier.fillMaxSize().padding(top=row),horizontalAlignment=Alignment.CenterHorizontally){
+                                Text(android.text.format.DateFormat.format("EEE, MMM d",System.currentTimeMillis()).toString(),color=Color.White)
+                                Text(android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()),style=MaterialTheme.typography.headlineSmall,color=Color.White)
+                                val card=available.find{it.id==selected}
+                                if(card!=null){
+                                    val lockImage=remember(card,clearGlass){runCatching{
+                                        snapshot(context,if(clearGlass)QuickStyles.apply(card,"Transparent") else card,320,150)
+                                    }.getOrNull()}
+                                    if(lockImage!=null)Image(lockImage.asImageBitmap(),card.name,Modifier.fillMaxWidth().height(row))
+                                }
+                            }
+                        }else{
                         for (y in 0..5) for (x in 0 until columns) {
                             Box(Modifier.offset(cell*x,row*y).size(cell,row).border(1.dp,Color.Gray).clickable {
                                 val item=Placement(selected,x,y,width,height)
@@ -192,8 +257,8 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                         }
                         placed.forEach { item ->
                             val preset=available.find { it.id==item.id } ?: return@forEach
-                            val image=remember(preset,item.w,item.h,columns,screenWidth,cellHeight) {
-                                runCatching { snapshot(context,preset,screenWidth*item.w/columns,item.h*cellHeight) }.getOrNull()
+                            val image=remember(preset,item.w,item.h,columns,screenWidth,cellHeight,clearGlass) {
+                                runCatching { snapshot(context,if(clearGlass)QuickStyles.apply(preset,"Transparent") else preset,screenWidth*item.w/columns,item.h*cellHeight) }.getOrNull()
                             }
                             Box(Modifier.offset(cell*item.x,row*item.y).size(cell*item.w,row*item.h)
                                 .border(1.dp,if(item.id==selected) Color.White else Color.Gray)
@@ -204,8 +269,8 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                         }
                     }
                 }
-                } } }
-                Text(message.ifEmpty { "Select a widget and size, then tap a cell to place or move it." },style=MaterialTheme.typography.bodySmall)
+                } } } }
+                Text(message.ifEmpty { if(available.isEmpty())"Open Save / load to try a matching setup." else "Select a widget and size, then tap a cell to place or move it." },style=MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     available.asReversed().forEach { p -> FilterChip(selected==p.id,{choose(p.id)},{Text(p.name.ifBlank{"Untitled"})}) }
                 }
