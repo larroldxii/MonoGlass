@@ -766,6 +766,13 @@ class StudioNavigationTest {
         field.performScrollTo().assert(hasText("Black clock"))
     }
 
+    @Test fun mockupRendersDetachedDate(){
+        val c=compose.activity.applicationContext
+        val p=Preset(type="Custom",glassStyle="Clear",borderWidth=0,layers=listOf(CanvasLayer.create("Date")))
+        val date=snapshot(c,p,340,160)
+        val blank=snapshot(c,p.copy(layers=emptyList()),340,160)
+        check(!date.sameAs(blank))
+    }
     @Test fun setupPackPreservesPositionsAndWallpaper(){
         val c=compose.activity.applicationContext
         val items=StudioBundle.build("Atelier",false).take(2)

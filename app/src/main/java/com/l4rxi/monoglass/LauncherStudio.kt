@@ -64,8 +64,19 @@ internal data class Placement(val id:String,val x:Int,val y:Int,val w:Int,val h:
         others.none { it.id!=id && x<it.x+it.w && it.x<x+w && y<it.y+it.h && it.y<y+h }
 }
 
-private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
+internal fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
+    // Detached RemoteViews clocks never receive the launcher's window-attach event.
+    if(p.type=="Custom"){
+        val design=StudioParts.forWidth(p,width)
+        val scale=minOf(context.resources.displayMetrics.density,600f/maxOf(width,height))
+        return CanvasArt.render(context,design,(width*scale).roundToInt(),(height*scale).roundToInt(),scale)
+    }
     val view=GlassWidget.views(context,-1,p,width,height,true).apply(context,android.widget.FrameLayout(context))
+    if(p.type=="Clock"){
+        val now=java.util.Date()
+        view.findViewById<android.widget.TextView>(R.id.clock)?.text=android.text.format.DateFormat.getTimeFormat(context).format(now)
+        view.findViewById<android.widget.TextView>(R.id.date)?.text=android.text.format.DateFormat.format("EEE, MMM d",now)
+    }
     val density=context.resources.displayMetrics.density
     val w=(width*density).roundToInt()
     val h=(height*density).roundToInt()
@@ -112,6 +123,15 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
     var message by remember { mutableStateOf("") }
     var paper by rememberSaveable{mutableStateOf("Graphite")}
     var clearGlass by rememberSaveable{mutableStateOf(false)}
+    var guides by rememberSaveable{mutableStateOf(true)}
+    var minute by remember{mutableLongStateOf(System.currentTimeMillis()/60000)}
+    val foreground=foregroundPreview()
+    LaunchedEffect(foreground){
+        while(foreground){
+            minute=System.currentTimeMillis()/60000
+            delay(60000-System.currentTimeMillis()%60000)
+        }
+    }
     var lockPair by rememberSaveable{mutableStateOf(false)}
     val scope=rememberCoroutineScope()
     val exportSetup=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
@@ -218,6 +238,7 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     FilterChip(lockPair,{lockPair=!lockPair;dual=false},{Text("Lock + home")})
                     FilterChip(clearGlass,{clearGlass=!clearGlass},{Text("Transparent preview")})
+                    FilterChip(guides,{guides=!guides},{Text("Grid lines")})
                     StudioPaper.styles.forEach{style->FilterChip(paper==style,{paper=style},{Text(style)})}
                 }
                 val backdrop=remember(paper){StudioPaper.bitmap(paper,540,1080).asImageBitmap()}
@@ -239,15 +260,15 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                                 Text(android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()),style=MaterialTheme.typography.headlineSmall,color=Color.White)
                                 val card=available.find{it.id==selected}
                                 if(card!=null){
-                                    val lockImage=remember(card,clearGlass){runCatching{
-                                        snapshot(context,if(clearGlass)QuickStyles.apply(card,"Transparent") else card,320,150)
+                                    val lockImage=remember(card,clearGlass,minute){runCatching{
+                                        snapshot(context,if(clearGlass)QuickStyles.apply(card,"Transparent") else card,360,150)
                                     }.getOrNull()}
                                     if(lockImage!=null)Image(lockImage.asImageBitmap(),card.name,Modifier.fillMaxWidth().height(row))
                                 }
                             }
                         }else{
                         for (y in 0..5) for (x in 0 until columns) {
-                            Box(Modifier.offset(cell*x,row*y).size(cell,row).border(1.dp,Color.Gray).clickable {
+                            Box(Modifier.offset(cell*x,row*y).size(cell,row).border(1.dp,if(guides)Color.White.copy(alpha=.14f) else Color.Transparent).clickable {
                                 val item=Placement(selected,x,y,width,height)
                                 if (selected.isNotBlank() && item.fits(columns,placed)) {
                                     update(placed.filterNot { it.id==selected }+item)
@@ -257,11 +278,11 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                         }
                         placed.forEach { item ->
                             val preset=available.find { it.id==item.id } ?: return@forEach
-                            val image=remember(preset,item.w,item.h,columns,screenWidth,cellHeight,clearGlass) {
+                            val image=remember(preset,item.w,item.h,columns,screenWidth,cellHeight,clearGlass,minute) {
                                 runCatching { snapshot(context,if(clearGlass)QuickStyles.apply(preset,"Transparent") else preset,screenWidth*item.w/columns,item.h*cellHeight) }.getOrNull()
                             }
                             Box(Modifier.offset(cell*item.x,row*item.y).size(cell*item.w,row*item.h)
-                                .border(1.dp,if(item.id==selected) Color.White else Color.Gray)
+                                .border(1.dp,if(!guides)Color.Transparent else if(item.id==selected) Color.White else Color.White.copy(alpha=.28f))
                                 .clickable { choose(item.id) }.padding(2.dp)) {
                                 if (image!=null) Image(image.asImageBitmap(),preset.name,Modifier.fillMaxSize())
                                 else Text(preset.name)
