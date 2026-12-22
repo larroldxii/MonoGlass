@@ -62,9 +62,9 @@ internal object BlackSeries {
             wide(2,6,40,88)
             add("Track title",6,46,88,12,21){it.copy(weight=700)}
             wide(47,7,46,22)
-            add("Artist",7,58,86,9,14,"Record"){it.copy(color="#BBBBBB")}
+            add("Artist",7,58,86,7,14,"Record"){it.copy(color="#BBBBBB")}
             wide(47,29,46,16)
-            add("Progress",10,66,80,6){it.copy(progressStyle="Dot",stroke=3)}
+            add("Progress",10,66,80,5){it.copy(progressStyle="Dot",stroke=3)}
             wide(47,46,46,10)
             transport()
         },

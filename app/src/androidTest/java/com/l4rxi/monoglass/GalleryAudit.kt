@@ -1,0 +1,55 @@
+package com.l4rxi.monoglass
+
+import android.graphics.*
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+
+class GalleryAudit {
+    // Explicitly enabled on a disposable emulator. Artifacts stay in app-specific storage.
+    @Test fun contactSheets(){
+        val args=InstrumentationRegistry.getArguments()
+        assumeTrue(args.getString("sheets")=="true")
+        val c=InstrumentationRegistry.getInstrumentation().targetContext
+        val root=File(c.getExternalFilesDir(null),"sheets").apply{mkdirs()}
+        val labels=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;textSize=14f}
+        val diagnostics=File(root,"audit.txt").printWriter()
+        val cards=StudioLibrary.designs
+        val sizes=listOf(240 to 220,440 to 200,560 to 140)
+        diagnostics.use { log->
+            cards.chunked(30).forEachIndexed{page,group->
+                val sheet=Bitmap.createBitmap(3*620,10*244,Bitmap.Config.ARGB_8888)
+                val canvas=Canvas(sheet)
+                canvas.drawColor(Color.rgb(56,56,56))
+                group.forEachIndexed{i,design->
+                    val id=page*30+i
+                    val p=design.build()
+                    val x=i%3*620f+6;val y=i/3*244f+24
+                    canvas.drawText("$id  "+design.title+"   /   "+design.category,x,y-7,labels)
+                    sizes.forEachIndexed{n,(w,h)->
+                        val model=StudioParts.forWidth(p,w)
+                        val issues=mutableSetOf<String>()
+                        val image=CanvasArt.render(c,model,w,h,1f,sample=true,overflow={issues.add(it)})
+                        if(issues.isNotEmpty())log.println("$id $w "+design.title+" clipped "+model.layers.filter{it.id in issues}.map{it.kind+"/"+it.value.take(14)})
+                        val content=model.layers.filterNot{it.hidden || it.kind in listOf("Shape","Photo","Album art","Slideshow")}
+                        for((k,a) in content.withIndex())for(b in content.drop(k+1)){
+                            val r=model.layout.box(a,w.toFloat(),h.toFloat())
+                            val s=model.layout.box(b,w.toFloat(),h.toFloat())
+                            val area=minOf(r.width()*r.height(),s.width()*s.height())
+                            if(r.intersect(s)&&r.width()*r.height()>area*.08f)log.println("$id $w "+design.title+" overlap "+a.kind+" / "+b.kind)
+                        }
+                        val dst=when(n){
+                            0->RectF(x,y,x+222,y+203)
+                            1->RectF(x+234,y,x+544,y+141)
+                            else->RectF(x+234,y+146,x+474,y+206)
+                        }
+                        canvas.drawBitmap(image,null,dst,Paint(Paint.FILTER_BITMAP_FLAG))
+                    }
+                }
+                File(root,"page$page.jpg").outputStream().use{sheet.compress(Bitmap.CompressFormat.JPEG,94,it)}
+                sheet.recycle()
+            }
+        }
+    }
+}

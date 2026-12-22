@@ -51,13 +51,13 @@ import kotlinx.coroutines.launch
 
 @Composable internal fun GalleryStage(d:StudioLibrary.Design,wide:Boolean,modifier:Modifier,details:()->Unit,edit:()->Unit){
     val item=remember(d.title){d.build()}
-    val image=liveCanvasImage(item,if(wide)"Wide" else "Large")
+
     Surface(modifier.testTag("gallery_stage"),shape=RoundedCornerShape(24.dp)){
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(if(wide)"UNFOLDED" else "COVER",fontSize=11.sp,letterSpacing=2.sp,color=Color.LightGray)
             Text(d.title,style=MaterialTheme.typography.headlineSmall)
-            Image(image.asImageBitmap(),d.title,Modifier.fillMaxWidth().aspectRatio(if(wide)2.2f else 1f)
-                .background(Color(0xff303030),RoundedCornerShape(18.dp)).clickable(onClick=details).padding(12.dp),contentScale=ContentScale.Fit)
+            GalleryBoard(item,wide,false,Modifier.clickable(onClick=details))
+            Text("Sample content",style=MaterialTheme.typography.labelSmall)
             Text(d.description,style=MaterialTheme.typography.bodyMedium)
             Button(edit,Modifier.fillMaxWidth()){Text("Edit design")}
             OutlinedButton(details,Modifier.fillMaxWidth()){Text("Full preview")}
@@ -87,7 +87,7 @@ internal object StudioBundle {
             val short=androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp<480
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(if(short)6.dp else 16.dp),verticalArrangement=Arrangement.spacedBy(if(short)0.dp else 8.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Text(group,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                    Text(group+" · Samples",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                     if(short)TextButton(onClick={wide=!wide}){Text(if(wide)"Cover" else "Unfolded")}
                     TextButton(onClick=close){Text("Close")}
                 }
@@ -96,8 +96,7 @@ internal object StudioBundle {
                     FilterChip(wide,{wide=true},{Text("Unfolded")})
                 }
                 HorizontalPager(state=pager,modifier=Modifier.weight(1f).fillMaxWidth().testTag("bundle_swipe")){i->
-                    val b=liveCanvasImage(cards[i],if(wide)"Wide" else "Large")
-                    Image(b.asImageBitmap(),cards[i].name,Modifier.fillMaxSize().background(Color(0xff252525),RoundedCornerShape(24.dp)).padding(14.dp),contentScale=ContentScale.Fit)
+                    GalleryBoard(cards[i],wide,false)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){
                     TextButton(onClick={scope.launch{pager.animateScrollToPage((pager.currentPage+cards.lastIndex)%cards.size)}}){Text("‹")}
@@ -109,6 +108,25 @@ internal object StudioBundle {
                     OutlinedButton(onClick={save(cards)},modifier=Modifier.weight(1f)){Text("Save set")}
                     Button(onClick={save(StudioBundle.build(group,true))},modifier=Modifier.weight(1f)){Text("Save stack")}
                 }
+            }
+        }
+    }
+}
+
+@Composable internal fun GalleryBoard(p:Preset,wide:Boolean,both:Boolean,modifier:Modifier=Modifier){
+    val context=LocalContext.current
+    val background=remember{Brush.linearGradient(listOf(Color(0xff4b4b4b),Color(0xff282828),Color(0xff393939)))}
+    Row(modifier.fillMaxWidth().background(background,RoundedCornerShape(18.dp)).padding(12.dp),
+        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
+        for(isWide in if(both)listOf(false,true) else listOf(wide)){
+            val model=remember(p,isWide){StudioParts.forWidth(p,if(isWide)440 else 240)}
+            val image=StudioThumbnails.preview(context,p.name+"|"+isWide,model,isWide)
+            Column(Modifier.weight(if(isWide && both)1.6f else 1f),horizontalAlignment=Alignment.CenterHorizontally){
+                Box(Modifier.fillMaxWidth().heightIn(max=336.dp).aspectRatio(if(isWide)2.2f else 240f/220),contentAlignment=Alignment.Center){
+                    if(image!=null)Image(image.asImageBitmap(),p.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+                    else CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)
+                }
+                if(both)Text(if(isWide)"Unfolded" else "Cover",color=Color.White,fontSize=11.sp)
             }
         }
     }

@@ -18,7 +18,7 @@ object UtilityElements {
     val zones=listOf("America/Chicago","America/New_York","America/Los_Angeles","Europe/London","Europe/Paris","Asia/Tokyo","Asia/Singapore","Australia/Sydney","UTC")
     val shortcuts=listOf("Wi-Fi","Bluetooth","Display","Sound","Battery","Settings","Calendar","Alarm","Storage","Accessibility")
     fun zone(value:String)=runCatching{ZoneId.of(value)}.getOrDefault(ZoneId.systemDefault())
-    fun time(value:String)=ZonedDateTime.now(zone(value)).format(DateTimeFormatter.ofPattern("HH:mm",Locale.getDefault()))
+    fun time(value:String,instant:Instant=Instant.now())=instant.atZone(zone(value)).format(DateTimeFormatter.ofPattern("HH:mm",Locale.getDefault()))
     fun tasks(value:String)=value.lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.take(8).toList()
     fun checked(row:String)=row.trimStart().startsWith("[x] ",ignoreCase=true)
     fun taskLabel(row:String)=if(checked(row)||row.startsWith("[ ] "))row.drop(4) else row

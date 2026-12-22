@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.sp
                             val bitmap=remember(glyph){StudioIcons.bitmap(glyph)}
                             bitmap?.let{Image(it.asImageBitmap(),null,modifier=Modifier.size(20.dp),colorFilter=ColorFilter.tint(color))}
                         }
-                        Text(fontWeight=if(active)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,text=if(page=="Gallery")"Gallery" else if(page=="Library")"Library" else label,color=color,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(fontWeight=if(active)androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,text=if(page=="Gallery")"Gallery" else if(page=="Library")"Library" else label,color=if(active)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                 }
             }

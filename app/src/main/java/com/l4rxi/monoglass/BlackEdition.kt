@@ -76,7 +76,7 @@ internal object BlackEdition {
             wide(3,6,63,88)
             add("Clock",7,25,86,47,96,"Segments")
             wide(5,10,59,80)
-            caption("QUARTZ   /   24 H",7,6,86)
+            caption("QUARTZ / 24 H",7,6,86)
             wide(68,25,30,16)
             add("Date",6,77,88,16,15)
             wide(68,50,30,20)
