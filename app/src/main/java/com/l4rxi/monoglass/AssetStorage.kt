@@ -11,7 +11,7 @@ import java.io.File
 private val assetName=Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\.(jpg|png|gif|font)")
 private fun unusedAssets(c:Context,draft:Preset,files:List<File>):List<File> {
     val stores=listOf("monoglass","undo_history","mockups","local_history","quiet_style",
-        "appearance_clipboard","personal_styles_v1","local_icon_library","layer_clipboard")
+        "appearance_clipboard","personal_styles_v1","local_icon_library","layer_clipboard","named_versions","font_shelf")
     val used=mutableSetOf<String>()
     fun collect(value:String) { assetName.findAll(value).forEach { used.add(it.value) } }
     collect(draft.json().toString())

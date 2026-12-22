@@ -204,7 +204,7 @@ class MusicListener: NotificationListenerService(){
             }.onFailure{StudioDiagnostics.record(this,"Music update failed",it)}
         }
     }
-    private fun queueMediaRender(){if(!queued)queued=handler.postDelayed(mediaRender,250);handler.removeCallbacks(tick);handler.postDelayed(tick,15000)}
+    private fun queueMediaRender(){if(!queued)queued=handler.postDelayed(mediaRender,250);handler.removeCallbacks(tick);handler.postDelayed(tick,if(savingPower(this))60000L else 15000L)}
     private val callback=object:MediaController.Callback(){override fun onMetadataChanged(metadata:MediaMetadata?){queueMediaRender()};override fun onPlaybackStateChanged(state:PlaybackState?){queueMediaRender()}}
     private val listener=MediaSessionManager.OnActiveSessionsChangedListener{connect()}
     private val tick=object:Runnable{
@@ -230,11 +230,11 @@ class MusicListener: NotificationListenerService(){
                 if(controllers.any{it.playbackState?.state==PlaybackState.STATE_PLAYING})handler.postDelayed(this,60000)
                 return
             }
-            handler.postDelayed(this,15000)
+            handler.postDelayed(this,if(savingPower(this@MusicListener))60000L else 15000L)
         }
     }
     private fun connect(){controllers.forEach{it.unregisterCallback(callback)};controllers=Music.sessions(this);controllers.forEach{it.registerCallback(callback,handler)};queueMediaRender()}
-    override fun onListenerConnected(){runCatching{Music.manager(this).addOnActiveSessionsChangedListener(listener,ComponentName(this,MusicListener::class.java),handler)};connect();handler.removeCallbacks(tick);handler.postDelayed(tick,15000)}
+    override fun onListenerConnected(){runCatching{Music.manager(this).addOnActiveSessionsChangedListener(listener,ComponentName(this,MusicListener::class.java),handler)};connect();handler.removeCallbacks(tick);handler.postDelayed(tick,if(savingPower(this))60000L else 15000L)}
     override fun onListenerDisconnected(){queued=false;handler.removeCallbacks(tick);handler.removeCallbacks(mediaRender);runCatching{Music.manager(this).removeOnActiveSessionsChangedListener(listener)};controllers.forEach{it.unregisterCallback(callback)};controllers=emptyList()}
 }
 

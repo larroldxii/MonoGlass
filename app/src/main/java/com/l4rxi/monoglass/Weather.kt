@@ -64,7 +64,7 @@ object Weather {
         val wm=WorkManager.getInstance(c)
         val store=Store(c)
         if(GlassWidget.ids(c).none{id->store.widget(id)?.let{WidgetHealth.periodic(it)}==true}){wm.cancelUniqueWork("monoglass-periodic");return}
-        wm.enqueueUniquePeriodicWork("monoglass-periodic",ExistingPeriodicWorkPolicy.UPDATE,PeriodicWorkRequestBuilder<WidgetRefreshWorker>(15,TimeUnit.MINUTES)
+        wm.enqueueUniquePeriodicWork("monoglass-periodic",ExistingPeriodicWorkPolicy.UPDATE,PeriodicWorkRequestBuilder<WidgetRefreshWorker>(if(savingPower(c))60L else 15L,TimeUnit.MINUTES)
             .setInputData(workDataOf("periodic" to true)).build())
     }
     fun locations(p:Preset):Set<Pair<String,String>> = when(p.type){

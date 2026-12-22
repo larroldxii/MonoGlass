@@ -44,6 +44,12 @@ internal object PremiumGallery {
         StudioLibrary.Design(name,info,group,true){
             val base=Preset(type="Custom",folder=group,name=name,wideAt=360,layers=Panel(group,split).apply(build).layers)
             when(group){
+                "OLED","Capsules" -> BlackSeries.finish(base,"OLED").copy(radius=48)
+                "Galaxy Fold" -> BlackSeries.finish(base,"Rim").copy(wideAt=340,radius=24)
+                "Voltage" -> BlackSeries.finish(base,"Matte").copy(radius=8)
+                "Orbit" -> BlackSeries.finish(base,"Rim").copy(radius=40)
+                "Frequency" -> BlackSeries.finish(base,"Frost").copy(radius=22)
+                "Routine" -> BlackSeries.finish(base,"OLED").copy(radius=16)
                 "Dot matrix" -> BlackSeries.finish(base,"OLED").copy(radius=10)
                 "Industrial" -> base.copy(radius=12,opacity=100,highlight=26,
                     finish=GlassFinish(material="Brushed aluminum",relief="Recessed",bevel=86))
@@ -61,7 +67,8 @@ internal object PremiumGallery {
         }
 
     val newGroups = listOf("Dot matrix","Industrial","Glass Noir","Minimalist","Dashboard")
-    val collections = groups + newGroups
+    val studioGroups=listOf("Galaxy Fold","Orbit","Frequency","Routine","Capsules","Voltage")
+    val collections = groups + newGroups + studioGroups
 
     private fun Panel.shortcutRow(side:Int) {
         repeat(3) { i ->
@@ -83,6 +90,60 @@ internal object PremiumGallery {
         weather(side,field)
     }
 
+    private fun Panel.month(i:Int)=put(i,"Calendar",4,4,92,92,14)
+    private fun Panel.analog(i:Int)=put(i,"Analog clock",5,5,90,90)
+    private fun Panel.agenda(i:Int)=put(i,"Agenda",5,5,90,90,14)
+    private fun Panel.routine(i:Int,items:String="[ ] Water\n[ ] Walk\n[ ] Read") =
+        put(i,"Checklist",5,5,90,90,16,"Daily habit",items)
+    private fun Panel.spectrum(i:Int,style:String="")=put(i,"Music bars",6,12,88,76,opt=style)
+    private fun Panel.charge(i:Int)=put(i,"Battery",7,10,86,80,28,"Charging bar")
+    private fun Panel.capsule(i:Int) {
+        put(i,"Weather",5,8,90,84,19,"Live capsule"){it.copy(action="Toggle details",showWhen="Collapsed")}
+        put(i,"Clock",5,5,90,58,38,"Matrix"){it.copy(action="Toggle details",showWhen="Expanded")}
+        put(i,"Button",8,67,84,26,12,value="Back to status"){it.copy(action="Toggle details",showWhen="Expanded")}
+    }
+    val studio = listOf(
+        card("Galaxy Fold","Hinge planner","Matrix time and the next appointment",43) { time("Matrix");nextEvent(1) },
+        card("Galaxy Fold","Hinge audio","Record and audio spectrum",43) { art(true);spectrum(1) },
+        card("Galaxy Fold","Hinge station","Daylight and daily habits",43) { solar(0,"Sunrise");routine(1) },
+        card("Galaxy Fold","Hinge index","Calendar and launch strip",43) { month(0);shortcutRow(1) },
+        card("Galaxy Fold","Hinge status","Expandable status and power",43) { capsule(0);charge(1) },
+        card("Galaxy Fold","Hinge agenda","Daily list and upcoming calendar",43) { routine(0);agenda(1) },
+        card("Orbit","Orbital focus","Habit completion dial and daily list",50) { dial(0,"Habits");routine(1) },
+        card("Orbit","Tidal lock","Analog clock with moon phase",50) { analog(0);moon(1) },
+        card("Orbit","Perigee","Playback progress and artist",50) { dial(0,"Music");title(1);artist(1);transport(1) },
+        card("Orbit","Outer ring","Storage gauge and memory use",50) { dial(0,"Storage used");stat(1,"RAM used");meter(1,"ram") },
+        card("Orbit","Meridian arc","Battery dial and sunset",50) { dial(0,"Battery");solar(1,"Sunset") },
+        card("Orbit","Two bodies","RAM and storage gauges",50) { dial(0,"RAM used");dial(1,"Storage used") },
+        card("Frequency","Studio needles","Record and stepped spectrum",50) { art(true);spectrum(1,"Steps") },
+        card("Frequency","Stereo field","Waveform and controls",50) { spectrum(0,"Wave");title(1);transport(1) },
+        card("Frequency","Cue display","Matrix time beside playback",50) { time("Matrix");title(1);artist(1);transport(1) },
+        card("Frequency","Side two","Rotating vinyl and track progress",50) { art(true);dial(1,"Music") },
+        card("Frequency","Sound booth","Cover and stepped bars with transport",50) { art();put(1,"Music bars",5,6,90,38,opt="Steps");transport(1) },
+        card("Frequency","Loop station","Dot spectrum over shortcuts",50) { spectrum(0,"Dots");shortcutRow(1) },
+        card("Routine","Day mark","Calendar and daily habits",50) { month(0);routine(1) },
+        card("Routine","Early shift","Sunrise and event countdown",50) { solar(0,"Sunrise");nextEvent(1) },
+        card("Routine","Daily sweep","Analog face with daily habits",50) { analog(0);routine(1) },
+        card("Routine","Last call","Sunset beside a countdown",50) { solar(0,"Sunset");countdown(1) },
+        card("Routine","Small wins","Completion ring and two habits",50) { dial(0,"Habits");routine(1,"[ ] Stretch\n[ ] Read") },
+        card("Routine","Check in","Daily routine with a forecast",50) { routine(0);label(1,"TODAY");weather(1,"Condition") },
+        card("Capsules","Pocket pulse","Tap status to reveal a clock",50) { capsule(0);date(1,35) },
+        card("Capsules","Pocket queue","Live status and controls",50) { capsule(0);transport(1,29) },
+        card("Capsules","Pocket agenda","Context and appointments",50) { capsule(0);nextEvent(1) },
+        card("Capsules","Pocket keys","Live status and launcher",50) { capsule(0);shortcutRow(1) },
+        card("Capsules","Pocket sun","Live status with daylight",50) { capsule(0);solar(1,"Sunset") },
+        card("Capsules","Pocket wave","Live status and waveform",50) { capsule(0);spectrum(1,"Wave") },
+        card("Voltage","Current draw","Charging bar and device temperature",50) { charge(0);stat(1,"Battery temperature") },
+        card("Voltage","Cell pair","Phone and accessory charge",50) { charge(0);label(1,"ACCESSORY");stat(1,"Bluetooth battery") },
+        card("Voltage","Line voltage","Clock and charging bar",50) { time("Segments");charge(1) },
+        card("Voltage","Power calendar","Month and charging readout",50) { month(0);charge(1) },
+        card("Voltage","Power strip","Charging readout and launchers",50) { charge(0);shortcutRow(1) },
+        card("Voltage","Power track","Charging and playback",50) { charge(0);title(1);transport(1) },
+        card("OLED","Eclipse desk","Segment time and habits",50) { time("Segments");routine(1) },
+        card("OLED","Eclipse light","Analog face with sunrise",50) { analog(0);solar(1,"Sunrise") },
+        card("OLED","Eclipse play","Rotating artwork and transport",50) { art(true);transport(1,28) },
+        card("OLED","Eclipse air","Network and charging",50) { put(0,"Network",6,20,88,60);charge(1) }
+    )
     val additions = listOf(
         card("Dot matrix","Point zero","Matrix clock with a segmented charge strip") {
             time("Matrix"); label(1,"POWER"); power(1); meter(1,"battery")

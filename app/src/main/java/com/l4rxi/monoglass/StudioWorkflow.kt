@@ -13,12 +13,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
-@Composable internal fun FoldPreviewButton(source: Preset, details: Boolean) {
+@Composable internal fun FoldPreviewButton(source: Preset, details: Boolean, change:(Preset)->Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { open = true }) { Text("Compare layouts") }
     if (!open) return
     AlertDialog(onDismissRequest = { open = false }, title = { Text("Fold layouts") }, text = {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (wide in listOf(false,true)) {
                 val label = if (wide) "Unfolded" else "Cover"
                 val layout = StudioParts.forWidth(source,if (wide) source.wideAt else source.wideAt - 1,details)
@@ -27,6 +27,32 @@ import androidx.compose.ui.unit.dp
                     val image = liveCanvasImage(layout.copy(wideAt=0,layers=layout.layers.map { it.copy(showWhen="Always") }),
                         if (wide) "Wide" else "Large")
                     Image(image.asImageBitmap(), "$label preview", Modifier.fillMaxWidth())
+                    val layers=layout.layers.filterNot{it.hidden||it.locked}
+                    var id by rememberSaveable{mutableStateOf("")}
+                    val selected=layers.find{it.id==id}?:layers.firstOrNull()
+                    if(selected!=null){
+                        Row(Modifier.horizontalScroll(rememberScrollState())){
+                            layers.forEach { layer ->
+                                FilterChip(layer.id==selected.id,{id=layer.id},{Text(layer.label)})
+                            }
+                        }
+                        fun move(dx:Float,dy:Float){
+                            val base=StudioParts.freezePositions(source)
+                            val view=if(wide)StudioParts.swap(base) else base
+                            val next=view.copy(layers=view.layers.map {
+                                if(it.id==selected.id)it.copy(x=it.x+dx,y=it.y+dy).fitted() else it
+                            })
+                            change(if(wide)StudioParts.swap(next) else next)
+                        }
+                        Row {
+                            TextButton({move(-.01f,0f)},Modifier.weight(1f)){Text("←")}
+                            TextButton({move(.01f,0f)},Modifier.weight(1f)){Text("→")}
+                        }
+                        Row {
+                            TextButton({move(0f,-.01f)},Modifier.weight(1f)){Text("↑")}
+                            TextButton({move(0f,.01f)},Modifier.weight(1f)){Text("↓")}
+                        }
+                    }
                 }
             }
         }

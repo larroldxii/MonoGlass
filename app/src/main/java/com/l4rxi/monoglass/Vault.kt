@@ -34,7 +34,7 @@ internal object Vault{
     }
     @Synchronized fun backup(c:Context){
         val all=Store(c).presets()
-        if(all.isEmpty() && c.getSharedPreferences("personal_styles_v1",0).all.isEmpty())return
+        if(all.isEmpty() && Store(c).drafts().isEmpty() && c.getSharedPreferences("personal_styles_v1",0).all.isEmpty())return
         val tmp=File(folder(c),"pending.tmp")
         try{
             tmp.outputStream().use{StudioArchive.write(c,it,all,Store(c).theme())}

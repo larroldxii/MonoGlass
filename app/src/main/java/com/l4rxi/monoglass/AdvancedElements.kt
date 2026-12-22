@@ -16,7 +16,7 @@ import java.io.File
 import kotlin.math.*
 
 object AdvancedElements {
-    val ringSources=listOf("Battery","Music","RAM used","Storage used")
+    val ringSources=listOf("Battery","Music","RAM used","Storage used","Habits")
     val systemSources=listOf("RAM used","Storage used","Battery","Battery temperature","Charging status","Uptime","Bluetooth battery","Moon phase")
     val weatherFields=listOf("Temperature","Feels like","Condition","Humidity","Wind","Today high / low","Rain chance","Hourly","Seven days","Sunrise","Sunset","Forecast switch","Live capsule")
     val haActions=listOf("Toggle light","Brightness","Light color","Temperature","Humidity","Sensor","Toggle switch","Run script","Activate scene")

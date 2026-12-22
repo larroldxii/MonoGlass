@@ -102,7 +102,8 @@ internal object DesignSets{
         val items=remember(count){Vault.versions(c).filter{it.optJSONObject("design")?.optString("id")==draft.id}}
         AlertDialog(onDismissRequest={versions=false},title={Text("Design versions")},text={
             Column(Modifier.verticalScroll(rememberScrollState())){
-                Text("Restore into the editor, then save or apply. The last 20 versions across all designs stay on this phone.")
+                Text("Restore into the editor, then save or apply. Quick saves rotate after 20 versions. Named versions stay until deleted.")
+                NamedVersions(draft){focus.clearFocus(force=true);restore(it);versions=false}
                 TextButton(onClick={Vault.changed(c,draft);count++},modifier=Modifier.testTag("snapshot")){Text("Save version")}
                 if(count>0)Text("Version saved")
                 items.forEach{item->

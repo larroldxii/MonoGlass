@@ -2,12 +2,13 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "com.l4rxi.monoglass"
     compileSdk = 35
-    defaultConfig { applicationId = "com.l4rxi.monoglass"; minSdk = 26; targetSdk = 35; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; versionCode = providers.gradleProperty("monoglassVersionCode").orNull?.toInt() ?: 1; versionName = providers.gradleProperty("monoglassVersionName").orNull ?: "0.3.0" }
+    defaultConfig { applicationId = "com.l4rxi.monoglass"; minSdk = 26; targetSdk = 35; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; versionCode = providers.gradleProperty("monoglassVersionCode").orNull?.toInt() ?: 1; versionName = providers.gradleProperty("monoglassVersionName").orNull ?: "0.4.0" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
+    implementation("com.google.zxing:core:3.5.3")
     implementation("com.caverock:androidsvg-aar:1.4")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

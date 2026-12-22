@@ -60,6 +60,25 @@ object StudioLayout {
 // They are snapshots, not live background rendering loops.
 object StudioThumbnails{
     private val rendering=kotlinx.coroutines.sync.Semaphore(2)
+    @Composable internal fun warmNext(context:Context,items:List<StudioLibrary.Design>,format:String){
+        val foreground=foregroundPreview()
+        LaunchedEffect(items,format,foreground){
+            if(!foreground || items.isEmpty() || savingPower(context))return@LaunchedEffect
+            kotlinx.coroutines.delay(800)
+            withContext(Dispatchers.Default){
+                for(item in items.take(3)){
+                    rendering.withPermit {
+                        runCatching{
+                            val p=item.build()
+                            val wide=if(p.wideAt>0)format=="Unfolded" else item.wide
+                            get(context.applicationContext,item.title+"|"+wide,StudioParts.forWidth(p,if(wide)440 else 280),wide)
+                        }
+                    }
+                    kotlinx.coroutines.yield()
+                }
+            }
+        }
+    }
     @Composable internal fun preview(context:Context,key:String,p:Preset,wide:Boolean):Bitmap?{
         val image=remember(key){mutableStateOf(cache.get(key))}
         LaunchedEffect(key){
@@ -75,7 +94,7 @@ object StudioThumbnails{
         }
         return image.value
     }
-    private val cache=object:LruCache<String,Bitmap>(10*1024*1024){
+    private val cache=object:LruCache<String,Bitmap>(if(Runtime.getRuntime().maxMemory()<256L*1024*1024)5*1024*1024 else 10*1024*1024){
         override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
     }
     fun clearCache()=cache.evictAll()

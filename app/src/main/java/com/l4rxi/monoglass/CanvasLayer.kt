@@ -167,7 +167,7 @@ object CanvasArt {
         c.save();c.clipPath(path);if(angle!=0f)c.rotate(angle,r.centerX(),r.centerY());c.drawBitmap(b,null,RectF(x-dw/2,y-dh/2,x+dw/2,y+dh/2),p);c.restore()
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
-    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,overflow:((String)->Unit)?=null):Bitmap {
+    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,overflow:((String)->Unit)?=null):Bitmap {
         val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,p))
         val bitmap=if(nativeClock)WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
             else GlassArt.background(w,h,scale,p)
@@ -234,7 +234,7 @@ object CanvasArt {
                 }
                 "GIF"->{val frame=AnimatedAssets.frame(ctx,l.gifFile,if(nativeClock)0 else animationMs);if(frame!=null)image(c,r,l,scale,frame)else text(ctx,c,r,l,scale,"Choose GIF")}
                 "Music bars"->{val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING;val bars=if (l.option=="Wave") 32 else 16;val step=r.width()/bars
-                    for(i in 0 until bars){val phase=if(playing&&!nativeClock)animationMs/180.0 else 0.0;val h=r.height()*(.12f+.80f*kotlin.math.abs(kotlin.math.sin(i*(if(l.option=="Wave") .23 else 1.71)+phase)).toFloat());val bar=RectF(r.left+i*step+step*.14f,r.centerY()-h/2,r.left+(i+1)*step-step*.14f,r.centerY()+h/2);when(l.option) {
+                    for(i in 0 until bars){val phase=if(playing&&!nativeClock)animationMs/180.0 else 0.0;val h=r.height()*(.12f+.80f*(spectrum?.get(i*32/bars)?:kotlin.math.abs(kotlin.math.sin(i*(if(l.option=="Wave") .23 else 1.71)+phase)).toFloat()));val bar=RectF(r.left+i*step+step*.14f,r.centerY()-h/2,r.left+(i+1)*step-step*.14f,r.centerY()+h/2);when(l.option) {
                             "Dots" -> c.drawCircle(bar.centerX(),bar.top,step*.28f,paint)
                             "Steps" -> {
                                 val unit = r.height()/10
@@ -266,7 +266,7 @@ object CanvasArt {
                         val gap=min(r.width(),r.height())*.085f
                         bounds.inset(gap,gap)
                     }
-                    AdvancedElements.ring(c,bounds,l,scale,tint(l),l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
+                    AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option))
                 "Agenda" -> if (l.option=="Next countdown") {
@@ -331,7 +331,22 @@ object CanvasArt {
                     else->android.text.format.DateFormat.getTimeFormat(ctx).format(now)
                 })
                 "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
-                "Battery"->{val n=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1;text(ctx,c,r,l,scale,if(n in 0..100)"$n%" else "—")}
+                "Battery"->{
+                    val manager=ctx.getSystemService(BatteryManager::class.java)
+                    val n=manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1
+                    val label=if(n in 0..100)"$n%" else "—"
+                    if(l.option!="Charging bar")text(ctx,c,r,l,scale,label)
+                    else {
+                        val charging=manager?.isCharging==true
+                        text(ctx,c,RectF(r.left,r.top,r.right,r.top+r.height()*.66f),l,scale,if(charging)"ϟ $label" else label)
+                        val track=RectF(r.left,r.top+r.height()*.73f,r.right,r.top+r.height()*.84f)
+                        val radius=track.height()/2
+                        c.drawRoundRect(track,radius,radius,Paint(paint).apply{alpha=62})
+                        track.right=track.left+track.width()*n.coerceIn(0,100)/100f
+                        if(charging && animationMs>0)paint.alpha=(180+70*kotlin.math.sin(animationMs/260.0)).toInt()
+                        c.drawRoundRect(track,radius,radius,paint)
+                    }
+                }
                 "Track title"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing")
                 "Artist"->text(ctx,c,r,l,scale,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:if(l.option=="Record")"—" else "Artist")
                 "Previous","Play / pause","Next"->{
