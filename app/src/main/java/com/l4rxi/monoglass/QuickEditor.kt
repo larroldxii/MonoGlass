@@ -32,7 +32,7 @@ object QuickStyles {
     private fun surface(p:Preset,style:String):Preset{
         val base=p.copy(glassStyle=style,opacity=100,border=0,borderWidth=0,
             highlight=0,frost=0,innerShade=0,edgeGlow=0,gradientAngle=225,glowColor="#FFFFFF",
-            finish=p.finish.copy(material="Plain",texture=48,relief="Flat",bevel=40))
+            finish=p.finish.copy(material="Plain",texture=48,relief="Flat",bevel=40,intensity=100))
         return when(style){
             "Crystal"->base.copy(opacity=24,border=65,borderWidth=1,highlight=54,edgeGlow=13)
             "Frost"->base.copy(opacity=87,border=48,borderWidth=1,highlight=34,frost=56)
@@ -48,10 +48,12 @@ object QuickStyles {
         radius=original.radius,border=original.border,borderWidth=original.borderWidth,highlight=original.highlight,
         frost=original.frost,innerShade=original.innerShade,edgeGlow=original.edgeGlow,glowColor=original.glowColor,
         gradientAngle=original.gradientAngle,finish=p.finish.copy(material=original.finish.material,
-            texture=original.finish.texture,relief=original.finish.relief,bevel=original.finish.bevel))
+            texture=original.finish.texture,relief=original.finish.relief,bevel=original.finish.bevel,
+            intensity=original.finish.intensity,contrast=original.finish.contrast))
     fun apply(p:Preset,style:String):Preset=when(style){
         in presets->surface(p,style)
-        in classic->classicLook(if(p.glassStyle=="Silver")p.copy(finish=p.finish.copy(material="Plain")) else p,style)
+        in classic->classicLook(p.copy(finish=p.finish.copy(intensity=100,
+            material=if(p.glassStyle=="Silver")"Plain" else p.finish.material)),style)
         else->p
     }
     private fun classicLook(p:Preset,style:String):Preset=when(style){
@@ -71,7 +73,7 @@ internal fun PresetPanel(p:Preset,change:(Preset)->Unit){
     OutlinedButton(onClick={open=!open},modifier=Modifier.fillMaxWidth()){
         Text(if(open)"Hide style presets" else "Style presets")
     }
-    if(open)SurfacePicker(p,change)
+    if(open){SurfacePicker(p,change);FinishTuning(p,change)}
 }
 
 @Composable
@@ -140,6 +142,8 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             if(tab=="Style"){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(QuickStyles.apply(current,QuickStyles.presets.random()));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
                 SurfacePicker(p){changed(it)}
+                FinishTuning(p){changed(it)}
+                OutlinedButton(onClick={WallpaperPreviewActivity.show(context,image)},modifier=Modifier.fillMaxWidth().testTag("wallpaper_preview")){Text("Preview on wallpaper")}
                 var classics by rememberSaveable(p.id){mutableStateOf(false)}
                 TextButton(onClick={classics=!classics}){Text(if(classics)"Hide classic looks" else "Classic looks")}
                 if(classics)QuickStyles.classic.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{style->

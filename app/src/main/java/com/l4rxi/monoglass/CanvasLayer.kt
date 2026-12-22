@@ -103,7 +103,7 @@ object CanvasArt {
         }
         c.restore()
     }
-    private fun face(ctx:Context,l:CanvasLayer):Typeface {
+    internal fun face(ctx:Context,l:CanvasLayer):Typeface {
         if(l.kind=="Clock")when(l.option){
             "Matrix"->return ctx.resources.getFont(R.font.mg_matrix)
             "Segments"->return ctx.resources.getFont(R.font.mg_segments)
@@ -168,7 +168,7 @@ object CanvasArt {
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
     fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,overflow:((String)->Unit)?=null):Bitmap {
-        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p) else p))
+        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p) else p),ctx)
         val bitmap=if(nativeClock)WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
             else GlassArt.background(w,h,scale,p)
         val c=Canvas(bitmap)
@@ -387,7 +387,7 @@ object CanvasArt {
         return bitmap
     }
     fun views(ctx:Context,id:Int,p:Preset,wdp:Int,hdp:Int,previewOnly:Boolean=false):RemoteViews {
-        val p=BlackStyle.display(Expressions.resolve(ctx,p))
+        val p=BlackStyle.display(Expressions.resolve(ctx,p),ctx)
         val density=ctx.resources.displayMetrics.density;val scale=min(density,480f/max(wdp,hdp));val w=(wdp*scale).roundToInt().coerceAtLeast(1);val h=(hdp*scale).roundToInt().coerceAtLeast(1)
         val v=RemoteViews(ctx.packageName,R.layout.custom_widget);v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,w,h,scale,true))
         val edit=Intent(ctx,WidgetEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("editing",true).setData(Uri.parse("monoglass://edit/$id"))

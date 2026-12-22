@@ -44,8 +44,9 @@ import kotlin.math.roundToInt
 
 @Composable private fun InspectorSection(content:@Composable ()->Unit){content()}
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String, onCompare:()->Unit={},timeline:CanvasTimeline=remember(p.id){CanvasTimeline()}) {
+fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()->Unit, onChange:(Preset)->Unit, onBack:()->Unit, onSave:()->Unit, onApply:()->Unit, onExport:()->Unit, onShare:()->Unit, onManual:()->Unit, onSize:(String)->Unit, installed:Boolean, notice:String, onCompare:()->Unit={},timeline:CanvasTimeline=remember(p.id){CanvasTimeline()},onFocusChanged:(Boolean)->Unit={}) {
     val source=p
     var follow by rememberSaveable(p.id){mutableStateOf(false)}
     val screenWidth=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
@@ -63,6 +64,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     var selected by rememberSaveable(p.id){mutableStateOf<String?>(null)}
     var selection by rememberSaveable(p.id,stateSaver=androidx.compose.runtime.saveable.Saver<Set<String>,ArrayList<String>>(save={ArrayList(it)},restore={it.toSet()})){mutableStateOf<Set<String>>(selected?.let{setOf(it)}?:emptySet())}
     var focus by rememberSaveable(source.id){mutableStateOf(false)}
+    var tray by rememberSaveable(source.id){mutableStateOf(false)}
+    var actions by remember{mutableStateOf<String?>(null)}
+    DisposableEffect(focus){onFocusChanged(focus);onDispose{onFocusChanged(false)}}
+    LaunchedEffect(focus){if(!focus)tray=false}
+    androidx.activity.compose.BackHandler(focus){if(tray)tray=false else focus=false}
     var dockTop by rememberSaveable(source.id){mutableStateOf(false)}
     var canvasPriority by rememberSaveable(source.id){mutableStateOf(false)}
     var compactTools by rememberSaveable{mutableStateOf(false)}
@@ -172,7 +178,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     }
     val height=when(previewSize){"Small"->140;"Wide"->150;"Large"->300;else->220}
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+    if(!focus)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick=onBack){Text("‹ Studio")}
         Column(Modifier.weight(1f).padding(horizontal=6.dp)){
             Text("Advanced editor",fontSize=15.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
@@ -194,9 +200,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         TextButton(onClick={divisions=when(divisions){50->20;20->10;else->50};guides=true;snap=true}){Text("Grid "+(100/divisions)+"%")}
         FilterChip(selected=guides,onClick={guides=!guides},label={Text("Guides")})}
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-        FilledTonalButton(onClick={focus=!focus},modifier=Modifier.testTag("toggle_inspector")){
-            Text(if(focus)"Show panels" else "Focus")
+    if(!focus)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+        FilledTonalButton(onClick={focus=true},modifier=Modifier.testTag("toggle_inspector")){
+            Text("Focus")
         }
         if(toolbarMore){TextButton(onClick={zoom=(zoom-.25f).coerceAtLeast(.5f)}){Text("−")}
         TextButton(onClick={zoom=1f;panX=0f;panY=0f}){Text("${(zoom*100).roundToInt()}%")}
@@ -220,6 +226,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         transition.snapTo(.72f)
         transition.animateTo(1f,androidx.compose.animation.core.tween(180))
     }
+    val previewFrame=remember(source.id){java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap>()}
     val canvasContent: @Composable (Modifier)->Unit = { modifier ->
     BoxWithConstraints(modifier.clipToBounds().background(Color(0xFF242424),RoundedCornerShape(12.dp)).pointerInput(panMode){awaitEachGesture{
         awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
@@ -248,6 +255,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         // The full-screen preview owns the frame clock while the dialog is visible.
         val frame=if(fullPreview)0 else clock
         val (b,overflow)=remember(shown,frame,w,h,animate){val clipped=mutableSetOf<String>();CanvasArt.render(context,if(shown.smart.mode in listOf("Album artwork","Weather finish","Daily light"))SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),overflow={clipped.add(it)}) to clipped}
+        SideEffect{previewFrame.set(b)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(overflow.isNotEmpty())Text("Text cut off · "+shown.layers.filter{it.id in overflow}.joinToString { it.label },
             modifier=Modifier.align(Alignment.BottomCenter).background(MaterialTheme.colorScheme.errorContainer).padding(4.dp),
@@ -266,7 +274,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                     contentDescription = "Select ${l.label}, ${l.kind}"
                     this.selected = isSelected
                     if (l.locked) stateDescription = "Locked"
-                }.clickable(enabled=!panMode){choose(l);if(!multi){tab="Properties";geometryOpen=false}}
+                }.combinedClickable(enabled=!panMode,onLongClickLabel="Layer actions",
+                    onLongClick={if(!gestureTransform)actions=l.id},
+                    onClick={choose(l);if(!multi){tab="Properties";geometryOpen=false}})
                 .pointerInput(l.id,l.locked,w,h,sx,sy,snap,divisions,panMode,multi){
                     if(!panMode){
                         var dx=0f;var dy=0f;var origins=emptyList<CanvasLayer>()
@@ -351,7 +361,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     if(notice.isNotBlank())Text(notice,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3)
     if(assetNotice.isNotBlank())Text(assetNotice,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick={focus=true},modifier=Modifier.testTag("hide_panels")){Text("Hide")}
+        TextButton(onClick={if(focus)tray=false else focus=true},modifier=Modifier.testTag("hide_panels")){Text("Hide")}
         listOf("Layers","Properties","Widget").forEach{t->FilterChip(selected=tab==t,onClick={tab=t},label={Text(when(t){"Properties"->"Edit element";"Widget"->"Background";else->t})})}
     }
     HorizontalDivider(color=Color(0xFF353535))
@@ -428,11 +438,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             if (!l.locked) customActions = listOf("Raise layer" to 1,"Lower layer" to -1).mapNotNull { (label,step) ->
                 if (order-step !in current.layers.indices) null else CustomAccessibilityAction(label) {
                     checkpoint()
-                    changed(StudioParts.reorder(current,l.id,step))
+                    changed(StudioParts.reorder(current,l.id,-step))
                     true
                 }
             }
-        }.background(if(l.id in selection)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(10.dp)).clickable{choose(l);if(!multi)tab="Properties"}.padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+        }.background(if(l.id in selection)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,RoundedCornerShape(10.dp)).combinedClickable(onLongClickLabel="Layer actions",onLongClick={actions=l.id},onClick={choose(l);if(!multi)tab="Properties"}).padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
             var dragging by remember{mutableStateOf(false)}
             val density=LocalDensity.current
             Text("☰",modifier=Modifier.testTag("drag_rank_"+order).background(if(dragging)MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
@@ -506,7 +516,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             for ((label,step) in listOf("Raise layer" to 1, "Lower layer" to -1)) {
                 TextButton(enabled = !active.locked && index + step in current.layers.indices, onClick = {
                     checkpoint()
-                    changed(StudioParts.reorder(current,active.id,step))
+                    changed(StudioParts.reorder(current,active.id,-step))
                 }) { Text(label) }
             }
         }
@@ -687,6 +697,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Left","Center","Right").forEach{a->FilterChip(selected=active.align==a,onClick={edit(active.copy(align=a))},label={Text(a)})}}
         if(active.kind!="Clock"&&active.kind!="Date"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Sans","Serif","Mono","Condensed").forEach{f->FilterChip(selected=active.font==f,onClick={edit(active.copy(font=f,fontFile=""))},label={Text(f)})}};Row(verticalAlignment=Alignment.CenterVertically){Text("Bold",Modifier.weight(1f));Switch(if(active.weight>0)active.weight>=600 else active.bold,{edit(active.copy(bold=it,weight=0))})}}
         if(active.kind in listOf("Text","Button","Switch","Checklist","Track title","Artist","Battery","Weather","Countdown","Settings shortcut","System info","Screen time","Network")){
+            TypeSample(p.layout.typography(active))
             Text("Font weight")
             Row(Modifier.horizontalScroll(rememberScrollState())){
                 listOf(100,200,300,400,500,600,700,800,900).forEach{weight->
@@ -759,6 +770,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             Text("Set the black fade in Glass preview.")
             LayerSlider("Gradient angle",p.gradientAngle,0..360,true,{changed(current.copy(gradientAngle=it))},{})
         }
+        OutlinedButton(onClick={previewFrame.get()?.let{WallpaperPreviewActivity.show(context,it)}},
+            modifier=Modifier.fillMaxWidth().testTag("wallpaper_preview")){Text("Preview on wallpaper")}
         PresetPanel(p){checkpoint();changed(it)}
         StylePanel(p,wide,{onSize(if(it)"Wide" else "Large")}){changed(it)}
         GlassControls(p){changed(it)}
@@ -805,7 +818,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             Surface(Modifier.align(if(dockTop)Alignment.TopCenter else Alignment.BottomCenter)
                 .padding(3.dp).testTag("floating_tools"),shape=RoundedCornerShape(28.dp),tonalElevation=8.dp,shadowElevation=6.dp){
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=8.dp)){
-                    TextButton(onClick={focus=false;tab=if(active==null)"Layers" else "Properties"}){Text(if(active==null)"Layers" else "Edit")}
+                    TextButton(onClick={focus=false},modifier=Modifier.testTag("toggle_inspector")){Text("Show panels")}
+                    TextButton(onClick={tray=!tray},modifier=Modifier.testTag("focus_tray")){Text(if(tray)"Collapse" else "Tools")}
                     TextButton(enabled=history.isNotEmpty(),onClick={undoEdit()}){Text("Undo")}
                     TextButton(enabled=redo.isNotEmpty(),onClick={redoEdit()}){Text("Redo")}
                     TextButton(onClick={fullPreview=true}){Text("Preview")}
@@ -814,6 +828,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                 }
             }
         }
+        if(tray)inspector(Modifier.fillMaxWidth().weight(.85f).testTag("focus_inspector"))
     }else if(StudioLayout.split(config.screenWidthDp,config.screenHeightDp)) {
         Row(Modifier.fillMaxWidth().weight(1f).testTag("canvas_split"),horizontalArrangement=Arrangement.spacedBy(12.dp)){
             canvasContent(Modifier.weight(if(canvasPriority)1.48f else if(config.screenWidthDp>=840)1.2f else .93f).fillMaxHeight().clipToBounds())
@@ -846,6 +861,28 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
     }
 
+    }
+    current.layers.find{it.id==actions}?.let{layer->
+        AlertDialog(onDismissRequest={actions=null},title={Text(layer.label)},text={
+            Column(Modifier.verticalScroll(rememberScrollState()).testTag("layer_actions")){
+                fun applyLayer(next:CanvasLayer){edit(next);actions=null}
+                TextButton(onClick={
+                    selected=layer.id;selection=setOf(layer.id);tab="Properties";tray=focus;actions=null
+                }){Text("Edit element")}
+                TextButton(onClick={applyLayer(layer.copy(locked=!layer.locked))}){Text(if(layer.locked)"Unlock" else "Lock")}
+                TextButton(onClick={applyLayer(layer.copy(hidden=!layer.hidden))}){Text(if(layer.hidden)"Show" else "Hide")}
+                TextButton(enabled=current.layers.size<24,onClick={
+                    val copy=StudioParts.copies(listOf(layer)).single().let{it.copy(x=it.x+.025f,y=it.y+.025f,locked=false).fitted()}
+                    checkpoint();changed(current.copy(layers=current.layers+copy))
+                    selected=copy.id;selection=setOf(copy.id);actions=null
+                }){Text("Duplicate")}
+                listOf("Bring forward" to 1,"Send backward" to -1).forEach{(title,step)->
+                    TextButton(enabled=!layer.locked && current.layers.indexOf(layer)+step in current.layers.indices,onClick={
+                        checkpoint();changed(StudioParts.reorder(current,layer.id,-step));actions=null
+                    }){Text(title)}
+                }
+            }
+        },confirmButton={TextButton(onClick={actions=null}){Text("Done")}})
     }
     if(componentsOpen)ComponentShelf(source,selection,store,{componentsOpen=false}){component, link ->
         val parts = StudioParts.copies(component.layers).mapIndexed { index, layer ->

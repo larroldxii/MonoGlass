@@ -80,7 +80,10 @@ import kotlin.math.roundToInt
         change(p.copy(finish=p.finish.copy(corners=if(p.finish.corners.isEmpty())List(4){p.radius}else emptyList())))
     },label={Text("Individual corners")},modifier=Modifier.testTag("corners"))
     if(p.finish.corners.size==4){
+        var corner by rememberSaveable(p.id){mutableIntStateOf(0)}
+        CornerMap(p.finish.corners){corner=it}
         listOf("Top left","Top right","Bottom right","Bottom left").forEachIndexed{i,title->
+            if(i!=corner)return@forEachIndexed
             Text(title+" · "+p.finish.corners[i]+" dp")
             Slider(p.finish.corners[i].toFloat(),{v->
                 val next=live.finish.corners.toMutableList()
