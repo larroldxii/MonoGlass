@@ -25,7 +25,7 @@ object AppUpdater {
     data class Release(val tag:String,val code:Long,val notes:String,val url:String,val size:Long,val digest:String?)
     fun parse(json:JSONObject):Release {
         val tag=json.getString("tag_name")
-        require(tag.matches(Regex("v0\\.[12]\\.[0-9]{1,9}"))){"Unsupported release version"}
+        require(tag.matches(Regex("v0\\.[123]\\.[0-9]{1,9}"))){"Unsupported release version"}
         require(!json.optBoolean("draft")&&!json.optBoolean("prerelease"))
         val assets=json.getJSONArray("assets")
         require((0 until assets.length()).any{assets.getJSONObject(it).optString("name")=="signing-certificate-sha256.txt"}){"Latest release is not permanently signed"}
@@ -34,7 +34,11 @@ object AppUpdater {
         require(url==DOWNLOAD+tag+"/MonoGlass.apk"){"Unexpected download location"}
         val size=asset.getLong("size");require(size in 1..MAX){"Invalid APK size"}
         val digest=asset.optString("digest").takeIf{it.matches(Regex("sha256:[a-fA-F0-9]{64}"))}?.substringAfter(':')?.lowercase()
-        val build=tag.substringAfterLast('.').toLong()+if(tag.startsWith("v0.2."))182L else 0L
+        val build=tag.substringAfterLast('.').toLong()+when {
+            tag.startsWith("v0.3.") -> 188L
+            tag.startsWith("v0.2.") -> 182L
+            else -> 0L
+        }
         return Release(tag,build,json.optString("body").take(12000),url,size,digest)
     }
     private fun allowed(url:URL)=url.protocol=="https"&&url.userInfo==null&&(url.port==-1||url.port==443)&&url.host.lowercase() in setOf("api.github.com","github.com","release-assets.githubusercontent.com","objects.githubusercontent.com","github-releases.githubusercontent.com")

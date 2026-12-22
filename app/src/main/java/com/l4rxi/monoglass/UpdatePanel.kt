@@ -12,6 +12,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import java.io.File
 
+@Composable internal fun automaticUpdate(): String? {
+    val context=LocalContext.current
+    val settings=remember { context.getSharedPreferences("updates",0) }
+    var release by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        if (!settings.getBoolean("auto",false)) return@LaunchedEffect
+        val age=System.currentTimeMillis()-settings.getLong("last",0)
+        if (age !in 0 until 86400000L) {
+            val result=runCatching { AppUpdater.check() }.getOrNull()
+            if (result!=null) settings.edit().putLong("last",System.currentTimeMillis())
+                .putString("tag",result.tag).putLong("code",result.code).putString("notes",result.notes).apply()
+        }
+        val code=settings.getLong("code",0)
+        if (code>AppUpdater.installedCode(context)) {
+            release=settings.getString("tag",null)
+        }
+    }
+    return release
+}
+
 @Composable fun UpdatePanel(){
     val c=LocalContext.current;val scope=rememberCoroutineScope()
     var release by remember{mutableStateOf<AppUpdater.Release?>(null)}
@@ -41,7 +61,15 @@ import java.io.File
                 }},modifier=Modifier.fillMaxWidth()){Text("Download update")}
                 else Button(onClick={runCatching{AppUpdater.install(c,file!!,r)}.onSuccess{status=if(c.packageManager.canRequestPackageInstalls())"Confirm the update in Android's installer." else "Allow installs from MonoGlass, return here, then tap Install update again."}.onFailure{status="Cannot install: "+(it.message?:"Verification failed").take(160)}},modifier=Modifier.fillMaxWidth()){Text("Install update")}
             }
-            Text("Updates are checked only on request. Android requires your approval before installation. Your existing signature must match.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+            val prefs=remember { c.getSharedPreferences("updates",0) }
+            var enabled by remember { mutableStateOf(prefs.getBoolean("auto",false)) }
+            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Check GitHub on launch once a day",Modifier.weight(1f))
+                Switch(enabled,{enabled=it;prefs.edit().putBoolean("auto",it).apply()})
+            }
+            if (enabled && release==null && prefs.getLong("code",0)>installed)
+                Text(prefs.getString("notes","").orEmpty().take(1800))
+            Text("Android asks before installing an update.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         }
     }
 }

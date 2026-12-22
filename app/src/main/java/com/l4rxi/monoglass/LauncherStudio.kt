@@ -1,6 +1,8 @@
 package com.l4rxi.monoglass
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import android.graphics.Bitmap
 import android.view.View
 import androidx.compose.foundation.*
@@ -76,14 +78,20 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
 }
 
 @Composable internal fun LauncherStudio(saved:List<Preset>) {
-    if (saved.isEmpty()) return
+    val context=LocalContext.current
+    val shelf=remember { context.getSharedPreferences("mockups",0) }
+    if (saved.isEmpty() && shelf.all.isEmpty()) return
     var open by rememberSaveable { mutableStateOf(false) }
     OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()) { Text("Home screen mockup") }
     if (!open) return
-    val context=LocalContext.current
+    var manage by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var restored by remember { mutableStateOf<List<Preset>>(emptyList()) }
+    val available = (restored + saved).distinctBy { it.id }
     var columns by rememberSaveable { mutableIntStateOf(4) }
-    var wide by rememberSaveable { mutableStateOf(false) }
-    var selected by rememberSaveable { mutableStateOf(saved.last().id) }
+    val formats = listOf("Cover","Unfolded","Landscape","Tablet")
+    var format by rememberSaveable { mutableStateOf("Cover") }
+    var selected by rememberSaveable { mutableStateOf(saved.lastOrNull()?.id.orEmpty()) }
     var width by rememberSaveable { mutableIntStateOf(2) }
     var height by rememberSaveable { mutableIntStateOf(2) }
     val data=rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -99,40 +107,83 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
         placed.find { it.id==id }?.let { width=it.w; height=it.h }
     }
     var message by remember { mutableStateOf("") }
-    val screenWidth=if (wide) 720 else 360
-    val cellHeight=120
+    val (screenWidth,cellHeight) = when (format) {
+        "Landscape" -> 800 to 60
+        "Tablet" -> 900 to 180
+        "Unfolded" -> 720 to 120
+        else -> 360 to 120
+    }
+    if (manage) {
+        AlertDialog(onDismissRequest={ manage=false },title={ Text("Saved mockups") },text={
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(name,{name=it.take(48)},label={Text("New mockup name")},singleLine=true)
+                TextButton(enabled=name.isNotBlank() && placed.isNotEmpty() && !shelf.contains(name.trim()),onClick={
+                    val cards=available.filter { p -> placed.any { it.id==p.id } }
+                    val json=JSONObject().put("columns",columns).put("format",format)
+                        .put("positions",JSONArray(data.value)).put("designs",JSONArray(cards.map { it.json() }))
+                    shelf.edit().putString(name.trim(),json.toString()).apply()
+                    name=""
+                    message="Mockup saved on this device"
+                    manage=false
+                }) { Text("Save snapshot") }
+                shelf.all.keys.sorted().forEach { key ->
+                    TextButton(onClick={
+                        runCatching {
+                            val json=JSONObject(shelf.getString(key,null)!!)
+                            val cards=json.getJSONArray("designs")
+                            val positions=json.getJSONArray("positions")
+                            val items=List(cards.length()) { Preset.parse(cards.getJSONObject(it)) }
+                            require(items.isNotEmpty())
+                            val layout=ArrayList(List(positions.length()) { positions.getString(it) })
+                            restored=items
+                            columns=json.getInt("columns")
+                            format=json.getString("format")
+                            data.value=layout
+                            selected=items.first().id
+                            val parts=layout.first { it.substringAfterLast(",")==selected }.split(",")
+                            width=parts[2].toInt()
+                            height=parts[3].toInt()
+                            message="Loaded $key"
+                        }.onFailure { message="Could not load mockup" }
+                        manage=false
+                    }) { Text("Load · $key") }
+                }
+            }
+        },confirmButton={TextButton(onClick={manage=false}) { Text("Close") }})
+    }
     Dialog(onDismissRequest={open=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.systemBarsPadding().padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("Home screen",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                    TextButton(onClick={update(emptyList());message=""}) { Text("Clear") }
+                    TextButton(onClick={manage=true}) { Text("Save / load") }
+                    TextButton(onClick={update(emptyList());restored=emptyList();selected=saved.lastOrNull()?.id.orEmpty();message=""}) { Text("Clear") }
                     TextButton(onClick={open=false}) { Text("Done") }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    FilterChip(wide,{wide=!wide},{Text(if(wide)"Unfolded" else "Cover")})
+                    FilterChip(true,{ format=formats[(formats.indexOf(format)+1)%formats.size] },{Text("$format ▾")})
                     for (n in 4..6) FilterChip(columns==n,{
                         if (placed.all { it.x+it.w<=n }) { columns=n; width=minOf(width,n); message="" }
                         else message="Move widgets into the first $n columns first."
                     },{Text("$n × 6")})
                 }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
-                    val boardWidth=minOf(maxWidth,maxHeight*screenWidth/720)
+                    val boardWidth=minOf(maxWidth,maxHeight*screenWidth/(cellHeight*6))
                     val cell=boardWidth/columns
                     val row=boardWidth*cellHeight/screenWidth
                     Box(Modifier.size(boardWidth,row*6).background(Color.DarkGray)) {
                         for (y in 0..5) for (x in 0 until columns) {
                             Box(Modifier.offset(cell*x,row*y).size(cell,row).border(1.dp,Color.Gray).clickable {
                                 val item=Placement(selected,x,y,width,height)
-                                if (item.fits(columns,placed)) {
+                                if (selected.isNotBlank() && item.fits(columns,placed)) {
                                     update(placed.filterNot { it.id==selected }+item)
                                     message=""
                                 } else message="Choose a free area that fits the widget."
                             })
                         }
                         placed.forEach { item ->
-                            val preset=saved.find { it.id==item.id } ?: return@forEach
-                            val image=remember(preset,item.w,item.h,columns,wide) {
+                            val preset=available.find { it.id==item.id } ?: return@forEach
+                            val image=remember(preset,item.w,item.h,columns,format) {
                                 runCatching { snapshot(context,preset,screenWidth*item.w/columns,item.h*cellHeight) }.getOrNull()
                             }
                             Box(Modifier.offset(cell*item.x,row*item.y).size(cell*item.w,row*item.h)
@@ -146,7 +197,7 @@ private fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
                 }
                 Text(message.ifEmpty { "Select a widget and size, then tap a cell to place or move it." },style=MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    saved.asReversed().forEach { p -> FilterChip(selected==p.id,{choose(p.id)},{Text(p.name.ifBlank{"Untitled"})}) }
+                    available.asReversed().forEach { p -> FilterChip(selected==p.id,{choose(p.id)},{Text(p.name.ifBlank{"Untitled"})}) }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically) {
                     for ((w,h) in listOf(1 to 1,2 to 2,3 to 2,4 to 2,4 to 4,columns to 2).distinct()) {
