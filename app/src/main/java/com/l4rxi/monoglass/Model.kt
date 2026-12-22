@@ -10,10 +10,11 @@ import java.util.UUID
 
 data class GlassFinish(val corners:List<Int> = emptyList(),val start:Int=100,val end:Int=100,
     val zoom:Int=100,val x:Int=0,val y:Int=0,
-    val material:String="Plain",val texture:Int=48,val relief:String="Flat",val bevel:Int=40){
+    val material:String="Plain",val texture:Int=48,val relief:String="Flat",val bevel:Int=40,
+    val intensity:Int=100,val contrast:Boolean=false){
     fun json()=JSONObject().put("corners",JSONArray(corners)).put("start",start).put("end",end)
         .put("zoom",zoom).put("x",x).put("y",y)
-        .put("material",material).put("texture",texture).put("relief",relief).put("bevel",bevel)
+        .put("material",material).put("texture",texture).put("relief",relief).put("bevel",bevel).put("intensity",intensity).put("contrast",contrast)
     fun outline(bounds:RectF,radius:Float,scale:Float)=Path().apply{
         if(corners.size!=4)addRoundRect(bounds,radius,radius,Path.Direction.CW)
         else addRoundRect(bounds,FloatArray(8){corners[it/2]*scale},Path.Direction.CW)
@@ -26,7 +27,8 @@ data class GlassFinish(val corners:List<Int> = emptyList(),val start:Int=100,val
                 j.optInt("start",100).coerceIn(0,100),j.optInt("end",100).coerceIn(0,100),
                 j.optInt("zoom",100).coerceIn(100,250),j.optInt("x").coerceIn(-100,100),j.optInt("y").coerceIn(-100,100),
                 j.optString("material").takeIf{it in BlackMaterials.names}?:"Plain",j.optInt("texture",48).coerceIn(0,100),
-                j.optString("relief").takeIf{it in BlackMaterials.reliefs}?:"Flat",j.optInt("bevel",40).coerceIn(0,100))
+                j.optString("relief").takeIf{it in BlackMaterials.reliefs}?:"Flat",j.optInt("bevel",40).coerceIn(0,100),
+                j.optInt("intensity",100).coerceIn(0,100),j.optBoolean("contrast"))
         }
     }
 }
@@ -215,7 +217,9 @@ object GlassArt {
         c.drawPath(p.finish.outline(rect,r,density),paint)
         paint.shader=null
         GlassEffects.decorate(c,rect,r,density,p)
-        paint.style=Paint.Style.STROKE; paint.strokeWidth=(density*p.borderWidth).coerceAtLeast(1f); paint.color=Color.argb(p.border*255/100,255,255,255); if(p.borderWidth>0)c.drawPath(p.finish.outline(rect,r,density),paint); return b
+        paint.style=Paint.Style.STROKE; paint.strokeWidth=(density*p.borderWidth).coerceAtLeast(1f); paint.color=Color.argb(p.border*255/100,255,255,255); if(p.borderWidth>0)c.drawPath(p.finish.outline(rect,r,density),paint)
+        if(p.finish.intensity<100)c.drawColor(Color.argb(p.finish.intensity*255/100,0,0,0),PorterDuff.Mode.DST_IN)
+        return b
     }
     fun photo(ctx:Context,p:Preset,w:Int,h:Int,density:Float): Bitmap? {
         if(p.photo.isEmpty())return null; val src=CanvasArt.localImage(ctx,p.photo)?:return null

@@ -58,6 +58,7 @@ private val White=Color(0xFFf0f0f0)
 private val palette=darkColorScheme(primary=White,onPrimary=Ink,background=Ink,onBackground=White,surface=Panel,onSurface=White,secondary=Soft,outline=Color(0xFF565656))
 
 open class MainActivity:ComponentActivity(){
+    private var canvasFocused by mutableStateOf(false)
     private var launcherRequest by mutableIntStateOf(0)
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent);setIntent(intent)
@@ -305,7 +306,7 @@ open class MainActivity:ComponentActivity(){
         if(editing&&draft.type=="Custom"&&!advancedMode){
             editorStates.SaveableStateProvider("simple:"+draft.id){QuickEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onChange={edit(it,if(it.glassStyle!=draft.glassStyle)"" else "simple")},editTools=editTools,onBack={requestStudio()},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=notice)}
         }else if(editing&&draft.type=="Custom"){
-            editorStates.SaveableStateProvider("canvas:"+draft.id){CanvasEditor(p=draft,timeline=history.canvas,previewSize=previewSize,onSettings={openSettings()},onSimple={advancedMode=false},onChange={edit(it,"canvas")},onCompare={comparing=true},onBack={requestStudio()},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={manual()},onSize={previewSize=it},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=if(busy)"Working with design archive…" else notice)}
+            editorStates.SaveableStateProvider("canvas:"+draft.id){CanvasEditor(p=draft,onFocusChanged={canvasFocused=it},timeline=history.canvas,previewSize=previewSize,onSettings={openSettings()},onSimple={advancedMode=false},onChange={edit(it,"canvas")},onCompare={comparing=true},onBack={requestStudio()},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={manual()},onSize={previewSize=it},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=if(busy)"Working with design archive…" else notice)}
         }else{
         val scroll=rememberScrollState()
         LaunchedEffect(page,editing){scroll.scrollTo(0)}
@@ -587,8 +588,10 @@ open class MainActivity:ComponentActivity(){
         }
         }
             }
-            if(editing)RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}
-            StudioNavigation(selected=if(settingsOpen)"Settings" else if(editing)"Editor" else libraryTab,onNavigate={navigate(it)})
+            if(!canvasFocused){
+                if(editing)RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}
+                StudioNavigation(selected=if(settingsOpen)"Settings" else if(editing)"Editor" else libraryTab,onNavigate={navigate(it)})
+            }
         }
         if(tutorial)StudioWelcome{tutorial=false;store.seenTutorial()}
         if(healthOpen)WidgetHealthDialog{healthOpen=false}
@@ -605,7 +608,7 @@ private fun newPreset(t:String)=if(t=="Weather")Preset(name="Black weather",type
 private fun symbol(t:String)=when(t){"Clock"->"◷";"Photo"->"▧";"Apps","App grid"->"▦";"Music"->"♫";"Weather"->"☁";"Battery"->"▰";"Custom"->"⊞";else->"Aa"}
 @Composable private fun Setting(label:String,value:Int,range:IntRange,unit:String,onChange:(Int)->Unit){Column{Row(Modifier.fillMaxWidth()){Text(label,modifier=Modifier.weight(1f));Text("$value$unit",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)};Slider(value=value.toFloat(),onValueChange={onChange(it.toInt())},valueRange=range.first.toFloat()..range.last.toFloat())}}
 @Composable private fun Toggle(label:String,checked:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,modifier=Modifier.weight(1f));Switch(checked,onChange)}}
-@Composable internal fun Preview(p:Preset,previewSize:String){val p=remember(p){BlackStyle.display(p)};val c=LocalContext.current;val foreground=foregroundPreview();val color=Color(android.graphics.Color.parseColor(p.color));val shape=with(p.finish.corners.ifEmpty{List(4){p.radius}}){RoundedCornerShape(get(0).dp,get(1).dp,get(2).dp,get(3).dp)};var time by remember{mutableStateOf(java.util.Date())};LaunchedEffect(foreground,p.type){if(foreground&&p.type in listOf("Clock","Music","Battery","Weather"))while(true){time=java.util.Date();delay(if(p.type=="Clock"||p.type=="Music")1000L else 5000L)}};val bitmap=remember(p.photo,p.finish,p.radius,previewSize){if(p.photo.isNotBlank())GlassArt.photo(c,p,if(previewSize=="Small")168 else if(previewSize=="Wide")480 else 450,when(previewSize){"Small"->168;"Wide"->218;"Large"->450;else->300},1.5f)else null}; val ctrl=remember(time,p.type){if(p.type=="Music")Music.controller(c) else null}; val music=ctrl?.metadata;val art=remember(music){Music.art(ctrl)}; val height=when(previewSize){"Small"->112;"Wide"->145;"Large"->300;else->200};val targetWidth=when(previewSize){"Small"->112;"Wide"->320;"Large"->300;else->300};val align=when(p.alignment){"Center"->Alignment.CenterHorizontally;"Right"->Alignment.End;else->Alignment.Start}
+@Composable internal fun Preview(p:Preset,previewSize:String){val c=LocalContext.current;val p=remember(p,c){BlackStyle.display(p,c)};val foreground=foregroundPreview();val color=Color(android.graphics.Color.parseColor(p.color));val shape=with(p.finish.corners.ifEmpty{List(4){p.radius}}){RoundedCornerShape(get(0).dp,get(1).dp,get(2).dp,get(3).dp)};var time by remember{mutableStateOf(java.util.Date())};LaunchedEffect(foreground,p.type){if(foreground&&p.type in listOf("Clock","Music","Battery","Weather"))while(true){time=java.util.Date();delay(if(p.type=="Clock"||p.type=="Music")1000L else 5000L)}};val bitmap=remember(p.photo,p.finish,p.radius,previewSize){if(p.photo.isNotBlank())GlassArt.photo(c,p,if(previewSize=="Small")168 else if(previewSize=="Wide")480 else 450,when(previewSize){"Small"->168;"Wide"->218;"Large"->450;else->300},1.5f)else null}; val ctrl=remember(time,p.type){if(p.type=="Music")Music.controller(c) else null}; val music=ctrl?.metadata;val art=remember(music){Music.art(ctrl)}; val height=when(previewSize){"Small"->112;"Wide"->145;"Large"->300;else->200};val targetWidth=when(previewSize){"Small"->112;"Wide"->320;"Large"->300;else->300};val align=when(p.alignment){"Center"->Alignment.CenterHorizontally;"Right"->Alignment.End;else->Alignment.Start}
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("live_preview_"+previewSize).height((height+32).dp).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xFF787878),Color(0xFF252525),Color(0xFFa8a8a8),Color(0xFF171717)))).padding(16.dp),contentAlignment=Alignment.Center){
         val width=minOf(maxWidth,targetWidth.dp)
         val scale=width.value / targetWidth

@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -189,7 +190,12 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
     }){Text("Save personal style")}
     if(key in names)Text("Choose another name.")
     names.forEach{k->
-        Row(Modifier.fillMaxWidth()){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+            val sample=remember(k,prefs.getString(k,null)){runCatching{
+                val style=PersonalStyle.apply(prefs.getString(k,"").orEmpty(),Preset())
+                GlassArt.background(112,72,1f,style).asImageBitmap()
+            }.getOrNull()}
+            if(sample!=null)Image(sample,null,Modifier.size(56.dp,36.dp).background(androidx.compose.ui.graphics.Color.Gray))
             TextButton(onClick={
                 val next=runCatching{PersonalStyle.apply(prefs.getString(k,"").orEmpty(),live)}.getOrNull()
                 if(next!=null){edit(next);message="Applied "+k}else message="Unable to load "+k

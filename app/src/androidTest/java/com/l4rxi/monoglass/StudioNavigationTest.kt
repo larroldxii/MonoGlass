@@ -543,12 +543,39 @@ class StudioNavigationTest {
         }
     }
 
+    @Test fun layerActionsAndFinishControls(){
+        val p=QuickStyles.apply(Preset(),"Pure OLED")
+        val half=GlassArt.background(180,100,1f,p.copy(finish=p.finish.copy(intensity=50)))
+        check(android.graphics.Color.alpha(half.getPixel(90,50)) in 126..129)
+        navigate("Create")
+        compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
+        compose.onNodeWithText("+ Add element").performScrollTo().performClick()
+        compose.onNodeWithText("Text").performScrollTo().performClick()
+        compose.onNodeWithText("Layers").performScrollTo().performClick()
+        waitForTag("layer_order_0")
+        compose.onNodeWithTag("layer_order_0",useUnmergedTree=true).performScrollTo().performTouchInput{
+            longClick(androidx.compose.ui.geometry.Offset(width*.33f,height*.5f))
+        }
+        waitForTag("layer_actions")
+        compose.onNode(hasText("Duplicate") and hasAnyAncestor(hasTestTag("layer_actions"))).performScrollTo().performClick()
+        waitForTag("layer_order_1")
+        compose.onNodeWithText("Background").performScrollTo().performClick()
+        compose.onNodeWithText("Style presets").performScrollTo().performClick()
+        compose.onNodeWithTag("preset_Frost").performScrollTo().performClick()
+        compose.onNodeWithTag("style_intensity").performScrollTo().assertExists()
+        compose.onNodeWithTag("adaptive_contrast").performScrollTo().performClick().assertIsSelected()
+    }
+
     @Test fun focusToolbarAndInspectorRestore(){
         navigate("Create")
         compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
         waitForTag("toggle_inspector")
         compose.onNodeWithTag("toggle_inspector").performScrollTo().performClick()
         waitForTag("floating_tools")
+        compose.onNodeWithTag("focus_tray").performScrollTo().performClick()
+        waitForTag("focus_inspector")
+        compose.onNodeWithTag("focus_tray").performScrollTo().performClick()
+        compose.onNodeWithTag("focus_inspector").assertDoesNotExist()
         compose.onNodeWithTag("move_toolbar").performScrollTo().performClick()
         compose.activityRule.scenario.recreate()
         waitForTag("floating_tools")

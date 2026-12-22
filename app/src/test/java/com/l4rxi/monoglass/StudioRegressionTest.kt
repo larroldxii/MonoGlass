@@ -5,6 +5,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun intensityContrastAndSnap(){
+        val p=QuickStyles.apply(Preset(),"Frost")
+        val tuned=p.copy(finish=p.finish.copy(intensity=22,contrast=true))
+        assertEquals(tuned.finish,Preset.parse(tuned.json()).finish)
+        assertEquals(tuned.finish,PersonalStyle.apply(PersonalStyle.encode(tuned),Preset()).finish)
+        assertTrue(BlackStyle.darkInk(tuned,240))
+        assertFalse(BlackStyle.darkInk(tuned,20))
+        assertTrue(BlackStyle.darkInk(p,20))
+        assertEquals(100,GlassFinish.parse(JSONObject()).intensity)
+        val boxes=listOf(.1f,.28f).map{CanvasLayer.create("Shape").copy(x=it,width=.1f,y=it,height=.1f)}
+        for(horizontal in listOf(false,true)){
+            assertEquals(.36f,CanvasGeometry.moveAxis(.357f,.1f,.2f,10,boxes,horizontal,.01f),.0001f)
+        }
+    }
+
     @Test fun stylePresetsPreserveDesignsAndRoundTrip(){
         assertEquals(8,QuickStyles.presets.distinct().size)
         for(design in StudioLibrary.designs){

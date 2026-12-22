@@ -12,8 +12,17 @@ internal object BlackStyle {
         val value=if(surface)gray.coerceAtMost(64) else gray.coerceAtLeast(160)
         return "#"+value.toString(16).padStart(2,'0').uppercase().repeat(3)
     }
-    fun display(p:Preset):Preset{
+    fun darkInk(p:Preset,wallpaperGray:Int):Boolean{
         val light=QuickStyles.light(p.glassStyle)
+        if(!p.finish.contrast)return light
+        val gray=when(p.glassStyle){"Silver"->200;"Frost"->238;"Graphite"->53;"Smoke"->24;else->0}
+        val opacity=if(p.glassStyle=="Clear")0 else p.opacity*p.finish.intensity/100
+        return (gray*opacity+wallpaperGray*(100-opacity))>=12500
+    }
+
+    fun display(p:Preset,context:android.content.Context?=null):Preset{
+        val background=if(p.finish.contrast && context!=null)wallpaperGray(context) else 36
+        val light=darkInk(p,background)
         fun ink(hex:String):String{
             if(!light)return tone(hex)
             val gray=tone(hex).substring(1,3).toInt(16)

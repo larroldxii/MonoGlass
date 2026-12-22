@@ -37,6 +37,17 @@ object CanvasGeometry {
             if(a>=end+delta)after=minOf(after,a)
         }
         if(after-before>=end-start)stops.add((before+after)/2-center)
+        // Extend a row or column with the same gap as its last two members.
+        val intervals=peers.filterNot{it.hidden}.map{
+            if(horizontal)it.x to it.x+it.width else it.y to it.y+it.height
+        }.sortedBy{it.first}
+        for((a,b) in intervals.zipWithNext()){
+            val gap=b.first-a.second
+            if(gap>0f){
+                stops.add(b.second+gap-start)
+                stops.add(a.first-gap-end)
+            }
+        }
         val nearest=stops.minByOrNull{kotlin.math.abs(it-delta)}
         val grid=((start+delta)*divisions).roundToInt()/divisions-start
         return when{

@@ -24,6 +24,8 @@
         <activity android:name=".StudioSettingsActivity" android:exported="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"/>
         <activity android:name=".WidgetEditorActivity" android:exported="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:taskAffinity="com.l4rxi.monoglass.widgetEditor" android:excludeFromRecents="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter></activity>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.designs" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths"/></provider>
+        <activity android:name=".WallpaperPreviewActivity" android:exported="false"
+            android:theme="@android:style/Theme.Wallpaper.NoTitleBar" android:excludeFromRecents="true"/>
         <activity android:name=".HomeAssistantActivity" android:exported="false"/>
         <receiver android:name=".QuietWidget" android:label="MonoGlass Quiet" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
