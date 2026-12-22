@@ -35,6 +35,18 @@ object GlassEffects {
             paint.style=Paint.Style.STROKE;paint.strokeWidth=max(1f,scale*2.5f)
             c.drawPath(clip,paint)
             paint.style=Paint.Style.FILL
+            // A second, inset glint follows the corners opposite the main reflection.
+            if(p.highlight>=30 && p.edgeGlow>0){
+                val inset=min(scale*2.2f,min(r.width(),r.height())*.08f)
+                val inside=RectF(r).apply{inset(inset,inset)}
+                paint.shader=LinearGradient(startX,startY,r.centerX()-x,r.centerY()-y,
+                    intArrayOf(t,Color.argb(a/3,255,255,255),t,hot,t),
+                    floatArrayOf(0f,.16f,.56f,.88f,1f),Shader.TileMode.CLAMP)
+                paint.style=Paint.Style.STROKE
+                paint.strokeWidth=max(1f,scale*.8f)
+                c.drawPath(p.finish.outline(inside,(radius-inset).coerceAtLeast(0f),scale),paint)
+                paint.style=Paint.Style.FILL
+            }
             // A broad, low-opacity reflection between the rim and the shaded interior.
             paint.shader=LinearGradient(startX,startY,r.centerX()-x,r.centerY()-y,
                 intArrayOf(t,Color.argb(a/5,255,255,255),t),floatArrayOf(.08f,.28f,.42f),Shader.TileMode.CLAMP)
@@ -43,8 +55,12 @@ object GlassEffects {
         }
         if(p.frost>0&&p.glassStyle!="Clear"){
             paint.shader=BitmapShader(grain,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
-            paint.alpha=p.frost*22/100
-            c.drawRect(r,paint);paint.shader=null;paint.alpha=255
+            paint.shader.setLocalMatrix(Matrix().apply{setScale(scale.coerceIn(.75f,1.6f),scale.coerceIn(.75f,1.6f))})
+            paint.alpha=p.frost*18/100
+            c.drawRect(r,paint)
+            paint.shader=RadialGradient(r.centerX(),r.top,max(1f,r.width()*.85f),
+                Color.argb(p.frost/4,255,255,255),Color.TRANSPARENT,Shader.TileMode.CLAMP)
+            paint.alpha=255;c.drawRect(r,paint);paint.shader=null
         }
         if(p.innerShade>0){
             val inset=min(r.width(),r.height())*.12f

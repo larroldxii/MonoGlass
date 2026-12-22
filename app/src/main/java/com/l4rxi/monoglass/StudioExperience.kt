@@ -196,7 +196,8 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
         "Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock",
         "Agenda","Screen time","Network","Music bars")) }
     var tick by remember { mutableIntStateOf(0) }
-    val motion=p.motionLayers() && !savingPower(context)
+    val playback=rememberPlayback(p,foreground)
+    val motion=p.animatedNow(playback) && !savingPower(context)
     val interval=if(motion)160L else if(WidgetHealth.media(p)||WidgetHealth.musicExpression(p))2000L else 15000L
     LaunchedEffect(foreground, live,interval) {
         if (foreground && (live || motion)) while (true) {
@@ -204,7 +205,8 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
             tick++
         }
     }
-    return remember(p, size, revision, foreground, tick) {
+    val display=if(p.smart.mode=="Dawn / dusk")SmartRules.effective(context,p) else p
+    return remember(display, size, revision, foreground, tick, playback) {
         val ratio = when (size) {
             "Wide" -> 2.2f
             "Small", "Large" -> 1f
@@ -212,7 +214,7 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
             else -> 1.5f
         }.coerceIn(.25f, 6f)
         val width = minOf(480, (700 * ratio).toInt())
-        CanvasArt.render(context, StudioParts.forWidth(p,when(size){"Wide"->maxOf(440,p.wideAt);"Custom"->p.canvasWidth;else->if(p.wideAt>0)minOf(300,p.wideAt-1)else 300}), width, (width / ratio).toInt().coerceIn(80,700), width / 370f,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L)
+        CanvasArt.render(context, StudioParts.forWidth(display,when(size){"Wide"->maxOf(440,p.wideAt);"Custom"->p.canvasWidth;else->if(p.wideAt>0)minOf(300,p.wideAt-1)else 300}), width, (width / ratio).toInt().coerceIn(80,700), width / 370f,playback=playback,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L)
     }
 }
 

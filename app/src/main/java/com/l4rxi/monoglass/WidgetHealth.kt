@@ -31,9 +31,9 @@ internal object WidgetHealth {
     }
     fun onMediaChange(root:Preset,visible:Preset)=
         (root.kit.mode=="Playing" && root.kit.pages.isNotEmpty()) || media(visible) || musicExpression(visible)
-    fun needsProgress(p:Preset)=p.type=="Music" && p.showProgress || musicExpression(p) ||
-        p.type=="Custom" && p.layers.any{!it.hidden && it.meter.isBlank() &&
-            (it.kind=="Progress" || it.kind=="Ring" && it.option=="Music")}
+    fun needsProgress(p:Preset,expanded:Boolean?=null)=p.type=="Music" && p.showProgress || musicExpression(p) ||
+        p.type=="Custom" && p.layers.any{!it.hidden && (expanded==null || WidgetInteraction.active(it,expanded)) && it.meter.isBlank() &&
+            (it.kind=="Progress" || it.kind=="Ring" && it.option=="Music" || p.kit.flipCover && expanded!=false && it.kind=="Album art" && it.action=="Toggle details")}
     fun refreshBatteryIfNeeded(c:Context){
         val store=Store(c)
         val now=System.currentTimeMillis()
@@ -46,7 +46,7 @@ internal object WidgetHealth {
     fun mediaLayer(l:CanvasLayer)=!l.hidden && (l.accent || l.option=="Live capsule" ||
         l.action in PlayerTools.modes || l.action in setOf("Previous","Next","Play / pause","Back 10s","Forward 10s") || l.kind in mediaKinds || l.kind=="Progress" && l.meter.isBlank() || l.kind=="Ring" && l.option=="Music" && l.meter.isBlank())
     private val mediaKinds=setOf("Artist","Album art","Track title","Music bars","Play / pause")
-    fun media(p:Preset)=p.smart.mode=="Playing music" || p.type=="Music" || p.smart.mode=="Album artwork" || p.layers.any(::mediaLayer)
+    fun media(p:Preset)=p.kit.albumGlow || p.smart.mode=="Playing music" || p.type=="Music" || p.smart.mode=="Album artwork" || p.layers.any(::mediaLayer)
     // Recreate the launcher views and their PendingIntents without replacing the binding
     // or resetting the active page, expanded controls, or checklist values.
     fun repair(c:Context,id:Int):Boolean{

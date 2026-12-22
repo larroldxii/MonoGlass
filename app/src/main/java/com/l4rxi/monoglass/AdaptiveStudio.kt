@@ -70,8 +70,15 @@ object StudioThumbnails{
                     rendering.withPermit {
                         runCatching{
                             val p=item.build()
-                            val wide=if(p.wideAt>0)format=="Unfolded" else item.wide
-                            get(context.applicationContext,item.title+"|"+wide,StudioParts.forWidth(p,if(wide)440 else 240),wide)
+                            val sizes=when{
+                                p.wideAt<=0->listOf(item.wide)
+                                format=="Both"->listOf(false,true)
+                                else->listOf(format=="Unfolded")
+                            }
+                            for(wide in sizes){
+                                val key=item.title+"|"+wide
+                                if(cache.get(key)==null)get(context.applicationContext,key,StudioParts.forWidth(p,if(wide)440 else 240),wide)
+                            }
                         }
                     }
                     kotlinx.coroutines.yield()

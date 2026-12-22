@@ -1124,6 +1124,57 @@ class StudioNavigationTest {
             compose.onNodeWithContentDescription(label,useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         }
     }
+    @Test fun playbackFramesAndArtworkActions(){
+        val ctx=compose.activity
+        val sleeve=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888)
+        sleeve.eraseColor(android.graphics.Color.RED)
+        android.graphics.Canvas(sleeve).drawRect(0f,0f,32f,32f,android.graphics.Paint().apply{color=android.graphics.Color.BLUE})
+        val metadata=android.media.MediaMetadata.Builder()
+            .putLong(android.media.MediaMetadata.METADATA_KEY_DURATION,180000L)
+            .putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART,sleeve).build()
+        val session=android.media.session.MediaSession(ctx,"MonoGlass test")
+        try{
+            session.setMetadata(metadata)
+            val controller=session.controller
+            val art=requireNotNull(Music.art(controller))
+            check(android.graphics.Color.red(PlaybackStyle.tint(art))>android.graphics.Color.blue(PlaybackStyle.tint(art)))
+            val play=android.media.session.PlaybackState.STATE_PLAYING
+            val pause=android.media.session.PlaybackState.STATE_PAUSED
+            val next=android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT
+            check(PlaybackStyle.supports("Next",next) && !PlaybackStyle.supports("Previous",next))
+            fun frame(state:Int)=PlaybackFrame(android.media.session.PlaybackState.Builder()
+                .setState(state,50000L,1f,0L).setActions(next).build(),metadata,art)
+            val base=Preset(type="Custom",glassStyle="Solid",opacity=100,radius=0,borderWidth=0,
+                kit=Kit(albumGlow=true),layers=listOf(CanvasLayer.create("Album art").copy(x=.2f,y=.2f,
+                    width=.6f,height=.6f,spin=true,mask="Circle")))
+            fun render(p:Preset,state:Int,time:Long)=CanvasArt.render(ctx,p,260,260,1f,
+                animationMs=time,playback=frame(state))
+            val label=CanvasLayer.create("Text").copy(value="{remaining}")
+            val resolved=Expressions.resolve(ctx,base.copy(layers=listOf(label)),frame(pause))
+            check(resolved.layers.single().value=="−2:10")
+            val paused=render(base,pause,0)
+            check(paused.sameAs(render(base,pause,3000)))
+            check(!paused.sameAs(render(base,play,3000)))
+            val color=paused.getPixel(10,10)
+            check(android.graphics.Color.red(color)>android.graphics.Color.blue(color))
+            check(render(base.copy(kit=Kit()),pause,0).getPixel(10,10)==android.graphics.Color.BLACK)
+            for(mode in listOf("Ribbon","Mirror")){
+                val bars=base.copy(layers=listOf(CanvasLayer.create("Music bars").copy(option=mode)))
+                check(!render(bars,play,0).sameAs(render(bars,play,400)))
+                check(render(bars,pause,0).sameAs(render(bars,pause,400)))
+            }
+        }finally{session.release()}
+        navigate("Gallery")
+        compose.onNodeWithTag("category_Hi-Fi").performScrollTo().performClick()
+        waitForTag("detail_Turntable")
+        compose.onNodeWithTag("detail_Turntable").performScrollTo().performClick()
+        waitForTag("template_detail")
+        compose.onNodeWithText("Use design").performClick()
+        compose.onNodeWithText("Content").performScrollTo().performClick()
+        compose.onNodeWithTag("album_glow").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("flip_artwork").performScrollTo().performClick().assertIsSelected()
+    }
+
     @Test fun templateDetailsAndMusicEditor(){
         navigate("Gallery")
         compose.onNodeWithTag("category_Hi-Fi").performScrollTo().performClick()

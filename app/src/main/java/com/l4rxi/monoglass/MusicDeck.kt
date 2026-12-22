@@ -69,7 +69,8 @@ internal object MusicDeck {
     if(preview)InteractivePreview(p,size,wide,0){preview=false}
     val active=foregroundPreview()
     val spin=p.layers.any{it.spin}
-    val motion=spin || p.layers.any{it.kind in listOf("Music bars","GIF") || it.kind=="Progress" && it.option=="Tape"}
+    val playback=rememberPlayback(p,active && !preview && !samples)
+    val motion=!savingPower(c) && if(samples)p.motionLayers() else p.animatedNow(playback)
     var ms by remember{mutableLongStateOf(0L)}
     LaunchedEffect(motion,active,preview){if(motion&&active&&!preview)while(true){ms=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
@@ -81,9 +82,11 @@ internal object MusicDeck {
                     Text(design.description)
                     Options(listOf("Square","Wide"),if(wide)"Wide" else "Square"){wide=it=="Wide"}
                     FilterChip(samples,{samples=!samples},{Text(if(samples)"Sample content" else "Device content")})
-                    val image=remember(p,wide,ms,samples){
-                        val projected=StudioParts.forWidth(if(samples)p else SmartRules.effective(c,p),if(wide)440 else 280)
-                        CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=ms,sample=samples)
+                    val projected=remember(p,wide,samples,playback){
+                        StudioParts.forWidth(if(samples)p else SmartRules.effective(c,p),if(wide)440 else 280)
+                    }
+                    val image=remember(projected,ms,samples,playback){
+                        CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=if(motion)ms else 0L,sample=samples,playback=if(samples)null else playback)
                     }
                     Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=520.dp),contentScale=ContentScale.Fit)
                     OutlinedButton(onClick={preview=true},modifier=Modifier.fillMaxWidth().testTag("try_template")){Text("Try on wallpaper")}

@@ -163,7 +163,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val animated=shown.motionLayers()
     val spectrum=remember{Spectrum()}
     val foreground=foregroundPreview()
-    val motion=animated && animate
+    val playback=rememberPlayback(shown,foreground && !fullPreview)
+    val motion=animate && shown.animatedNow(playback)
+    val rendered=remember(shown,playback,clock/120){
+        if(shown.smart.mode in listOf("Album artwork","Weather finish","Daily light","Dawn / dusk"))SmartRules.effective(context,shown)else shown
+    }
     val previewDelay=when{
         motion->125L
         live && (WidgetHealth.media(shown)||WidgetHealth.musicExpression(shown))->2000L
@@ -223,7 +227,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     LaunchedEffect(tab,selected){inspectorScroll.scrollTo(0)}
     val transition=remember{androidx.compose.animation.core.Animatable(1f)}
     LaunchedEffect(wide,details,previewSize){
-        transition.snapTo(.72f)
+        transition.snapTo(if(savingPower(context))1f else .84f)
         transition.animateTo(1f,androidx.compose.animation.core.tween(180))
     }
     val previewFrame=remember(source.id){java.util.concurrent.atomic.AtomicReference<android.graphics.Bitmap>()}
@@ -254,7 +258,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
         // The full-screen preview owns the frame clock while the dialog is visible.
         val frame=if(fullPreview)0 else clock
-        val (b,overflow)=remember(shown,frame,w,h,animate){val clipped=mutableSetOf<String>();CanvasArt.render(context,if(shown.smart.mode in listOf("Album artwork","Weather finish","Daily light"))SmartRules.effective(context,shown)else shown,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),overflow={clipped.add(it)}) to clipped}
+        val (b,overflow)=remember(rendered,frame,w,h,animate,playback){val clipped=mutableSetOf<String>();CanvasArt.render(context,rendered,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),playback=playback,overflow={clipped.add(it)}) to clipped}
         SideEffect{previewFrame.set(b)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(overflow.isNotEmpty())Text("Text cut off · "+shown.layers.filter{it.id in overflow}.joinToString { it.label },
@@ -578,7 +582,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(active.kind=="GIF"){OutlinedButton(onClick={assetTarget=active.id;gifPicker.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text("Import animated GIF")};Text("Animated editor preview only. Home screen displays the first frame.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
         if (active.kind=="Music bars") {
             Row(Modifier.horizontalScroll(rememberScrollState())) {
-                listOf("Bars","Wave","Dots","Steps").forEach { mode ->
+                PlaybackStyle.modes.forEach { mode ->
                     FilterChip(active.option.ifBlank { "Bars" } == mode,
                         { edit(active.copy(option=mode)) },label={ Text(mode) })
                 }
@@ -799,8 +803,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         OutlinedButton(onClick=onExport,modifier=Modifier.fillMaxWidth()){Text("Export layout JSON")}
         }
         if(WidgetHealth.media(p)){
-            Text("Music player")
-            Options(Kit.players,p.kit.player){checkpoint();changed(current.copy(kit=current.kit.copy(player=it)))}
+            PlayerAppearance(p){checkpoint();changed(it)}
             Text("Auto follows playback. A named player controls only that app.",fontSize=12.sp)
         }
         KitPanel(p){checkpoint();changed(it)}

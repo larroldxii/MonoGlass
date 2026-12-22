@@ -5,6 +5,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun artworkDetailsStayOptionalAndRoundTrip(){
+        val p=StudioLibrary.designs.first{it.title=="Turntable"}.build()
+        val panel=PlaybackStyle.flip(p,true)
+        assertTrue(panel.kit.flipCover)
+        assertEquals(p,PlaybackStyle.flip(panel,false))
+        val restored=Preset.parse(panel.copy(kit=panel.kit.copy(albumGlow=true)).json())
+        assertTrue(restored.kit.albumGlow)
+        for(width in listOf(220,460)){
+            val cover=StudioParts.forWidth(restored,width,false)
+            val details=StudioParts.forWidth(restored,width,true)
+            assertEquals(cover.layers.map{it.id},details.layers.map{it.id})
+            assertEquals(1,details.layers.count{it.option=="Track details"})
+            assertFalse(cover.layers.any{it.option=="Track details"})
+            assertEquals(cover.layers.filter{it.kind!="Album art"},details.layers.filter{it.kind!="Album art"})
+        }
+        val preexisting=panel.copy(kit=p.kit)
+        assertEquals(preexisting,PlaybackStyle.flip(preexisting,true))
+        assertFalse(StudioParts.forWidth(preexisting,440,true).layers.any{it.option=="Track details"})
+        assertEquals("Dawn / dusk",SmartRule.parse(SmartRule(mode="Dawn / dusk").json()).mode)
+        val onlyCover=panel.copy(layers=panel.layers.filter{it.kind=="Album art"})
+        assertFalse(WidgetHealth.needsProgress(onlyCover,false))
+        assertTrue(WidgetHealth.needsProgress(onlyCover,true))
+    }
+
     @Test fun intensityContrastAndSnap(){
         val p=QuickStyles.apply(Preset(),"Frost")
         val tuned=p.copy(finish=p.finish.copy(intensity=22,contrast=true))

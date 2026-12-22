@@ -172,12 +172,19 @@ class WidgetActions: BroadcastReceiver(){
                     ctrl.transportControls.seekTo(WidgetInteraction.seek(Music.position(ctrl,duration),duration,action=="seekForward"))
                 }else android.widget.Toast.makeText(c,"This player does not support seeking.",android.widget.Toast.LENGTH_SHORT).show()
             }
-            "previous"->ctrl.transportControls.skipToPrevious();"next"->ctrl.transportControls.skipToNext();"toggle"->if(ctrl.playbackState?.state==PlaybackState.STATE_PLAYING)ctrl.transportControls.pause() else ctrl.transportControls.play();else->Unit}}.onFailure{StudioDiagnostics.record(c,"Playback command failed",it)}};if(id>=0)runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Media action render failed",it)} }
+            "previous","next"->{
+                val kind=if(action=="previous")"Previous" else "Next"
+                if(!PlaybackStyle.supports(kind,ctrl.playbackState?.actions?:0L))
+                    android.widget.Toast.makeText(c,"$kind is unavailable in this player session.",android.widget.Toast.LENGTH_SHORT).show()
+                else if(action=="previous")ctrl.transportControls.skipToPrevious() else ctrl.transportControls.skipToNext()
+            }
+            "toggle"->if(ctrl.playbackState?.state==PlaybackState.STATE_PLAYING)ctrl.transportControls.pause() else ctrl.transportControls.play();else->Unit}}.onFailure{StudioDiagnostics.record(c,"Playback command failed",it)}};if(id>=0)runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Media action render failed",it)} }
     companion object{fun pending(c:Context,id:Int,action:String):PendingIntent {val i=Intent(c,WidgetActions::class.java).putExtra("action",action).putExtra("id",id).setData(android.net.Uri.parse("monoglass://widget/$id/$action"));return PendingIntent.getBroadcast(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}}
 }
 object Music {
     fun art(ctrl:MediaController?):android.graphics.Bitmap? { val m=ctrl?.metadata?:return null;val b=m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)?:return null;return WidgetImages.art(b) }
-    fun position(ctrl:MediaController?,duration:Long):Long { val state=ctrl?.playbackState?:return 0;val elapsed=if(state.state==PlaybackState.STATE_PLAYING&&state.lastPositionUpdateTime>0)(android.os.SystemClock.elapsedRealtime()-state.lastPositionUpdateTime).coerceAtLeast(0) else 0L;return (state.position+(elapsed*state.playbackSpeed).toLong()).coerceIn(0L,duration.coerceAtLeast(0L)) }
+    fun position(ctrl:MediaController?,duration:Long)=positionAt(ctrl?.playbackState,duration)
+    fun positionAt(state:PlaybackState?,duration:Long):Long { if(state==null)return 0;val elapsed=if(state.state==PlaybackState.STATE_PLAYING&&state.lastPositionUpdateTime>0)(android.os.SystemClock.elapsedRealtime()-state.lastPositionUpdateTime).coerceAtLeast(0) else 0L;return (state.position+(elapsed*state.playbackSpeed).toLong()).coerceIn(0L,duration.coerceAtLeast(0L)) }
     fun format(ms:Long):String {val sec=ms/1000;return java.lang.String.format(java.util.Locale.ROOT,"%d:%02d",sec/60,sec%60)}
     fun manager(c:Context)=requireNotNull(c.getSystemService(MediaSessionManager::class.java)); fun sessions(c:Context):List<MediaController> = runCatching{manager(c).getActiveSessions(ComponentName(c,MusicListener::class.java))}.getOrDefault(emptyList());fun controller(c:Context,player:String="Auto"):MediaController? {
         val list=sessions(c)
@@ -215,17 +222,23 @@ class MusicListener: NotificationListenerService(){
             if(power?.isInteractive==true && !power.isPowerSaveMode){
                 val store=Store(c)
                 val playing=mutableMapOf<String,Boolean>()
+                var concealedProgress=false
                 GlassWidget.ids(c).forEach{id->
                     val root=store.widget(id)?:return@forEach
                     runCatching{
                         val design=StackEngine.resolve(c,id,root).design
                         val p=if(design.smart.mode in SmartRule.switches)SmartRules.effective(c,design) else design
-                        if(WidgetHealth.needsProgress(p) && playing.getOrPut(p.kit.player){
+                        val expanded=p.type=="Custom" && StackEngine.expanded(c,id,p)
+                        if(!WidgetHealth.needsProgress(p,expanded)){
+                            if(WidgetHealth.needsProgress(p))concealedProgress=true
+                            return@runCatching
+                        }
+                        if(playing.getOrPut(p.kit.player){
                             Music.controller(c,p.kit.player)?.playbackState?.state==PlaybackState.STATE_PLAYING
                         })GlassWidget.render(c,id)
                     }.onFailure{StudioDiagnostics.record(c,"Progress update failed",it)}
                 }
-                if (playing.isEmpty() || controllers.none { it.playbackState?.state == PlaybackState.STATE_PLAYING }) return
+                if ((playing.isEmpty() && !concealedProgress) || controllers.none { it.playbackState?.state == PlaybackState.STATE_PLAYING }) return
                 if (playing.values.none { it }) { handler.postDelayed(this,60000); return }
             }else{
                 if(controllers.any{it.playbackState?.state==PlaybackState.STATE_PLAYING})handler.postDelayed(this,60000)
@@ -265,7 +278,7 @@ internal object WidgetImages {
             covers.addFirst(found)
             return found.image
         }
-        val scale=144f/maxOf(b.width,b.height)
+        val scale=minOf(1f,144f/maxOf(b.width,b.height))
         val image=android.graphics.Bitmap.createScaledBitmap(b,(b.width*scale).toInt().coerceIn(1,144),(b.height*scale).toInt().coerceIn(1,144),true)
         if(covers.size>=4)covers.removeLast()
         covers.addFirst(Cover(b,image))

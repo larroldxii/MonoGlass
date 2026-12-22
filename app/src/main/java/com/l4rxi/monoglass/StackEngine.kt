@@ -6,9 +6,9 @@ import android.widget.RemoteViews
 import org.json.*
 
 data class Kit(val pages:List<String> = emptyList(),val mode:String="Tap",val minutes:Int=30,val indicator:String="Dots",
-    val vars:String="",val ink:String="#B0DFFF",val face:String="Sans",val player:String="Auto"){
+    val vars:String="",val ink:String="#B0DFFF",val face:String="Sans",val player:String="Auto",val albumGlow:Boolean=false,val flipCover:Boolean=false){
     fun json()=JSONObject().put("pages",JSONArray(pages)).put("mode",mode).put("minutes",minutes)
-        .put("indicator",indicator).put("vars",vars).put("ink",ink).put("face",face).put("player",player)
+        .put("indicator",indicator).put("vars",vars).put("ink",ink).put("face",face).put("player",player).put("albumGlow",albumGlow).put("flipCover",flipCover)
     companion object{
         val players=listOf("Auto","Plexamp","Spotify")
         val modes=listOf("Tap","Interval","Daily modes","Day / night","Playing","Low battery")
@@ -21,7 +21,7 @@ data class Kit(val pages:List<String> = emptyList(),val mode:String="Tap",val mi
                 o.optString("mode").takeIf{it in modes}?:"Tap",o.optInt("minutes",30).coerceIn(15,1440),
                 o.optString("indicator").takeIf{it in indicators}?:"Dots",o.optString("vars").take(480),
                 o.optString("ink").takeIf{it.matches(Regex("#[a-fA-F0-9]{6}"))}?:"#B0DFFF",
-                o.optString("face").takeIf{it in fonts}?:"Sans",o.optString("player").takeIf{it in players}?:"Auto")
+                o.optString("face").takeIf{it in fonts}?:"Sans",o.optString("player").takeIf{it in players}?:"Auto",o.optBoolean("albumGlow"),o.optBoolean("flipCover"))
         }
     }
 }

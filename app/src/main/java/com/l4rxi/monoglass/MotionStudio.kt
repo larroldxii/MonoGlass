@@ -14,7 +14,7 @@ internal fun Preset.habitProgress():Float {
     return tasks.count(UtilityElements::checked).toFloat()/tasks.size.coerceAtLeast(1)
 }
 internal fun Preset.motionLayers()=layers.any { !it.hidden &&
-    (it.kind=="GIF" || it.kind=="Music bars" || it.kind=="Album art" && it.spin || it.option=="Charging bar") }
+    (it.kind=="GIF" || it.kind=="Music bars" || it.kind=="Album art" && (it.spin || it.option=="Track details") || it.kind=="Progress" && it.option=="Tape" || it.option=="Charging bar") }
 
 internal fun savingPower(c:Context)=c.getSharedPreferences("studio_power",0).getBoolean("save",false)
 

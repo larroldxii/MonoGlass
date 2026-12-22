@@ -167,19 +167,26 @@ object CanvasArt {
         c.save();c.clipPath(path);if(angle!=0f)c.rotate(angle,r.centerX(),r.centerY());c.drawBitmap(b,null,RectF(x-dw/2,y-dh/2,x+dw/2,y+dh/2),p);c.restore()
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
-    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,overflow:((String)->Unit)?=null):Bitmap {
-        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p) else p),ctx)
-        val bitmap=if(nativeClock)WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
-            else GlassArt.background(w,h,scale,p)
+    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,playback:PlaybackFrame?=null,overflow:((String)->Unit)?=null):Bitmap {
+        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p) else p,playback),ctx)
+        val bitmap=WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
         val c=Canvas(bitmap)
-        if(p.layout.alpha<100)c.saveLayerAlpha(0f,0f,w.toFloat(),h.toFloat(),p.layout.alpha*255/100)
-        val ctrl=if(!sample && p.layers.any(WidgetHealth::mediaLayer))Music.controller(ctx,p.kit.player) else null
-        val meta=ctrl?.metadata;val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
+        val ctrl=if(!sample && playback==null && (p.kit.albumGlow || p.layers.any(WidgetHealth::mediaLayer)))Music.controller(ctx,p.kit.player) else null
+        val state=playback?.state?:ctrl?.playbackState
+        val playing=sample || state?.state==PlaybackState.STATE_PLAYING
+        val meta=playback?.metadata?:ctrl?.metadata
+        val duration=if(sample)240000L else meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
+        val position=if(sample)102000L else Music.positionAt(state,duration)
         val now=if(sample)java.util.Calendar.getInstance().apply{
             set(java.util.Calendar.HOUR_OF_DAY,10);set(java.util.Calendar.MINUTE,8)
         }.time else java.util.Date()
-        val art=if(p.layers.none{!it.hidden && it.kind=="Album art"})null else if(sample)GallerySamples.sleeve(p.name) else Music.art(ctrl);val musicFraction=if(sample).425f else if(duration>0)(Music.position(ctrl,duration).toFloat()/duration).coerceIn(0f,1f)else null
+        val art=if(!p.kit.albumGlow && p.layers.none{!it.hidden && it.kind=="Album art"})null else if(sample)GallerySamples.sleeve(p.name) else playback?.art?:Music.art(ctrl)
+        if(p.kit.albumGlow && art!=null)PlaybackStyle.glow(c,art)
+        if(p.layout.alpha<100)c.saveLayerAlpha(0f,0f,w.toFloat(),h.toFloat(),p.layout.alpha*255/100)
+        val musicFraction=if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f)else null
+        val flipped=p.layers.filter{!it.hidden && it.kind=="Album art" && it.spin && it.option=="Track details"}
         p.layers.filterNot{it.hidden}.forEach{layer->
+            if(flipped.any{PlaybackStyle.spindle(it,layer)})return@forEach
             val l=p.layout.typography(layer)
             val r=p.layout.box(l,w.toFloat(),h.toFloat())
             if(l.kind in listOf("Icon","App shortcut","Previous","Next","Play / pause","Settings shortcut") && p.layout.icons!=100){
@@ -208,8 +215,23 @@ object CanvasArt {
                 }
                 "Photo"->{val b=if(sample)GallerySamples.art(p.name.hashCode()+p.layers.indexOf(layer)) else if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(b!=null)image(c,r,l,scale,PhotoSoftener.apply(b,l.blur),fit=p.layout.fit)else text(ctx,c,r,l,scale,"Photo")}
                 "Album art"->{
-                    val angle=if(l.spin&&!nativeClock)(animationMs%12000)*.03f else 0f
-                    if(l.option=="CD"){
+                    val angle=if(l.spin&&!nativeClock && playing)(animationMs%12000)*.03f else 0f
+                    if(l.option=="Track details"){
+                        val width=r.width()
+                        val height=r.height()
+                        val fraction=musicFraction?:0f
+                        val time=if(duration>0)Music.format(position)+" / "+Music.format(duration) else if(playing)"Live" else "–:––"
+                        text(ctx,c,RectF(r.left,r.top+height*.56f,r.right,r.top+height*.84f),
+                            l.copy(align="Center",font="Mono",size=13),scale,time)
+                        PlaybackStyle.waveform(c,RectF(r.left,r.top+height*.08f,r.right,r.top+height*.42f),
+                            paint,"Mirror",if(playing)(animationMs%1508000L)/240f else 0f,spectrum)
+                        if(p.layers.none{!it.hidden && it.kind=="Progress" && it.meter.isBlank()}){
+                            paint.alpha=l.opacity*70/100
+                            c.drawRoundRect(r.left,r.top+height*.86f,r.right,r.top+height*.91f,scale,scale,paint)
+                            paint.color=tint(l)
+                            c.drawRoundRect(r.left,r.top+height*.86f,r.left+width*fraction,r.top+height*.91f,scale,scale,paint)
+                        }
+                    }else if(l.option=="CD"){
                         Contour.disc(c,r,l.opacity)
                         val d=min(r.width(),r.height())*.40f
                         if(art!=null)image(c,RectF(r.centerX()-d,r.centerY()-d,r.centerX()+d,r.centerY()+d),l.copy(mask="Circle",opacity=l.opacity/2),scale,art,angle=angle)
@@ -240,7 +262,9 @@ object CanvasArt {
                     if(b!=null){val side=min(iconRect.width(),iconRect.height());image(c,RectF(iconRect.centerX()-side/2,iconRect.centerY()-side/2,iconRect.centerX()+side/2,iconRect.centerY()+side/2),l,scale,b,l.iconTint||l.glyph.isNotBlank())}else text(ctx,c,r,l,scale,if(l.kind=="Icon")"Icon" else "App")
                 }
                 "GIF"->{val frame=AnimatedAssets.frame(ctx,l.gifFile,if(nativeClock)0 else animationMs);if(frame!=null)image(c,r,l,scale,frame)else text(ctx,c,r,l,scale,"Choose GIF")}
-                "Music bars"->{val playing=sample || ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING;val bars=if (l.option=="Wave") 32 else 16;val step=r.width()/bars
+                "Music bars"->if(l.option=="Ribbon" || l.option=="Mirror"){
+                    PlaybackStyle.waveform(c,r,paint,l.option,if(playing&&!nativeClock)(animationMs%1508000L)/240f else 0f,spectrum)
+                }else{val bars=if (l.option=="Wave") 32 else 16;val step=r.width()/bars
                     for(i in 0 until bars){val phase=if(playing&&!nativeClock)animationMs/180.0 else 0.0;val h=r.height()*(.12f+.80f*(spectrum?.get(i*32/bars)?:kotlin.math.abs(kotlin.math.sin(i*(if(l.option=="Wave") .23 else 1.71)+phase)).toFloat()));val bar=RectF(r.left+i*step+step*.14f,r.centerY()-h/2,r.left+(i+1)*step-step*.14f,r.centerY()+h/2);when(l.option) {
                             "Dots" -> c.drawCircle(bar.centerX(),bar.top,step*.28f,paint)
                             "Steps" -> {
@@ -254,7 +278,7 @@ object CanvasArt {
                         }}
                 }
                 "Progress"->{val part=l.meter.toFloatOrNull()?:musicFraction?:0f
-                    if(l.option=="Tape")BlackDetails.tape(c,r,l,part,if(nativeClock)0f else (animationMs%3600L)/10f)
+                    if(l.option=="Tape")BlackDetails.tape(c,r,l,part,if(nativeClock||!playing)0f else (animationMs%3600L)/10f)
                     else if(l.option=="Dots")BlackDetails.dots(c,r,l,part,tint(l))
                     else {
                     val half=min(r.height()/2,l.stroke*scale/2).coerceAtLeast(.5f);val bar=RectF(r.left,r.centerY()-half,r.right,r.centerY()+half)
@@ -369,10 +393,10 @@ object CanvasArt {
                         c.drawRoundRect(track,radius,radius,paint)
                     }
                 }
-                "Track title"->text(ctx,c,r,l,scale,if(sample)"Still Water" else meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing")
-                "Artist"->text(ctx,c,r,l,scale,if(sample)"North Shore" else meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:if(l.option=="Record")"—" else "Artist")
+                "Track title"->text(ctx,c,r,l,scale,if(sample)"Still Water" else meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?:"Nothing playing")
+                "Artist"->text(ctx,c,r,l,scale,if(sample)"North Shore" else meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?:meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?:if(l.option=="Record")"—" else "Artist")
                 "Previous","Play / pause","Next"->{
-                    val playing=sample || ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING
+                    val l=if(PlaybackStyle.supports(l.kind,state?.actions?:0L))l else l.copy(opacity=l.opacity*38/100)
                     if(l.option=="Transport")BlackDetails.transport(c,r,l,playing,tint(l))
                     else text(ctx,c,r,l,scale,when(l.kind){"Previous"->"|◀";"Next"->"▶|";else->if(playing)"Ⅱ" else "▶"})
                 }
