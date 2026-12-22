@@ -12,13 +12,17 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-object StudioArchive {
+internal object StudioArchive {
     private const val LIMIT=128L*1024*1024
     private val safeName=Regex("[a-f0-9-]{1,80}\\.(jpg|png|font|gif)")
-    data class Restored(val presets:List<Preset>,val theme:String?,val styles:Map<String,String> = emptyMap(), val drafts:List<WidgetDraft> = emptyList()){
+    data class Restored(val presets:List<Preset>,val theme:String?,val styles:Map<String,String> = emptyMap(), val drafts:List<WidgetDraft> = emptyList(),val setup:SetupPack?=null){
         fun install(c:Context):Int{
             drafts.sortedBy { it.updatedAt }.forEach { Store(c).saveDraft(it) }
             if(presets.isNotEmpty())Store(c).merge(presets)
+            setup?.let{
+                val data=it.json(presets).put("designs",JSONArray(presets.map{p->p.json()}))
+                c.getSharedPreferences("mockups",0).edit().putString("Imported "+presets.first().id.take(8),data.toString()).apply()
+            }
             val prefs=c.getSharedPreferences("personal_styles_v1",0)
             val existing=mutableMapOf<String,Any?>().apply{putAll(prefs.all)}
             val editor=prefs.edit()
@@ -52,7 +56,7 @@ object StudioArchive {
         val installed=GlassWidget.ids(c).asSequence().mapNotNull{store.widget(it)}.toList()
         return saved+installed.filter{p->saved.none{it.json().toString()==p.json().toString()}}.map{it.copy(id=UUID.randomUUID().toString(),name=(it.name+" (installed)").take(80))}
     }
-    fun write(c:Context,out:OutputStream,presets:List<Preset>,theme:String?=null,previews:Boolean=false){
+    fun write(c:Context,out:OutputStream,presets:List<Preset>,theme:String?=null,previews:Boolean=false,setup:SetupPack?=null){
         val styles=JSONObject()
         if(theme!=null && !previews){
             c.getSharedPreferences("personal_styles_v1",0).all.forEach{(key,value)->
@@ -65,6 +69,7 @@ object StudioArchive {
         val files=entries.flatMap{assets(it)}.distinct().map{File(c.filesDir,it)}.filter{it.isFile}
         require(files.size<=1000&&files.sumOf{it.length()}<=LIMIT){"Backup exceeds 128 MB"}
         val header=JSONObject().put("format","MonoGlass").put("version",1).put("presets",JSONArray(presets.map{it.json()}))
+        if(setup!=null)header.put("setup",setup.json(presets))
         if (drafts.isNotEmpty()) header.put("drafts",JSONArray(drafts.map { it.json() }))
         if(theme!=null)header.put("theme",theme)
         if(styles.length()>0)header.put("personalStyles",styles)
@@ -89,7 +94,11 @@ object StudioArchive {
                 }
                 val wallpaper=presets.asSequence().flatMap{it.layers.asSequence()}
                     .firstOrNull{it.label=="Wallpaper" && it.photo.endsWith(".jpg")}?.photo
-                files.find{it.name==wallpaper && it.length()<=15L*1024*1024}?.let{extra("wallpaper.jpg",it.readBytes())}
+                if(setup!=null){
+                    val bytes=ByteArrayOutputStream()
+                    StudioPaper.bitmap(setup.paper,1080,2160).compress(android.graphics.Bitmap.CompressFormat.JPEG,98,bytes)
+                    extra("wallpaper.jpg",bytes.toByteArray())
+                }else files.find{it.name==wallpaper && it.length()<=15L*1024*1024}?.let{extra("wallpaper.jpg",it.readBytes())}
                 presets.forEachIndexed{index,p->
                     if(p.type=="Custom" && left>0){
                         val preview=p.copy(layers=p.layers.map{l->
@@ -108,9 +117,9 @@ object StudioArchive {
             files.forEach{f->zip.putNextEntry(ZipEntry("assets/"+f.name));f.inputStream().use{it.copyTo(zip)};zip.closeEntry()}
         }
     }
-    fun write(c:Context,uri:Uri,presets:List<Preset>,theme:String?=null,previews:Boolean=false){
+    fun write(c:Context,uri:Uri,presets:List<Preset>,theme:String?=null,previews:Boolean=false,setup:SetupPack?=null){
         val out=c.contentResolver.openOutputStream(uri,"wt")?:error("Cannot open destination")
-        out.use{write(c,it,presets,theme,previews)}
+        out.use{write(c,it,presets,theme,previews,setup)}
     }
     data class Selection(val indices: Set<Int>, val settings: Boolean, val manifest: String)
     data class Preview(val entries: List<Preset>, val savedCount: Int, val files: Set<String>,
@@ -183,8 +192,10 @@ object StudioArchive {
             val savedIds = ids.filterKeys { key -> selected.any { it.id == key } }
             fun restore(p: Preset) = p.copy(id=ids.getValue(p.id),kit=p.kit.copy(pages=p.kit.pages.mapNotNull{savedIds[it]}),smart=p.smart.remap(savedIds),photo=asset(p.photo),layers=p.layers.map{l->l.copy(componentId=savedIds[l.componentId].orEmpty(),photo=asset(l.photo),fontFile=asset(l.fontFile),iconFile=asset(l.iconFile),gifFile=asset(l.gifFile),photos=l.photos.mapNotNull{remap[it]})})
             val settings = selection?.settings != false
-            return Restored(selected.map(::restore), theme.takeIf { settings },
-                if (settings) styles else emptyMap(), selectedDrafts.map { it.copy(preset=restore(it.preset)) })
+            val restored=selected.map(::restore)
+            val setup=if(selected.size==saved.size)header.optJSONObject("setup")?.let{SetupPack.read(it,restored)} else null
+            return Restored(restored, theme.takeIf { settings },
+                if (settings) styles else emptyMap(), selectedDrafts.map { it.copy(preset=restore(it.preset)) },setup)
         }catch(e:Exception){moved.forEach{it.delete()};throw e}finally{temp.deleteRecursively()}
     }
 }

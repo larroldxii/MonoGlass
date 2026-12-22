@@ -25,7 +25,7 @@ object AppUpdater {
     data class Release(val tag:String,val code:Long,val notes:String,val url:String,val size:Long,val digest:String?)
     fun parse(json:JSONObject):Release {
         val tag=json.getString("tag_name")
-        require(tag.matches(Regex("v0\\.[1234]\\.[0-9]{1,9}"))){"Unsupported release version"}
+        require(tag.matches(Regex("v[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,9}"))){"Unsupported release version"}
         require(!json.optBoolean("draft")&&!json.optBoolean("prerelease"))
         val assets=json.getJSONArray("assets")
         require((0 until assets.length()).any{assets.getJSONObject(it).optString("name")=="signing-certificate-sha256.txt"}){"Latest release is not permanently signed"}
@@ -34,12 +34,15 @@ object AppUpdater {
         require(url==DOWNLOAD+tag+"/MonoGlass.apk"){"Unexpected download location"}
         val size=asset.getLong("size");require(size in 1..MAX){"Invalid APK size"}
         val digest=asset.optString("digest").takeIf{it.matches(Regex("sha256:[a-fA-F0-9]{64}"))}?.substringAfter(':')?.lowercase()
-        val build=tag.substringAfterLast('.').toLong()+when {
+        val declared=Regex("""(?m)^Android build ([1-9][0-9]{0,8})[.]""").find(json.optString("body"))?.groupValues?.get(1)?.toLong()
+        val build=declared ?: (tag.substringAfterLast('.').toLong()+when {
+            tag.startsWith("v0.5.") -> 190L
             tag.startsWith("v0.4.") -> 189L
             tag.startsWith("v0.3.") -> 188L
             tag.startsWith("v0.2.") -> 182L
-            else -> 0L
-        }
+            tag.startsWith("v0.1.") -> 0L
+            else -> error("Missing Android build number")
+        })
         return Release(tag,build,json.optString("body").take(12000),url,size,digest)
     }
     private fun allowed(url:URL)=url.protocol=="https"&&url.userInfo==null&&(url.port==-1||url.port==443)&&url.host.lowercase() in setOf("api.github.com","github.com","release-assets.githubusercontent.com","objects.githubusercontent.com","github-releases.githubusercontent.com")
@@ -55,6 +58,27 @@ object AppUpdater {
             }else{if(status!=200){c.disconnect();error("GitHub returned HTTP "+status)};return c}
         }
         error("Too many redirects")
+    }
+    suspend fun history():List<Pair<String,String>> = withContext(Dispatchers.IO){
+        val c=connect(API.substringBeforeLast("/")+"?per_page=10")
+        try{
+            val data=java.io.ByteArrayOutputStream()
+            c.inputStream.use{input->
+                val buffer=ByteArray(8192)
+                while(true){
+                    val n=input.read(buffer)
+                    if(n<0)break
+                    require(data.size()+n<=2*1024*1024)
+                    data.write(buffer,0,n)
+                }
+            }
+            val array=org.json.JSONArray(data.toString("UTF-8"))
+            (0 until array.length()).mapNotNull{i->
+                val entry=array.getJSONObject(i)
+                if(entry.optBoolean("draft") || entry.optBoolean("prerelease"))null
+                else entry.getString("tag_name") to entry.optString("body").take(6000)
+            }
+        }finally{c.disconnect()}
     }
     suspend fun check():Release=withContext(Dispatchers.IO){
         val c=connect(API)

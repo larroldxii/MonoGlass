@@ -40,6 +40,7 @@ import java.io.File
     Options(Kit.modes,k.mode){update(k.copy(mode=it))}
     if(k.mode=="Interval")Options(listOf("15","30","60","120","240"),k.minutes.toString()){update(k.copy(minutes=it.toInt()))}
     Text(when(k.mode){
+        "Daily modes"->"Pages 1–4 start at 06:00, 09:00, 17:00 and 22:00 for morning, work, evening and bedtime. Android may delay refreshes."
         "Interval"->"Minutes per page. Android can delay refreshes."
         "Day / night"->"Page two from 6 PM to 7 AM."
         "Low battery"->"Page two at 20% battery or below."

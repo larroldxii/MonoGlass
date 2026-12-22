@@ -92,6 +92,7 @@ internal fun libraryResults(saved: List<Preset>, folder: String?, query: String,
             TextButton(onClick={ chosen = if (chosen == all) emptySet() else all }) {
                 Text(if (chosen == all) "Clear selection" else "Select all")
             }
+            if(remember(preview){runCatching{org.json.JSONObject(preview.manifest).has("setup")}.getOrDefault(false)})Text("Select all designs to restore the home screen mockup in Library.")
             if (hasSettings) Choice("Theme and ${preview.styleCount} personal styles",settings) { settings = it }
             preview.entries.forEachIndexed { index,p ->
                 val kind = if (index < preview.savedCount) p.type else "Draft"

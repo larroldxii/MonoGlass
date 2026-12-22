@@ -98,9 +98,28 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         OutlinedButton(onClick={
             copied=PersonalStyle.encode(live)
+            val layers=live.layers.map{
+                it.copy(value=if(it.kind=="Shape" && it.shapeStyle=="Custom")it.value else "",photo="",photos=emptyList(),iconFile="",app="",url="",gifFile="",latitude="",longitude="",condition="",meter="",label="",action="None")
+            }
+            transfer.edit().putString("layerStyles",Preset(type="Custom",layers=layers).json().toString()).apply()
             transfer.edit().putString("look",copied).apply()
             feedback="Style copied on this device"
         },modifier=Modifier.testTag("copy_look")){Text("Copy style")}
+        OutlinedButton(enabled=copied!=null && transfer.contains("layerStyles"),onClick={
+            val source=Preset.parse(JSONObject(transfer.getString("layerStyles","{}")!!)).layers.groupBy{it.kind}
+            val index=mutableMapOf<String,Int>()
+            val base=PersonalStyle.apply(copied.orEmpty(),live)
+            edit(base.copy(layers=base.layers.map{target->
+                val n=index.getOrDefault(target.kind,0)
+                index[target.kind]=n+1
+                val style=source[target.kind]?.getOrNull(n)
+                if(style==null)target else CanvasGeometry.pasteStyle(target,style).copy(
+                    value=if(target.kind=="Shape" && style.shapeStyle=="Custom")style.value else target.value,
+                    glowInk=style.glowInk,shadowX=style.shadowX,
+                    option=if(target.kind=="Text")style.option else target.option)
+            }))
+            feedback="Widget and matching layer styles applied"
+        }){Text("Paste with layers")}
         OutlinedButton(enabled=copied!=null,onClick={
             val styled=runCatching{PersonalStyle.apply(copied.orEmpty(),live)}.getOrNull()
             if(styled!=null){edit(styled);feedback="Applied style to both layouts"}else feedback="Copy a style again"

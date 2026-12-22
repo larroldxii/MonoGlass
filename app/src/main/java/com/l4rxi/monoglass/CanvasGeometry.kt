@@ -64,6 +64,7 @@ object CanvasGeometry {
         return l.copy(x=x,y=y,width=r-x,height=b-y).fitted()
     }
     fun pasteStyle(target:CanvasLayer,source:CanvasLayer)=target.copy(
+        value=if(target.kind=="Shape" && source.shapeStyle=="Custom")source.value else target.value,
         lineHeight=source.lineHeight,tracking=source.tracking,color=source.color,opacity=source.opacity,size=source.size,radius=source.radius,align=source.align,font=source.font,
         blur=source.blur,weight=source.weight,fillAngle=source.fillAngle,shadowY=source.shadowY,bold=source.bold,fontFile=source.fontFile,accent=source.accent,stroke=source.stroke,shadow=source.shadow,
         progressStyle=source.progressStyle,shapeStyle=source.shapeStyle,mask=source.mask,fillEnd=source.fillEnd,

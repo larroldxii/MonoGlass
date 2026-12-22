@@ -44,6 +44,13 @@ internal object PremiumGallery {
         StudioLibrary.Design(name,info,group,true){
             val base=Preset(type="Custom",folder=group,name=name,wideAt=360,layers=Panel(group,split).apply(build).layers)
             when(group){
+                "Plexamp","Spotify" -> BlackSeries.finish(base,"OLED").copy(kit=Kit(player=group),smart=SmartRule(mode="Album artwork"))
+                "Atelier" -> BlackSeries.finish(base,"Rim").copy(finish=GlassFinish(material="Brushed aluminum",bevel=66))
+                "Ma" -> BlackSeries.finish(base,"OLED").copy(layers=base.layers.map{it.copy(font="Serif",weight=300)})
+                "Blueprint" -> BlackSeries.finish(base,"Matte").copy(radius=2)
+                "Fold desk" -> BlackSeries.finish(base,"Frost").copy(wideAt=340)
+                "Type grid" -> BlackSeries.finish(base,"OLED").copy(radius=12,layers=base.layers.map{it.copy(font="Mono")})
+                "Daybook" -> BlackSeries.finish(base,"Matte").copy(smart=SmartRule(mode="Daily light"))
                 "OLED","Capsules" -> BlackSeries.finish(base,"OLED").copy(radius=48)
                 "Galaxy Fold" -> BlackSeries.finish(base,"Rim").copy(wideAt=340,radius=24)
                 "Voltage" -> BlackSeries.finish(base,"Matte").copy(radius=8)
@@ -68,7 +75,8 @@ internal object PremiumGallery {
 
     val newGroups = listOf("Dot matrix","Industrial","Glass Noir","Minimalist","Dashboard")
     val studioGroups=listOf("Galaxy Fold","Orbit","Frequency","Routine","Capsules","Voltage")
-    val collections = groups + newGroups + studioGroups
+    val editionGroups=listOf("Type grid","Atelier","Ma","Blueprint","Plexamp","Spotify","Daybook","Fold desk")
+    val collections = groups + newGroups + studioGroups + editionGroups
 
     private fun Panel.shortcutRow(side:Int) {
         repeat(3) { i ->
@@ -101,6 +109,86 @@ internal object PremiumGallery {
         put(i,"Weather",5,8,90,84,19,"Live capsule"){it.copy(action="Toggle details",showWhen="Collapsed")}
         put(i,"Clock",5,5,90,58,38,"Matrix"){it.copy(action="Toggle details",showWhen="Expanded")}
         put(i,"Button",8,67,84,26,12,value="Back to status"){it.copy(action="Toggle details",showWhen="Expanded")}
+    }
+    private fun Panel.alarm(i:Int){
+        label(i,"NEXT ALARM")
+        stat(i,"Next alarm")
+    }
+    private fun Panel.watch(i:Int){
+        put(i,"Shape",3,3,94,94,opt="Steel bezel")
+        put(i,"Analog clock",14,14,72,72)
+    }
+    private fun Panel.arc(i:Int,s:String)=put(i,"Text",4,4,92,92,16,"Circle",s){it.copy(tracking=10)}
+    private fun Panel.structure(i:Int)=put(i,"Shape",2,2,96,96){it.copy(shapeStyle="Rectangle",outline=1,opacity=48,color="#161616")}
+    private fun Panel.expand(i:Int){
+        put(i,"Agenda",5,5,90,56,16,"Next countdown"){it.copy(showWhen="Collapsed")}
+        put(i,"Button",5,65,90,30,13,value="Open shortcuts"){it.copy(action="Toggle details",showWhen="Collapsed")}
+        repeat(3){n->put(i,"App shortcut",5+31*n,5,28,54){it.copy(showWhen="Expanded")}}
+        put(i,"Button",5,65,90,30,13,value="Back to agenda"){it.copy(action="Toggle details",showWhen="Expanded")}
+    }
+    private fun Panel.deck(style:String){
+        when(style){
+            "Vinyl" -> art(true)
+            "Compact disc" -> put(0,"Album art",5,5,90,90,opt="CD"){it.copy(mask="Circle",spin=true)}
+            "Cassette" -> put(0,"Progress",4,6,92,88,opt="Tape")
+            "Spectrum" -> spectrum(0,"Steps")
+            "Sleeve" -> art()
+            else -> {
+                label(0,"PLAYBACK")
+                listOf("Favorite","Shuffle").forEachIndexed{i,action->
+                    put(0,"Button",4+i*47,35,45,42,14,value=action){it.copy(action=action)}
+                }
+            }
+        }
+        title(1,3)
+        put(1,"Progress",6,32,56,12){it.copy(stroke=3)}
+        put(1,"Text",64,27,32,22,12,value="{remaining}"){it.copy(font="Mono")}
+        transport(1)
+    }
+    val edition = listOf(
+        card("Type grid","Grid wake","Matrix time and next alarm",50) { time("Matrix");alarm(1) },
+        card("Type grid","Grid sky","Weather and matrix time",50) { weather(0,"Condition");time("Matrix",1) },
+        card("Type grid","Grid month","Date grid and segment clock",50) { month(0);time("Segments",1) },
+        card("Type grid","Grid beat","Dotted spectrum and matrix time",50) { spectrum(0,"Dots");time("Matrix",1) },
+        card("Type grid","Grid day","Daily completion and matrix time",50) { time("Matrix");routine(1) },
+        card("Type grid","Grid lens","Matrix time and dot gauge",50) { time("Matrix");power(1);put(1,"Progress",8,72,84,14,opt="Dots"){it.copy(meter="battery")} },
+        card("Atelier","Ivory index","Minute ticks and date",50) { watch(0);date(1,36) },
+        card("Atelier","Carbon crown","Analog time with a battery dial",50) { watch(0);dial(1,"Battery") },
+        card("Atelier","Night regulator","Two time zones",50) { watch(0);label(1,"TOKYO");put(1,"World clock",5,32,90,50,26,"Asia/Tokyo") },
+        card("Atelier","Steel calendar","Analog time and month",50) { watch(0);month(1) },
+        card("Atelier","Minute reserve","Alarm and mechanical dial",50) { alarm(0);watch(1) },
+        card("Atelier","Moon register","Analog time and lunar phase",50) { watch(0);moon(1) },
+        card("Ma","Asa","Morning light and date",50) { solar(0,"Sunrise");date(1,38) },
+        card("Ma","Kage","Quiet time and alarm",50) { time();alarm(1) },
+        card("Ma","Sora","Weather and day of the month",50) { weather(0,"Condition");date(1,39) },
+        card("Ma","Mizu","Lunar phase and daylight",50) { moon(0);solar(1,"Sunrise") },
+        card("Ma","Yoru","Sunset and bedtime alarm",50) { solar(0,"Sunset");alarm(1) },
+        card("Ma","Nagi","Month and empty space for a note",50) { month(0);put(1,"Text",10,20,80,60,20,value="One thing") },
+        card("Blueprint","Section A","Architectural clock and charge",50) { structure(0);time();power(1);meter(1,"battery") },
+        card("Blueprint","Facade","Ruled date and weather",50) { structure(0);date(0,37);weather(1,"Temperature") },
+        card("Blueprint","Column line","Outlined time and storage",50) { structure(0);time("Segments");dial(1,"Storage used") },
+        card("Blueprint","Floor plan","Outlined shortcuts and network",50) { structure(0);shortcutRow(0);put(1,"Network",8,16,84,68) },
+        card("Blueprint","Elevation","Framed countdown and date",50) { structure(0);countdown(0);date(1,36) },
+        card("Blueprint","Cross section","Framed tasks and alarm",50) { structure(0);routine(0);alarm(1) },
+        card("Daybook","First call","Alarm and next event",50) { alarm(0);nextEvent(1) },
+        card("Daybook","Clear morning","Alarm and forecast",50) { alarm(0);weather(1,"Condition") },
+        card("Daybook","Work list","Agenda and habit list",50) { agenda(0);routine(1) },
+        card("Daybook","Evening hours","Expandable status and sunset",50) { capsule(0);solar(1,"Sunset") },
+        card("Daybook","Nightfall dial","Sleep clock and moon phase",50) { time("Segments");moon(1) },
+        card("Daybook","Tomorrow desk","Alarm and daily checklist",50) { alarm(0);routine(1) },
+        card("Fold desk","Split commute","Expandable agenda and weather",42) { expand(0);weather(1,"Temperature") },
+        card("Fold desk","Split control","Expandable shortcuts and time",42) { expand(0);time("Matrix",1) },
+        card("Fold desk","Split agenda","Calendar and next appointment",42) { month(0);nextEvent(1) },
+        card("Fold desk","Split studio","Player and expandable controls",42) { title(0);transport(0);expand(1) },
+        card("Fold desk","Split power","Expandable dashboard and charge",42) { expand(0);charge(1) },
+        card("Fold desk","Split planner","Daily routine and expandable status",42) { routine(0);expand(1) },
+        card("OLED","Arc hours","Circular lettering around a dial",50) { watch(0);arc(1,"MONO  /  HOURS  /  ") },
+        card("OLED","Arc lunar","Curved lettering and moon phase",50) { arc(0,"NIGHT  /  SKY  /  ");moon(1) }
+    ) + listOf("Plexamp","Spotify").flatMap { player ->
+        listOf("Vinyl","Compact disc","Cassette","Spectrum","Sleeve","Controls").map { style ->
+            card(player,"$player / $style","$style with transport, progress and remaining time",
+                if(player=="Plexamp")48 else 43){deck(style)}
+        }
     }
     val studio = listOf(
         card("Galaxy Fold","Hinge planner","Matrix time and the next appointment",43) { time("Matrix");nextEvent(1) },

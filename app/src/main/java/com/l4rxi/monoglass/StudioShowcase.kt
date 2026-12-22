@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
     Text("Featured collections",style=MaterialTheme.typography.titleMedium)
     LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
         items(PremiumGallery.collections,key={it}){group->
-            val designs=remember(group){(PremiumGallery.designs + PremiumGallery.additions + PremiumGallery.studio).filter{it.category==group}}
+            val designs=remember(group){(PremiumGallery.designs + PremiumGallery.additions + PremiumGallery.studio + PremiumGallery.edition).filter{it.category==group}}
             val d=designs.first()
             val sample=remember(group){StudioParts.forWidth(d.build(),440)}
             val image=StudioThumbnails.preview(c,d.title+"|true",sample,true)
@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
 
 internal object StudioBundle {
     fun build(group:String,stack:Boolean):List<Preset>{
-        val cards=(PremiumGallery.designs + PremiumGallery.additions + PremiumGallery.studio).filter{it.category==group}.map{it.build()}
+        val cards=(PremiumGallery.designs + PremiumGallery.additions + PremiumGallery.studio + PremiumGallery.edition).filter{it.category==group}.map{it.build()}
         require(cards.size==6 && cards.all{StackEngine.allowed(it)})
         val folder=group+" · "+cards.first().id.take(6)
         val items=cards.map{it.copy(folder=folder)}

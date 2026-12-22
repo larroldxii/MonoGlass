@@ -63,10 +63,32 @@ internal object WidgetHealth {
     }
     private fun prefs(c:Context)=c.getSharedPreferences("widget_health",Context.MODE_PRIVATE)
     fun remove(c:Context,id:Int){
-        prefs(c).edit().remove("last$id").remove("failed$id").remove("weather$id").apply()
+        prefs(c).edit().remove("last$id").remove("failed$id").remove("weather$id").remove("count$id").remove("time$id").remove("errors$id").apply()
     }
-    fun rendered(c:Context,id:Int,ok:Boolean){
+    @Composable fun performance(c:Context){
+        var refresh by remember{mutableIntStateOf(0)}
+        val ids=remember(refresh){GlassWidget.ids(c)}
+        val data=remember(refresh){prefs(c).all}
+        Text("Widget performance",style=MaterialTheme.typography.titleMedium)
+        if(ids.isEmpty())Text("Add a widget to see rendering times and failures.")
+        else {
+            Text("Time to build and submit each widget to Android.")
+            ids.forEach{id->
+                val count=data["count$id"] as? Long ?: 0L
+                val ms=data["time$id"] as? Long ?: 0L
+                val errors=data["errors$id"] as? Long ?: 0L
+                Text((Store(c).widget(id)?.name?:"Widget")+" · #"+id)
+                Text(if(count==0L)"Waiting for first update" else "$count renders · "+ms/count+" ms average · $errors failed",style=MaterialTheme.typography.bodySmall)
+            }
+            TextButton({refresh++}){Text("Refresh metrics")}
+        }
+    }
+    @Synchronized fun rendered(c:Context,id:Int,ok:Boolean,ms:Long=0L){
         val editor=prefs(c).edit().putBoolean("failed$id",!ok)
+        val data=prefs(c)
+        editor.putLong("count$id",data.getLong("count$id",0)+1)
+        editor.putLong("time$id",data.getLong("time$id",0)+ms)
+        if(!ok)editor.putLong("errors$id",data.getLong("errors$id",0)+1)
         if(ok)editor.putLong("last$id",System.currentTimeMillis())
         editor.apply()
     }
