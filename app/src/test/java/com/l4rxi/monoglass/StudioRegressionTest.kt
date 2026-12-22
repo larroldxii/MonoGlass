@@ -5,6 +5,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun stylePresetsPreserveDesignsAndRoundTrip(){
+        assertEquals(8,QuickStyles.presets.distinct().size)
+        for(design in StudioLibrary.designs){
+            val original=design.build()
+            for(style in QuickStyles.presets){
+                val p=QuickStyles.apply(original,style)
+                assertEquals(original,QuickStyles.resetSurface(p,original))
+                assertEquals(p,QuickStyles.apply(p,style))
+                assertEquals(p.glassStyle,Preset.parse(p.json()).glassStyle)
+                assertEquals(p.glassStyle,PersonalStyle.apply(PersonalStyle.encode(p),original).glassStyle)
+                assertEquals(style,SmartRule.parse(SmartRule(mode="Time range",style=style).json()).style)
+                assertEquals(p.layers.map{it.id},BlackStyle.display(p).layers.map{it.id})
+            }
+        }
+        val original=Preset()
+        for(style in QuickStyles.presets){
+            val p=QuickStyles.apply(original,style)
+            val gray=BlackStyle.display(p).color.substring(1,3).toInt(16)
+            assertEquals(style in listOf("Frost","Silver"),gray<80)
+        }
+    }
+
     @Test fun galleryPresentationAndSampleIsolation(){
         StudioLibrary.designs.forEach { d->
             val p=d.build()

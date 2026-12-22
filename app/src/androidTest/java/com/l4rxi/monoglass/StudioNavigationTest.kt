@@ -280,6 +280,31 @@ class StudioNavigationTest {
         waitForTag("compare_split")
     }
 
+    @Test fun presetSwatchesRenderAndUndo(){
+        val panels=QuickStyles.presets.map{style->
+            val panel=GlassArt.background(240,120,1f,QuickStyles.apply(Preset(),style))
+            val center=panel.getPixel(120,60)
+            when(style){
+                "Invisible"->check(center==0)
+                "Pure OLED"->check(center==android.graphics.Color.BLACK)
+                "Silver","Frost"->check(android.graphics.Color.red(center)>145)
+            }
+            panel
+        }
+        panels.forEachIndexed{i,panel->check(panels.take(i).none{it.sameAs(panel)})}
+        navigate("Gallery")
+        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("quick_preview")
+        compose.onNodeWithText("Style").performScrollTo().performClick()
+        fun swatch(style:String)=compose.onNodeWithTag("preset_"+style)
+        for(style in QuickStyles.presets){
+            swatch(style).performScrollTo().performClick()
+            swatch(style).assertIsSelected()
+        }
+        compose.onNodeWithTag("edit_undo").assertIsEnabled().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        swatch("Silver").assertIsSelected()
+    }
+
     @Test fun customEditorsShareNavigationAndSettings() {
         navigate("Gallery")
         compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()

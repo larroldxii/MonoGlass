@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,8 +24,37 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 object QuickStyles {
-    val names=listOf("Black glass","Frosted","Solid black","Transparent","Soft glow")
+    val presets=listOf("Crystal","Frost","Smoke","Obsidian","Pure OLED","Graphite","Silver","Invisible")
+    val classic=listOf("Black glass","Frosted","Solid black","Transparent","Soft glow")
+    val names=classic+presets
+    fun light(style:String)=style=="Frost" || style=="Silver"
+
+    private fun surface(p:Preset,style:String):Preset{
+        val base=p.copy(glassStyle=style,opacity=100,border=0,borderWidth=0,
+            highlight=0,frost=0,innerShade=0,edgeGlow=0,gradientAngle=225,glowColor="#FFFFFF",
+            finish=p.finish.copy(material="Plain",texture=48,relief="Flat",bevel=40))
+        return when(style){
+            "Crystal"->base.copy(opacity=24,border=65,borderWidth=1,highlight=54,edgeGlow=13)
+            "Frost"->base.copy(opacity=87,border=48,borderWidth=1,highlight=34,frost=56)
+            "Smoke"->base.copy(opacity=70,border=14,borderWidth=1,innerShade=18)
+            "Obsidian"->base.copy(opacity=98,border=19,borderWidth=1,highlight=62,innerShade=38,edgeGlow=12)
+            "Silver"->base.copy(border=60,borderWidth=1,highlight=33,
+                finish=base.finish.copy(material="Brushed aluminum",texture=13))
+            "Invisible"->base.copy(glassStyle="Clear",opacity=0)
+            else->base
+        }
+    }
+    fun resetSurface(p:Preset,original:Preset)=p.copy(glassStyle=original.glassStyle,opacity=original.opacity,
+        radius=original.radius,border=original.border,borderWidth=original.borderWidth,highlight=original.highlight,
+        frost=original.frost,innerShade=original.innerShade,edgeGlow=original.edgeGlow,glowColor=original.glowColor,
+        gradientAngle=original.gradientAngle,finish=p.finish.copy(material=original.finish.material,
+            texture=original.finish.texture,relief=original.finish.relief,bevel=original.finish.bevel))
     fun apply(p:Preset,style:String):Preset=when(style){
+        in presets->surface(p,style)
+        in classic->classicLook(if(p.glassStyle=="Silver")p.copy(finish=p.finish.copy(material="Plain")) else p,style)
+        else->p
+    }
+    private fun classicLook(p:Preset,style:String):Preset=when(style){
         "Frosted"->p.copy(glassStyle="Glass",opacity=75,highlight=24,frost=35,innerShade=16,edgeGlow=0,border=25)
         "Solid black"->p.copy(glassStyle="Solid",opacity=100,highlight=0,frost=0,innerShade=0,edgeGlow=0,border=12)
         "Transparent"->p.copy(glassStyle="Clear",opacity=0,highlight=0,frost=0,innerShade=0,edgeGlow=0,border=0)
@@ -33,6 +63,38 @@ object QuickStyles {
     }
     fun color(p:Preset,hex:String)=p.copy(color=hex,layers=p.layers.map{l->if(l.kind in listOf("Shape","Photo","Album art","Slideshow","GIF","App shortcut","Icon"))l else l.copy(color=hex,accent=false)})
     fun needsSetup(l:CanvasLayer)=l.kind in listOf("Text","Photo","Countdown","Weather","Slideshow","GIF","App shortcut","HA control","World clock","Agenda","Checklist","Switch","Button","Screen time","Settings shortcut","Photo collage")
+}
+
+@Composable
+internal fun PresetPanel(p:Preset,change:(Preset)->Unit){
+    var open by rememberSaveable(p.id){mutableStateOf(false)}
+    OutlinedButton(onClick={open=!open},modifier=Modifier.fillMaxWidth()){
+        Text(if(open)"Hide style presets" else "Style presets")
+    }
+    if(open)SurfacePicker(p,change)
+}
+
+@Composable
+internal fun SurfacePicker(p:Preset,change:(Preset)->Unit){
+    val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
+    QuickStyles.presets.chunked(2).forEach{pair->
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            pair.forEach{style->
+                val selected=if(style=="Invisible")p.glassStyle=="Clear" && p.borderWidth==0 else p.glassStyle==style
+                val sample=remember(style){GlassArt.background(280,108,1.25f,QuickStyles.apply(Preset(),style)).asImageBitmap()}
+                val shape=RoundedCornerShape(16.dp)
+                Box(Modifier.weight(1f).height(76.dp)
+                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xff656971),Color(0xff242831),Color(0xff50545c))),shape)
+                    .border(if(selected)2.dp else 1.dp,if(selected)Color.White else Color(0x33ffffff),shape)
+                    .testTag("preset_"+style)
+                    .selectable(selected=selected){change(QuickStyles.apply(p,style));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}
+                    .padding(8.dp),contentAlignment=Alignment.Center){
+                    Image(sample,null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+                    Text(style,fontWeight=FontWeight.SemiBold,fontSize=14.sp,color=if(QuickStyles.light(style))Color(0xff181818)else Color.White)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -76,8 +138,11 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 listOf("Style","Content").forEach{t->if(tab==t)Button(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}else OutlinedButton(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}}
             }
             if(tab=="Style"){
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(QuickStyles.apply(current,QuickStyles.names.random()));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
-                QuickStyles.names.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{style->
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(QuickStyles.apply(current,QuickStyles.presets.random()));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
+                SurfacePicker(p){changed(it)}
+                var classics by rememberSaveable(p.id){mutableStateOf(false)}
+                TextButton(onClick={classics=!classics}){Text(if(classics)"Hide classic looks" else "Classic looks")}
+                if(classics)QuickStyles.classic.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{style->
                     val sample=remember(style){GlassArt.background(180,75,1f,QuickStyles.apply(Preset(),style))}
                     Card(onClick={changed(QuickStyles.apply(current,style));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)},modifier=Modifier.weight(1f)){Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Image(sample.asImageBitmap(),style,modifier=Modifier.fillMaxWidth().height(42.dp),contentScale=ContentScale.FillBounds);Text(style,fontSize=13.sp)}}
                 };repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
@@ -88,7 +153,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 GlassControls(p){changed(it)}
                 QuickSlider("Transparency",100-p.opacity,0..100){changed(current.copy(opacity=100-it,glassStyle=if(current.glassStyle=="Clear"&&it<100)"Glass" else current.glassStyle))}
                 QuickSlider("Rounded corners",p.radius,0..40){changed(current.copy(radius=it))}
-                Row{TextButton(onClick={changed(current.copy(glassStyle=original.glassStyle,opacity=original.opacity,radius=original.radius,border=original.border,highlight=original.highlight,frost=original.frost,innerShade=original.innerShade,edgeGlow=original.edgeGlow,glowColor=original.glowColor))}){Text("Reset background")};TextButton(onClick=onAdvanced){Text("More styling ›")}}
+                Row{TextButton(onClick={changed(QuickStyles.resetSurface(current,original))}){Text("Reset background")};TextButton(onClick=onAdvanced){Text("More styling ›")}}
             }else{
                 OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(p.layers.any{it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")}){
