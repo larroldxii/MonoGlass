@@ -4,6 +4,13 @@ Native Kotlin + Compose editor with RemoteViews home-screen widgets.
 ## Install
 Download MonoGlass.apk from [Releases](https://github.com/larroldxii/MonoGlass/releases/latest). Android 8.0+. Automated development releases are not intended for Play Store distribution. A persistent signing key must be configured in private repository secrets; without it, upgrades may require reinstalling and remove local presets.
 
+## Gallery and appearance
+Use the filter button beside Search to change gallery density or preview cover and unfolded layouts together. Tap a heart to save a favorite. Tap a widget to edit it or choose Preview to see the design details.
+
+Settings lets you choose a preview wallpaper, default gallery style, adaptive contrast for new templates and a preferred Fold display. Original keeps each template’s finish. Preview scenes stay inside the app. Your saved designs and installed widgets keep their existing settings.
+
+The quick editor groups the eight surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
+
 ## Editor
 Templates for clocks, photos, battery, weather, music, app lists and grids. Custom canvas with up to 24 movable/resizable layers, undo/redo, zoom, pan, snapping, alignment, grouping, independent properties and local font/icon imports. Save, duplicate, import/export and manage installed widgets. If direct adding fails, long-press your launcher home screen, choose Widgets → MonoGlass and select a saved preset.
 

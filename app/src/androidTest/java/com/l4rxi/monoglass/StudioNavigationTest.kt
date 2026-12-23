@@ -97,7 +97,7 @@ class StudioNavigationTest {
     }
 
     private fun assertSettings() {
-        compose.onNodeWithTag("settings_page",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings_page",useUnmergedTree=true).assertIsDisplayed()
         compose.onNodeWithText("Software update",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("nav_Settings").assertIsDisplayed()
         compose.onNodeWithTag("nav_Explore").assertDoesNotExist()
@@ -112,7 +112,7 @@ class StudioNavigationTest {
         navigate("Library")
         compose.onNodeWithTag("library_page",useUnmergedTree=true).assertIsDisplayed()
         navigate("Gallery")
-        compose.onNodeWithText("Widget gallery").assertIsDisplayed()
+        compose.onNodeWithTag("gallery_page").assertIsDisplayed()
     }
 
     @Test fun settingsOpensFromClockEditorAndSurvivesRecreation() {
@@ -134,7 +134,7 @@ class StudioNavigationTest {
         navigate("Settings")
         assertSettings()
         navigate("Gallery")
-        compose.onNodeWithText("Widget gallery").assertIsDisplayed()
+        compose.onNodeWithTag("gallery_page").assertIsDisplayed()
     }
 
     @Test fun draftNameSurvivesActivityRecreation(){
@@ -328,7 +328,9 @@ class StudioNavigationTest {
         }
         check(roots.distinct().size==6)
         if(compose.activity.resources.configuration.screenWidthDp>=600)waitForTag("gallery_stage")
-        compose.onNodeWithTag("featured_Stealth").performScrollTo().performClick()
+        compose.onNodeWithTag("collection_strip").performScrollTo()
+        compose.onNodeWithTag("featured_Stealth").performScrollTo().assertIsDisplayed().performClick()
+        waitForTag("open_bundle")
         compose.onNodeWithTag("open_bundle").performScrollTo().performClick()
         waitForTag("bundle_swipe")
         compose.onNodeWithTag("bundle_next").performClick()
@@ -1135,6 +1137,7 @@ class StudioNavigationTest {
     }
     @Test fun openFoldDesignAndQuietPreview(){
         navigate("Gallery")
+        compose.onNodeWithTag("gallery_filters").performClick()
         compose.onNodeWithTag("gallery_Unfolded").performScrollTo().performClick()
         compose.onNodeWithTag("category_Fold Exclusive").performScrollTo().performClick()
         compose.onNodeWithTag("detail_Dual Panel").performScrollTo().performClick()
@@ -1177,8 +1180,33 @@ class StudioNavigationTest {
             }
         }
     }
+    @Test fun appearanceSurvivesRecreationAndShapesNewTemplates(){
+        val preferences=compose.activity.getSharedPreferences("studio_appearance",0)
+        val previous=StudioAppearance(preferences)
+        try{
+            navigate("Settings")
+            compose.onNodeWithText("Preview wallpaper").performScrollTo().performClick()
+            compose.onNodeWithTag("choice_Dusk").performClick()
+            compose.onNodeWithText("Default style").performScrollTo().performClick()
+            compose.onNodeWithTag("choice_Frost").performClick()
+            compose.activityRule.scenario.recreate()
+            waitForTag("settings_page")
+            compose.onNodeWithText("Dusk").assertExists()
+            navigate("Gallery")
+            compose.onNodeWithTag("template_Time / mono").performScrollTo().performClick()
+            waitForTag("quick_preview")
+            compose.onNodeWithTag("preset_Frost").assertIsSelected()
+            compose.onNodeWithText("Layout").performScrollTo().performClick()
+            compose.onNodeWithText("Preview size").performScrollTo().assertIsDisplayed()
+        }finally{
+            previous.choose("style",previous.style)
+            previous.choose("wallpaper",previous.wallpaper)
+        }
+    }
+
     @Test fun sideBySideGallery(){
         waitForTag("gallery_page")
+        compose.onNodeWithTag("gallery_filters").performClick()
         val both=compose.onNodeWithTag("gallery_Both")
         both.performScrollTo().assertIsDisplayed().performTouchInput{click()}
         compose.waitForIdle()

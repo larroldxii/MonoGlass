@@ -67,7 +67,10 @@ open class MainActivity:ComponentActivity(){
         if(intent.action==Intent.ACTION_MAIN&&intent.getStringExtra("studio_destination")?.let{it in listOf("Gallery","Library","Create")}==true)launcherRequest++
     }
     private val editorSession by lazy { androidx.lifecycle.ViewModelProvider(this)[EditorSession::class.java] }
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);StudioDiagnostics.install(applicationContext);val requestedId=if(this is StudioHomeActivity||this is StudioSettingsActivity||intent.action==Intent.ACTION_MAIN)AppWidgetManager.INVALID_APPWIDGET_ID else intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId>AppWidgetManager.INVALID_APPWIDGET_ID&&AppWidgetManager.getInstance(this).getAppWidgetInfo(requestedId)?.provider==ComponentName(this,GlassWidget::class.java))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{val store=remember{Store(this)};var theme by remember{mutableStateOf(store.theme())};val preferences=remember{StudioPreferences(this)};val resolved=if(theme=="Follow system"){if(androidx.compose.foundation.isSystemInDarkTheme())"Obsidian" else "Light"}else theme;MaterialTheme(colorScheme=studioColors(resolved,preferences.accent)){Surface(color=MaterialTheme.colorScheme.background,modifier=Modifier.fillMaxSize()){Studio(id,configuring,theme,preferences){theme=it;store.setTheme(it)}}}}}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);StudioDiagnostics.install(applicationContext);val requestedId=if(this is StudioHomeActivity||this is StudioSettingsActivity||intent.action==Intent.ACTION_MAIN)AppWidgetManager.INVALID_APPWIDGET_ID else intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);val id=if(requestedId>AppWidgetManager.INVALID_APPWIDGET_ID&&AppWidgetManager.getInstance(this).getAppWidgetInfo(requestedId)?.provider==ComponentName(this,GlassWidget::class.java))requestedId else AppWidgetManager.INVALID_APPWIDGET_ID; val configuring=intent.action==AppWidgetManager.ACTION_APPWIDGET_CONFIGURE; if(configuring)setResult(Activity.RESULT_CANCELED); if(configuring&&id==AppWidgetManager.INVALID_APPWIDGET_ID){finish();return};setContent{val store=remember{Store(this)};var theme by remember{mutableStateOf(store.theme())};val preferences=remember{StudioPreferences(this)};val resolved=if(theme=="Follow system"){if(androidx.compose.foundation.isSystemInDarkTheme())"Obsidian" else "Light"}else theme;MaterialTheme(colorScheme=studioColors(resolved,preferences.accent)){Surface(color=MaterialTheme.colorScheme.background,modifier=Modifier.fillMaxSize()){val appearance=remember{StudioAppearance(getSharedPreferences("studio_appearance",0))}
+            CompositionLocalProvider(LocalAppearance provides appearance, LocalBackdrop provides rememberBackdrop(appearance.wallpaper)){
+                Studio(id,configuring,theme,preferences){theme=it;store.setTheme(it)}
+            }}}}}
     @Composable private fun Studio(initialWidgetId:Int,initialConfiguring:Boolean,theme:String,preferences:StudioPreferences,onTheme:(String)->Unit){
         var widgetId by rememberSaveable(initialWidgetId){mutableIntStateOf(initialWidgetId)}
         val configuring=initialConfiguring&&widgetId>AppWidgetManager.INVALID_APPWIDGET_ID
@@ -162,7 +165,11 @@ open class MainActivity:ComponentActivity(){
         val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(draft.copy(photo=it))}.onFailure{notice="Could not load photo"}}
         val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)runCatching{contentResolver.openOutputStream(uri)?.use{it.write(draft.json().toString(2).toByteArray())}?:error("No output")}.onSuccess{notice="Preset exported (local images and fonts not included)"}.onFailure{notice="Export failed"}}
         val import=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)runCatching{val raw=contentResolver.openInputStream(uri)?.bufferedReader()?.use{it.readText()}?:error("No input");require(raw.length<100000);Preset.parse(JSONObject(raw)).let{p->p.copy(id=UUID.randomUUID().toString(),photo="",layers=p.layers.map{it.copy(photo="",fontFile="",iconFile="",gifFile="",photos=emptyList())})}}.onSuccess{openDesign(it);notice="Imported; select local images and fonts again"}.onFailure{notice="Invalid preset JSON"}}
-        var galleryFormat by rememberSaveable{mutableStateOf("Cover")}
+        val appearance=LocalAppearance.current
+        var galleryFormat by rememberSaveable(appearance.display){mutableStateOf(appearance.display)}
+        var searchVisible by rememberSaveable { mutableStateOf(false) }
+        var filtersVisible by rememberSaveable { mutableStateOf(false) }
+        fun wideFor(d:StudioLibrary.Design)=galleryFormat=="Unfolded" || galleryFormat=="Auto" && d.wide
         var bundle by rememberSaveable{mutableStateOf<String?>(null)}
         val recentPrefs=remember{getSharedPreferences("template_history",0)}
         var recentTitles by remember{mutableStateOf(recentPrefs.getString("titles","").orEmpty().lines().filter{it.isNotBlank()})}
@@ -177,7 +184,7 @@ open class MainActivity:ComponentActivity(){
         if(pair.size==2)TemplatePair(pair,galleryFormat=="Unfolded",{compareSecond=null}){design,wide->
             compareFirst=null
             compareSecond=null
-            useTemplate(design.title,design.build(),if(wide)"Wide" else "Large")
+            useTemplate(design.title,appearance.template(design.build()),if(wide)"Wide" else "Large")
         }
         var selectedTemplate by rememberSaveable{mutableStateOf("Time / mono")}
         fun saveSet(items:List<Preset>) {
@@ -197,7 +204,7 @@ open class MainActivity:ComponentActivity(){
         var packFolder by rememberSaveable{mutableStateOf<String?>(null)}
         var confirmPack by rememberSaveable{mutableStateOf(false)}
         detail?.let{key->StudioLibrary.designs.find{it.title==key}?.let{design->
-            TemplatePage(design,{detail=null;saved=store.presets()},galleryFormat=="Unfolded"){item,size->detail=null;useTemplate(design.title,item,size)}
+            TemplatePage(design,{detail=null;saved=store.presets()},wideFor(design)){item,size->detail=null;useTemplate(design.title,item,size)}
         }}
         val packExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
             if(uri!=null&&!busy){
@@ -298,13 +305,13 @@ open class MainActivity:ComponentActivity(){
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()){
             val transitionKey=if(editing) "editor:"+draft.type+advancedMode else page
             val entrance=remember(transitionKey){androidx.compose.animation.core.Animatable(0f)}
-            LaunchedEffect(entrance){entrance.animateTo(1f,tween(230))}
+            LaunchedEffect(entrance,appearance.reduced){if(appearance.reduced)entrance.snapTo(1f) else entrance.animateTo(1f,tween(230))}
             Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer{
                 alpha=.82f+.18f*entrance.value
                 translationY=5.dp.toPx()*(1f-entrance.value)
             }){
         if(editing&&draft.type=="Custom"&&!advancedMode){
-            editorStates.SaveableStateProvider("simple:"+draft.id){QuickEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onChange={edit(it,if(it.glassStyle!=draft.glassStyle)"" else "simple")},editTools=editTools,onBack={requestStudio()},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=notice)}
+            editorStates.SaveableStateProvider("simple:"+draft.id){QuickEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onChange={edit(it,if(it.glassStyle!=draft.glassStyle)"" else "simple")},editTools=editTools,revisions={RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}},onBack={requestStudio()},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=notice)}
         }else if(editing&&draft.type=="Custom"){
             editorStates.SaveableStateProvider("canvas:"+draft.id){CanvasEditor(p=draft,onFocusChanged={canvasFocused=it},timeline=history.canvas,previewSize=previewSize,onSettings={openSettings()},onSimple={advancedMode=false},onChange={edit(it,"canvas")},onCompare={comparing=true},onBack={requestStudio()},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={manual()},onSize={previewSize=it},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=if(busy)"Working with design archive…" else notice)}
         }else{
@@ -315,18 +322,32 @@ open class MainActivity:ComponentActivity(){
         Column(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()){
                 if(editing)TextButton(onClick={requestStudio()}){Text("‹ Studio")}
-                if(settingsOpen)TextButton(onClick={settingsOpen=false}){Text("‹ Back")}
-                Column(Modifier.weight(1f).padding(vertical=8.dp)){Text(if(settingsOpen)"Settings" else if(editing)"Customize" else "MonoGlass",fontSize=if(editing)22.sp else 28.sp,fontWeight=FontWeight.SemiBold);Text(if(editing)draft.name+" · v"+AppUpdater.installedName(this@MainActivity) else "v"+AppUpdater.installedName(this@MainActivity),fontSize=11.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.secondary)}
-                if(!settingsOpen){OutlinedButton(onClick={openSettings()},modifier=Modifier.testTag("header_settings"),contentPadding=PaddingValues(horizontal=10.dp,vertical=8.dp)){Text("Settings")}}
+                if(settingsOpen && screen=="editor")TextButton(onClick={settingsOpen=false}){Text("‹ Back")}
+                val gallery=page=="Gallery" && !editing
+                Text(when{settingsOpen->"Settings";editing->"Customize";gallery->"Gallery";else->"MonoGlass"},
+                    Modifier.weight(1f).padding(vertical=10.dp).then(when{gallery->Modifier.testTag("gallery_page");settingsOpen->Modifier.testTag("settings_page");else->Modifier}),
+                    fontSize=if(editing)22.sp else 32.sp,fontWeight=FontWeight.SemiBold)
+                if(gallery){
+                    FilledTonalIconButton(onClick={searchVisible=!searchVisible;if(!searchVisible)gallerySearch=""}){
+                        StudioIcon("Search","Search templates")
+                    }
+                    FilledTonalIconButton(onClick={filtersVisible=!filtersVisible},modifier=Modifier.testTag("gallery_filters")){
+                        StudioIcon("Filters","Gallery filters")
+                    }
+                }
+                if(!settingsOpen)IconButton(onClick={openSettings()},modifier=Modifier.testTag("header_settings")){StudioIcon("Settings","Settings")}
             }
             if(!editing){
                 val splitGallery=page=="Gallery" && displayWidth>=600
-                val galleryColumns=if(galleryFormat=="Both")1 else if(splitGallery)if(displayWidth>=1080)2 else 1 else if(displayWidth<600)1 else 2
+                val galleryColumns=if(galleryFormat=="Both")1 else if(splitGallery)if(displayWidth>=1080)2 else 1 else if(displayWidth<340 || appearance.density=="Immersive")1 else 2
                 val matches=remember(galleryCategory,gallerySearch,preferences.favorites,preferences.favoriteOrder,recentTitles){
                     val catalog=if (galleryCategory=="Favorites") {
                         val byTitle = StudioLibrary.designs.associateBy { it.title }
                         preferences.favoriteOrder.mapNotNull { byTitle[it] }
-                    } else if(galleryCategory=="Recent")recentTitles.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else StudioLibrary.designs
+                    } else if(galleryCategory=="Recent")recentTitles.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else if(galleryCategory=="All"){
+                        val featured=listOf("Time / mono","Turntable","Weather station")
+                        StudioLibrary.designs.sortedBy{featured.indexOf(it.title).let{index->if(index<0)featured.size else index}}
+                    }else StudioLibrary.designs
                     catalog.filter{(galleryCategory=="Recent"||galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}
                 }
                 var catalogPage by rememberSaveable(galleryCategory,gallerySearch){mutableIntStateOf(0)}
@@ -350,17 +371,24 @@ open class MainActivity:ComponentActivity(){
                     if (availableUpdate!=null) TextButton(onClick={openSettings()}) {
                         Text("MonoGlass ${availableUpdate} available · Release notes")
                     }
-                    Text("Widget gallery",modifier=Modifier.testTag("gallery_page"),fontSize=25.sp,fontWeight=FontWeight.SemiBold)
-                    Text(StudioLibrary.designs.size.toString()+" designs · Sample content in previews",fontSize=14.sp,color=MaterialTheme.colorScheme.secondary)
+                    if(filtersVisible){
+                        Text("Preview format",fontWeight=FontWeight.Medium)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        listOf("Cover","Unfolded","Both").forEach{f->FilterChip(selected=galleryFormat==f,onClick={galleryFormat=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
-                        if(pages>1){
-                            TextButton(enabled=currentPage>0,onClick={catalogPage=currentPage-1}){Text("‹")}
-                            Text("${currentPage+1} / $pages")
-                            TextButton(enabled=currentPage+1<pages,onClick={catalogPage=currentPage+1}){Text("Next ›")}
-                        }else Text(matches.size.toString()+" designs",style=MaterialTheme.typography.labelMedium)
+                        appearance.displays.forEach{f->FilterChip(selected=galleryFormat==f,onClick={galleryFormat=f},label={Text(f)},modifier=Modifier.testTag("gallery_"+f))}
                     }
-                    Button(onClick={libraryTab="Create"},modifier=Modifier.fillMaxWidth()){Text("+ Create a new widget")}
+                        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            appearance.densities.forEach{mode->FilterChip(selected=appearance.density==mode,onClick={appearance.choose("density",mode)},label={Text(mode)})}
+                        }
+                    }
+                    if(searchVisible)OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        (listOf("All","Favorites","Clock","Hi-Fi","Recent","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct().forEach{category->
+                            FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},
+                                shape=RoundedCornerShape(24.dp),colors=FilterChipDefaults.filterChipColors(containerColor=MaterialTheme.colorScheme.surface,
+                                    selectedContainerColor=MaterialTheme.colorScheme.primary,selectedLabelColor=MaterialTheme.colorScheme.onPrimary),
+                                label={Text(category)})
+                        }
+                    }
                     val latestDraft = drafts.firstOrNull()?.preset
                     latestDraft?.let { preset ->
                         OutlinedButton(onClick = { openDesign(preset) }, modifier = Modifier.fillMaxWidth()) {
@@ -371,41 +399,58 @@ open class MainActivity:ComponentActivity(){
                         val recents=preferences.recent.mapNotNull{id->saved.firstOrNull{it.id==id&&it.id!=latestDraft?.id}}
                         RecentDesigns(recents) { openDesign(it) }
                     }
-                    OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){((listOf("All","Favorites","Hi-Fi","Recent","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()).forEach{category->FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={galleryCategory=category},label={Text(category)})}}
-
-                    if(galleryCategory=="All" && gallerySearch.isBlank())FeaturedCollections{group->galleryCategory=group;gallerySearch=""}
                     if(galleryCategory=="Favorites") FavoriteOrder(preferences)
                 if(galleryCategory=="Recent" && recentTitles.isNotEmpty())TextButton(onClick={
                         recentTitles=emptyList()
                         recentPrefs.edit().remove("titles").apply()
                     }){Text("Clear recent templates")}
-                    if(matches.isEmpty()) Text(if(galleryCategory=="Recent" && recentTitles.isEmpty())"Templates you open for editing appear here." else if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the star on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
+                    if(matches.isEmpty()) Text(if(galleryCategory=="Recent" && recentTitles.isEmpty())"Templates you open for editing appear here." else if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the heart on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
                     if(galleryCategory in PremiumGallery.collections)OutlinedButton(onClick={bundle=galleryCategory},
                         modifier=Modifier.fillMaxWidth().testTag("open_bundle")){Text("Preview set or build a stack · 6 designs")}
                     if(galleryCategory in PremiumGallery.collections)TextButton(onClick={saveSet(StudioBundle.build(galleryCategory,false))}){Text("Save matching set")}
                     compareFirst?.let{first->
                         TextButton(onClick={compareFirst=null}){Text("Comparing with $first · Cancel")}
                     }
-                    cards.chunked(galleryColumns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){row.forEach{design->
-                        val template=remember(design.title,theme){design.build()}
-                        val wide=if(template.wideAt>0)galleryFormat=="Unfolded" else design.wide
-                        Card(onClick={useTemplate(design.title,design.build(),if(wide)"Wide"else "Large")},modifier=Modifier.weight(1f).testTag("template_"+design.title),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-                            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){TemplateTitle(design.title,preferences)
-                                GalleryBoard(template,wide,galleryFormat=="Both")
-                                Text(design.category.uppercase(),fontSize=10.sp,letterSpacing=1.sp,color=MaterialTheme.colorScheme.primary,maxLines=1);Text(design.description,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=3);Row(Modifier.fillMaxWidth()){
-                                TextButton(onClick={detail=design.title},modifier=Modifier.weight(1f).testTag("detail_"+design.title),contentPadding=PaddingValues(0.dp)){Text("Preview")}
-                                TextButton(onClick={
-                                    if(compareFirst==design.title)compareFirst=null
-                                    else if(compareFirst==null)compareFirst=design.title
-                                    else compareSecond=design.title
-                                },modifier=Modifier.weight(1f).testTag("compare_card_"+design.title),contentPadding=PaddingValues(0.dp)){
-                                    Text(if(compareFirst==design.title)"Cancel" else if(compareFirst==null)"Compare" else "Pair",fontSize=12.sp)
+                    val hero=galleryColumns==2 && appearance.density=="Comfortable" && cards.isNotEmpty()
+                    val rows=if(hero)listOf(cards.take(1))+cards.drop(1).chunked(2) else cards.chunked(galleryColumns)
+                    rows.forEachIndexed{index,row->
+                        val leading=hero && index==0
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            row.forEach{design->
+                                val template=remember(design.title,appearance.style,appearance.contrast){appearance.template(design.build())}
+                                val wide=if(template.wideAt>0)wideFor(design) else design.wide
+                                Column(Modifier.weight(1f)){
+                                    GalleryBoard(template,wide,galleryFormat=="Both",Modifier.testTag("template_"+design.title)
+                                        .clickable{useTemplate(design.title,appearance.template(design.build()),if(wide)"Wide" else "Large")})
+                                    TemplateTitle(design.title,preferences,design.category)
+                                    Row(Modifier.fillMaxWidth()){
+                                        TextButton(onClick={detail=design.title},modifier=Modifier.weight(1f).testTag("detail_"+design.title),contentPadding=PaddingValues(5.dp)){Text("Preview",fontSize=12.sp)}
+                                        TextButton(onClick={
+                                            if(compareFirst==design.title)compareFirst=null
+                                            else if(compareFirst==null)compareFirst=design.title
+                                            else compareSecond=design.title
+                                        },modifier=Modifier.weight(1f).testTag("compare_card_"+design.title),contentPadding=PaddingValues(5.dp)){
+                                            Text(if(compareFirst==design.title)"Cancel" else if(compareFirst==null)"Compare" else "Pair",fontSize=12.sp)
+                                        }
+                                        if(splitGallery)TextButton(onClick={selectedTemplate=design.title},modifier=Modifier.weight(1f).testTag("stage_"+design.title)){Text("Inspect")}
+                                    }
                                 }
-                                if(splitGallery)TextButton(onClick={selectedTemplate=design.title},modifier=Modifier.weight(1f).testTag("stage_"+design.title),contentPadding=PaddingValues(0.dp)){Text("Inspect")}
-                            }}
+                            }
+                            if(!leading)repeat(galleryColumns-row.size){Spacer(Modifier.weight(1f))}
                         }
-                    };repeat(galleryColumns-row.size){Spacer(Modifier.weight(1f))}}}
+                        if(index==minOf(1,rows.lastIndex) && currentPage==0 && galleryCategory=="All" && gallerySearch.isBlank()){
+                            Column(Modifier.testTag("collection_strip")){FeaturedCollections{group->galleryCategory=group;scope.launch{scroll.scrollTo(0)}}}
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+                        if(pages>1){
+                            TextButton(enabled=currentPage>0,onClick={catalogPage=currentPage-1;scope.launch{scroll.scrollTo(0)}}){Text("‹")}
+                            Text("${currentPage+1} / $pages")
+                            TextButton(enabled=currentPage+1<pages,onClick={catalogPage=currentPage+1;scope.launch{scroll.scrollTo(0)}}){Text("Next ›")}
+                        }else Text(matches.size.toString()+" designs",style=MaterialTheme.typography.labelMedium)
+                    }
+                    Text("${matches.size} designs · Sample content in previews",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
+
                 }
                 if(page=="Library"){
                     Row(verticalAlignment=Alignment.CenterVertically){Text("My widgets",fontSize=21.sp,modifier=Modifier.weight(1f).testTag("library_page"));TextButton(onClick={import.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Text("JSON")};TextButton(enabled=!busy,onClick={archiveImport.launch(arrayOf("application/zip","application/octet-stream","application/x-zip-compressed"))}){Text("Import")}}
@@ -452,9 +497,11 @@ open class MainActivity:ComponentActivity(){
                     installed.forEach{wid->val p=store.widget(wid)?:Preset(name="Widget "+wid);Card(onClick={startActivity(Intent(this@MainActivity,WidgetEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,wid).putExtra("editing",true))},colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.name);Text(p.type,color=MaterialTheme.colorScheme.secondary,fontSize=12.sp)};Text("Edit ›",color=MaterialTheme.colorScheme.secondary)}}}
                 }
                 if(page=="Settings"){
-                    Text("App settings",fontSize=20.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.testTag("settings_page"))
+
                     if(screen=="editor")OutlinedButton(onClick={settingsOpen=false},modifier=Modifier.fillMaxWidth()){Text("Return to widget editor")}
                     var query by rememberSaveable{mutableStateOf("")}
+                    val showAppearance=query.isBlank() || listOf("appearance","wallpaper","default style","gallery density","adaptive contrast","reduce motion","fold display").any{it.contains(query.trim(),true)}
+                    if(showAppearance)AppearancePanel({healthOpen=true}){query=it;scope.launch{scroll.scrollTo(0)}}
                     OutlinedTextField(query,{query=it.take(64)},label={Text("Search settings")},singleLine=true,
                         modifier=Modifier.fillMaxWidth().testTag("settings_search"),trailingIcon={if(query.isNotEmpty())TextButton({query=""}){Text("Clear")}})
                     val topics=remember{listOf(
@@ -491,7 +538,7 @@ open class MainActivity:ComponentActivity(){
                     }
                     if(matches(topics[5])){
                         WidgetHealth.performance(this@MainActivity)
-                        OutlinedButton(onClick={healthOpen=true},modifier=Modifier.fillMaxWidth().testTag("open_health")){Text("Widget health")}
+                        if(!showAppearance)OutlinedButton(onClick={healthOpen=true},modifier=Modifier.fillMaxWidth().testTag("open_health")){Text("Widget health")}
                     }
                     if(matches(topics[6])){
                         PlayerPanel()
@@ -517,13 +564,13 @@ open class MainActivity:ComponentActivity(){
                     if(matches(topics[11])){
                         OutlinedButton(onClick={startActivity(Intent(this@MainActivity,HomeAssistantActivity::class.java).putExtra("settings",true))},modifier=Modifier.fillMaxWidth()){Text("Home Assistant connection")}
                     }
-                    if(!topics.any{matches(it)})Text("No matching settings")
+                    if(!showAppearance && !topics.any{matches(it)})Text("No matching settings")
                 }
             if(notice.isNotEmpty())Text(notice,color=MaterialTheme.colorScheme.onSurface,fontSize=13.sp,modifier=Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface,RoundedCornerShape(12.dp)).padding(12.dp))
             Spacer(Modifier.height(8.dp))
             }
-            if(splitGallery && stage!=null)GalleryStage(stage,galleryFormat=="Unfolded",Modifier.weight(.84f).fillMaxHeight(),
-                details={detail=stage.title},edit={useTemplate(stage.title,stage.build(),if(galleryFormat=="Unfolded")"Wide" else "Large")})
+            if(splitGallery && stage!=null)GalleryStage(stage,wideFor(stage),Modifier.weight(.84f).fillMaxHeight(),
+                details={detail=stage.title},edit={useTemplate(stage.title,appearance.template(stage.build()),if(wideFor(stage))"Wide" else "Large")})
             }
             }else{
                 AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
@@ -589,7 +636,7 @@ open class MainActivity:ComponentActivity(){
         }
             }
             if(!canvasFocused){
-                if(editing)RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}
+                if(editing && (draft.type!="Custom" || advancedMode))RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}
                 StudioNavigation(selected=if(settingsOpen)"Settings" else if(editing)"Editor" else libraryTab,onNavigate={navigate(it)})
             }
         }
