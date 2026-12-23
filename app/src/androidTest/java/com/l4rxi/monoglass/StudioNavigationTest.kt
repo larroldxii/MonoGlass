@@ -160,6 +160,14 @@ class StudioNavigationTest {
             compose.onNodeWithTag("create_$type", useUnmergedTree = true).performScrollTo().performClick()
             compose.onNodeWithText(size).performScrollTo().performClick()
             name.performScrollTo().performTextReplacement(title)
+            // The keyboard moves the navigation bar. Wait for its final bounds before tapping.
+            compose.waitForIdle()
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                val decor=compose.activity.window.decorView
+                compose.runOnIdle{decor.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
+                compose.waitUntil(5000){decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())!=true}
+            }
+            InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300,5000)
         }
 
         val runId = java.util.UUID.randomUUID().toString().take(6)
@@ -1535,7 +1543,13 @@ class StudioNavigationTest {
         }
         try{
             compose.runOnIdle{check(manager.requestPinAppWidget(android.content.ComponentName(c,GlassWidget::class.java),null,callback))}
-            tap("Add"){it.lowercase() in setOf("add automatically","add","add to home screen")}
+            // Wait for the confirmation sheet to finish sliding up before reading tap coordinates.
+            val addLabels=setOf("add automatically","add","add to home screen")
+            val ready=android.os.SystemClock.elapsedRealtime()+15000
+            while(find(automation.rootInActiveWindow){it.lowercase() in addLabels}==null &&
+                android.os.SystemClock.elapsedRealtime()<ready)Thread.sleep(100)
+            automation.waitForIdle(500,5000)
+            tap("Add"){it.lowercase() in addLabels}
             val until=android.os.SystemClock.elapsedRealtime()+15000
             var applied=false
             while(android.os.SystemClock.elapsedRealtime()<until){
