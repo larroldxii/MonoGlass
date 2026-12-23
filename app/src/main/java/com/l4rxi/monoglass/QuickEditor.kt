@@ -49,7 +49,7 @@ object QuickStyles {
         frost=original.frost,innerShade=original.innerShade,edgeGlow=original.edgeGlow,glowColor=original.glowColor,
         gradientAngle=original.gradientAngle,finish=p.finish.copy(material=original.finish.material,
             texture=original.finish.texture,relief=original.finish.relief,bevel=original.finish.bevel,
-            intensity=original.finish.intensity,contrast=original.finish.contrast))
+            intensity=original.finish.intensity,contrast=original.finish.contrast,pill=original.finish.pill,corners=original.finish.corners))
     fun apply(p:Preset,style:String):Preset=when(style){
         in presets->surface(p,style)
         in classic->classicLook(p.copy(finish=p.finish.copy(intensity=100,
@@ -159,7 +159,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                     Text("Style studio")
                 }
                 SurfacePicker(p){changed(it)}
-                QuickSlider("Corner radius",p.radius,0..40){changed(current.copy(radius=it))}
+                QuickSlider("Corner radius",p.radius,0..40){changed(current.copy(radius=it,finish=current.finish.copy(pill=false)))}
                 FinishTuning(p){changed(it)}
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(randomLook(current));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
                 OutlinedButton(onClick={WallpaperPreviewActivity.show(context,image)},modifier=Modifier.fillMaxWidth().testTag("wallpaper_preview")){Text("Preview on wallpaper")}

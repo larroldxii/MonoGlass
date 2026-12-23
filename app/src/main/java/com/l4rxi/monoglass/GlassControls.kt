@@ -74,10 +74,10 @@ import kotlin.math.roundToInt
     }
     if(p.finish.corners.isEmpty()){
         Text("Corner radius · "+p.radius+" dp",fontSize=13.sp)
-        Slider(p.radius.toFloat(),{edit(live.copy(radius=it.roundToInt()))},valueRange=0f..40f)
+        Slider(p.radius.toFloat(),{edit(live.copy(radius=it.roundToInt(),finish=live.finish.copy(pill=false)))},valueRange=0f..40f)
     }
     FilterChip(selected=p.finish.corners.isNotEmpty(),onClick={
-        change(p.copy(finish=p.finish.copy(corners=if(p.finish.corners.isEmpty())List(4){p.radius}else emptyList())))
+        change(p.copy(finish=p.finish.copy(pill=false,corners=if(p.finish.corners.isEmpty())List(4){p.radius}else emptyList())))
     },label={Text("Individual corners")},modifier=Modifier.testTag("corners"))
     if(p.finish.corners.size==4){
         var corner by rememberSaveable(p.id){mutableIntStateOf(0)}

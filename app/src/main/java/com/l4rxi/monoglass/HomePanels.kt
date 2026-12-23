@@ -107,6 +107,23 @@ internal object HomePanels {
 }
 
 internal object HomeCollection {
+    data class SetStyle(val finish:String,val density:String,val corner:String)
+    val collections=linkedMapOf(
+        "Midnight" to SetStyle("Pure OLED","Compact","Soft"),
+        "Glacier" to SetStyle("Frost","Balanced","Rounded"),
+        "Mist" to SetStyle("Crystal","Spacious","Rounded"))
+    fun matching(folder:String,name:String):List<Preset>{
+        val style=collections.getValue(name)
+        val base=listOf("Time / mono","Weather station","Now playing","Single charge").map{title->
+            StudioLibrary.designs.first{it.title==title}.build()
+        }
+        return DesignSets.copies(base,folder,style.finish,"#FFFFFF").map{p->
+            val shaped=FrameStyle.corner(FrameStyle.density(p,style.density),style.corner)
+            shaped.copy(smart=SmartRule(),kit=shaped.kit.copy(home=HomeOptions(
+                forecast=p.name=="Weather station",record=p.name=="Now playing")))
+        }
+    }
+
     val titles=listOf("Time / mono","Weather station","Now playing","Orbit","Month at a glance")
     fun create(folder:String,style:String,color:String="#FFFFFF"):List<Preset>{
         val base=titles.map{title->StudioLibrary.designs.first{it.title==title}.build()}

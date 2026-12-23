@@ -40,17 +40,18 @@ internal object StudioParts {
             else if (layer.kind=="Weather" && layer.option=="Forecast switch")
                 layer.copy(option=if (expanded) "Seven days" else "Hourly")
             else layer
-        })
+        }).let(FrameStyle::resolveEdges)
     }
     fun forSize(p:Preset,width:Int,height:Int,expanded:Boolean=false):Preset {
         val landscape=p.kit.home.landscape && p.wideAt>0 && width>=240 && width>=height*1.85f
         val view=if(landscape)visible(swap(p),true,expanded) else forWidth(p,width,expanded)
         val spacing=view.layout
-        val resolved=if(!landscape)view else view.copy(layout=spacing.copy(
+        val sized=if(!landscape)view else view.copy(layout=spacing.copy(
             vertical=spacing.vertical.coerceAtMost(4),horizontal=spacing.horizontal.coerceAtMost(8)))
+        val resolved=FrameStyle.readable(sized,width,height)
         // Recover up to 16% more height on shallow hosts. Transform the whole group
         // together, preserving alignment and leaving full-bleed artwork in place.
-        if(!spacing.adaptive || height>=200 || height<=0 || width<height*1.6f)return resolved
+        if(spacing.edge || !spacing.adaptive || height>=200 || height<=0 || width<height*1.6f)return resolved
         val group=resolved.layers.filterNot{it.hidden}
         val top=group.minOfOrNull{it.y}?:return resolved
         val bottom=group.maxOf{it.y+it.height}

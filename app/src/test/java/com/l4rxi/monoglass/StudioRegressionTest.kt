@@ -5,6 +5,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun frameSettingsRoundTripWithoutChangingLayers(){
+        val layer=CanvasLayer.create("Text").copy(x=.08f,y=.07f,width=.84f,height=.86f,size=14)
+        val base=Preset(type="Custom",layers=listOf(layer),wideLayout=LayoutStyle(icons=73))
+        val spaced=FrameStyle.density(base,"Spacious")
+        assertEquals(8,spaced.wideLayout?.horizontal)
+        assertEquals(73,spaced.wideLayout?.icons)
+        val pill=FrameStyle.corner(FrameStyle.spacing(spaced){it.copy(edge=true)},"Pill")
+        val loaded=Preset.parse(pill.json())
+        assertTrue(loaded.finish.pill && loaded.layout.edge && loaded.layout.readable)
+        val view=StudioParts.forSize(loaded,240,180)
+        assertTrue(view.layout.horizontal<0 && view.layout.vertical<0)
+        assertTrue(view.layers.single().size>layer.size)
+        assertEquals(8,loaded.layout.horizontal)
+        assertEquals(base.layers,pill.layers)
+        assertFalse(FrameStyle.corner(loaded,"Sharp").finish.pill)
+        assertFalse(LayoutStyle.parse(JSONObject()).readable)
+        assertFalse(GlassFinish.parse(JSONObject()).pill)
+    }
+
+    @Test fun matchingSetsUseFourIndependentDesigns(){
+        for((name,style) in HomeCollection.collections){
+            val set=HomeCollection.matching("Desk",name)
+            assertEquals(4,set.map{it.id}.distinct().size)
+            assertTrue(set.all{it.glassStyle==style.finish && it.folder=="Desk"})
+            assertTrue(set.last().layers.any{it.kind=="Battery"})
+            assertEquals(4,set.map{it.name}.distinct().size)
+        }
+    }
+
     @Test fun scheduledStylesAndCalendarSwitch(){
         val rule=SmartRule(mode="Saved styles",start=20,end=6,dayLook="Winter",nightLook="Smoke")
         assertEquals(rule,SmartRule.parse(rule.json()))

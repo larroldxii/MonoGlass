@@ -72,10 +72,10 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
                     val controls:@Composable ()->Unit={
                         Column(Modifier.fillMaxSize()){
                             Row(Modifier.fillMaxWidth()){
-                                listOf("Glass","Variations","Saved").forEach{label->
+                                listOf("Glass","Layout","Variations","Saved").forEach{label->
                                     Tab(tab==label,{tab=label},Modifier.weight(1f).testTag("studio_"+label),
                                         content={
-                                            Text(label,Modifier.padding(vertical=12.dp),maxLines=1)
+                                            Text(if(label=="Variations")"Looks" else label,Modifier.padding(vertical=12.dp),maxLines=1)
                                             HorizontalDivider(thickness=2.dp,color=if(tab==label)
                                                 MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant)
                                         })
@@ -98,6 +98,7 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
                                             QuickSlider("Inner shadow",look.innerShade,0..100){change(base.copy(innerShade=it))}
                                             Text("Frost adds texture. Use Wallpaper to check the current preview against your home screen.",style=MaterialTheme.typography.bodySmall)
                                         }
+                                        "Layout"->FrameControls(look,::change)
                                         "Variations"->LookVariations(look,size,::change)
                                         else->SavedLooks(look,::change)
                                     }

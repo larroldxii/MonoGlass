@@ -66,15 +66,15 @@ internal object GalleryFinish {
 
     fun apply(source:Preset,category:String):Preset {
         val base=surface(responsive(source),category)
-        val p=base.copy(layout=base.layout.copy(adaptive=true),wideLayout=base.wideLayout?.copy(adaptive=true))
+        val p=base.copy(layout=base.layout.copy(adaptive=true,readable=true),wideLayout=base.wideLayout?.copy(adaptive=true,readable=true))
         val margin=when(category){
             "Signature"->0f
             "Photo","Photography"->0f
             "Home","Smart Home","Productivity","Fold Exclusive","Hi-Fi","Black Series"->.006f
-            "Clock","Calendar","Minimal","Minimalist","Ma"->.03f
-            "Dashboard","Galaxy Fold","Fold desk","System Monitoring"->.022f
+            "Clock","Calendar","Minimal","Minimalist","Ma"->.018f
+            "Dashboard","Galaxy Fold","Fold desk","System Monitoring"->.014f
             "Music","Plexamp","Spotify","Frequency"->.012f
-            else->.019f
+            else->.014f
         }
         val layers=p.layers.map{l->
             val hero=l.kind in listOf("Photo","Album art","Slideshow") && l.width>=.95f && l.height>=.95f
