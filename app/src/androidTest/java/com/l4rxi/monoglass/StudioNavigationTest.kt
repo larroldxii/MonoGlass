@@ -737,7 +737,7 @@ class StudioNavigationTest {
         val p=Preset(type="Custom",layers=listOf(CanvasLayer.create("Progress").copy(meter="battery")))
         check(!WidgetHealth.media(p) && !WidgetHealth.needsProgress(p))
         val thumb=StudioThumbnails.get(compose.activity,"test-cover",p,false)
-        check(thumb.width==360 && thumb===StudioThumbnails.get(compose.activity,"test-cover",p,false))
+        check(thumb.width==480 && thumb.height==440 && thumb===StudioThumbnails.get(compose.activity,"test-cover",p,false))
         val cover=android.graphics.Bitmap.createBitmap(320,160,android.graphics.Bitmap.Config.ARGB_8888)
         val cached=WidgetImages.art(cover)
         check(cached.width==144 && cached.height==72)
