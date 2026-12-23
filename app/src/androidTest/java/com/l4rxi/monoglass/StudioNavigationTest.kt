@@ -958,6 +958,41 @@ class StudioNavigationTest {
             controls.forEachIndexed{i,a->check(controls.drop(i+1).none{android.graphics.RectF.intersects(a,it)}){d.title}}
         }
     }
+    @Test fun layoutStudioAndMatchingSet(){
+        val ctx=compose.activity
+        val button=android.graphics.Bitmap.createBitmap(100,100,android.graphics.Bitmap.Config.ARGB_8888)
+        BlackDetails.transport(android.graphics.Canvas(button),android.graphics.RectF(0f,0f,100f,100f),
+            CanvasLayer.create("Play / pause"),true,android.graphics.Color.BLACK)
+        check(android.graphics.Color.red(button.getPixel(40,50))-android.graphics.Color.red(button.getPixel(50,50))>150)
+        val pill=FrameStyle.corner(QuickStyles.apply(Preset(),"Pure OLED"),"Pill")
+        for((w,h) in listOf(400 to 180,180 to 400)){
+            val image=GlassArt.background(w,h,1f,pill)
+            check(image.getPixel(20,20)==0)
+            check(image.getPixel(w/2,h/2)==android.graphics.Color.BLACK)
+        }
+        val weather=StudioLibrary.designs.first{it.title=="Weather station"}.build()
+        for(style in listOf("Pure OLED","Invisible")){
+            val design=QuickStyles.apply(weather,style)
+            val image=CanvasArt.render(ctx,StudioParts.forSize(design,440,200),440,200,1f,sample=true)
+            check(image.getPixel(220,12)==if(style=="Invisible")0 else android.graphics.Color.BLACK)
+        }
+        navigate("Library")
+        compose.onNodeWithTag("new_collection").performScrollTo().performClick()
+        compose.onNodeWithTag("set_Midnight").performScrollTo().performClick()
+        compose.onNodeWithText("Create · 4").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        navigate("Gallery")
+        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("style_studio")
+        compose.onNodeWithTag("style_studio").performScrollTo().performClick()
+        compose.onNodeWithTag("studio_Layout").performClick()
+        compose.onNodeWithTag("surface_Borderless").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Spacious").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("edge_fit").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Pill").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("keep_look").performClick()
+    }
+
     @Test fun styleStudioComparesAndAppliesLooks(){
         val store=Store(compose.activity)
         val key="Studio-"+java.util.UUID.randomUUID().toString().take(6)

@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ internal object DesignSets{
     var selected by rememberSaveable{mutableStateOf(arrayListOf<String>())}
     var look by rememberSaveable{mutableStateOf(QuickStyles.names.first())}
     var color by rememberSaveable{mutableStateOf("#FFFFFF")}
+    var matched by rememberSaveable{mutableStateOf("")}
     var starter by rememberSaveable{mutableStateOf(saved.isEmpty())}
     val picked=saved.filter{it.id in selected}
     val taken=saved.any{it.folder.equals(folder.trim(),true)}
@@ -49,24 +51,54 @@ internal object DesignSets{
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
             OutlinedTextField(folder,{folder=it.take(60)},label={Text("New folder name")},singleLine=true)
             if(taken && folder.isNotBlank())Text("Choose a new folder name.")
-            FilterChip(starter,{starter=!starter},{Text("Home screen set · 5 widgets")},modifier=Modifier.testTag("home_set"))
-            if(starter)Text("Clock, weather, music, battery and calendar. Set the weather location after creating the set.")
-            else Text("Creates styled copies. Select linked pages and alternate designs to include them.")
-            Options(QuickStyles.names,look){look=it}
-            Options(BlackStyle.ink,color){color=it}
-            if(!starter)saved.forEach{p->
-                val checked=p.id in selected
-                Row(Modifier.fillMaxWidth().clickable{
-                    selected=ArrayList(if(checked)selected-p.id else selected+p.id)
-                },verticalAlignment=Alignment.CenterVertically){
-                    Checkbox(checked,null)
-                    Text(p.name+" · "+p.folder.ifBlank{"Unfiled"})
+            Text("Matching sets",style=MaterialTheme.typography.titleSmall)
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                HomeCollection.collections.keys.forEach{name->
+                    FilterChip(matched==name,{matched=if(matched==name)"" else name},{Text(name)},Modifier.testTag("set_"+name))
+                }
+            }
+            if(matched.isNotEmpty()){
+                val context=LocalContext.current
+                val style=HomeCollection.collections.getValue(matched)
+                Text(style.finish+" · "+style.density+" · "+style.corner)
+                val samples=remember(matched){HomeCollection.matching("",matched).map{model->
+                    CanvasArt.render(context,StudioParts.forSize(model,440,200),440,200,1f,sample=true).asImageBitmap()
+                }}
+                samples.chunked(2).forEach{pair->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        pair.forEach{bitmap->
+                            PreviewScene(Modifier.weight(1f).aspectRatio(2f)){
+                                Image(bitmap,null,Modifier.fillMaxSize().padding(3.dp))
+                            }
+                        }
+                    }
+                }
+                Text("Clock, weather, music and battery. Set the weather location after creating the set.")
+            }else{
+                FilterChip(starter,{starter=!starter},{Text("Home screen set · 5 widgets")},modifier=Modifier.testTag("home_set"))
+                if(starter)Text("Clock, weather, music, battery and calendar. Set the weather location after creating the set.")
+                else Text("Creates styled copies. Select linked pages and alternate designs to include them.")
+                Options(QuickStyles.names,look){look=it}
+                Options(BlackStyle.ink,color){color=it}
+                if(!starter)saved.forEach{p->
+                    val checked=p.id in selected
+                    Row(Modifier.fillMaxWidth().clickable{
+                        selected=ArrayList(if(checked)selected-p.id else selected+p.id)
+                    },verticalAlignment=Alignment.CenterVertically){
+                        Checkbox(checked,null)
+                        Text(p.name+" · "+p.folder.ifBlank{"Unfiled"})
+                    }
                 }
             }
         }
-    },confirmButton={TextButton(enabled=folder.isNotBlank()&&!taken&&(starter || picked.size in 1..250),onClick={
-        done(if(starter)HomeCollection.create(folder.trim(),look,color) else DesignSets.copies(picked,folder,look,color),folder.trim());open=false
-    }){Text("Create · "+if(starter)5 else picked.size)}},dismissButton={TextButton(onClick={open=false}){Text("Cancel")}})
+    },confirmButton={TextButton(enabled=folder.isNotBlank()&&!taken&&(matched.isNotEmpty() || starter || picked.size in 1..250),onClick={
+        val copies=when{
+            matched.isNotEmpty()->HomeCollection.matching(folder.trim(),matched)
+            starter->HomeCollection.create(folder.trim(),look,color)
+            else->DesignSets.copies(picked,folder,look,color)
+        }
+        done(copies,folder.trim());open=false
+    }){Text("Create · "+when{matched.isNotEmpty()->4;starter->5;else->picked.size})}},dismissButton={TextButton(onClick={open=false}){Text("Cancel")}})
 }
 
 @Composable internal fun RevisionTools(id:Int,original:Preset,draft:Preset,restore:(Preset)->Unit){

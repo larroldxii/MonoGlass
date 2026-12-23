@@ -188,14 +188,15 @@ object CanvasArt {
             set(java.util.Calendar.HOUR_OF_DAY,10);set(java.util.Calendar.MINUTE,8)
         }.time else java.util.Date()
         val art=if(!p.kit.albumGlow && p.layers.none{!it.hidden && it.kind=="Album art"})null else if(sample)GallerySamples.sleeve(p.name) else playback?.art?:Music.art(ctrl)
-        if(p.kit.albumGlow && art!=null)PlaybackStyle.glow(c,art)
+        val backdrop=p.glassStyle!="Clear" && p.glassStyle!="Pure OLED"
+        if(backdrop && p.kit.albumGlow && art!=null)PlaybackStyle.glow(c,art)
         if(p.layout.alpha<100)c.saveLayerAlpha(0f,0f,w.toFloat(),h.toFloat(),p.layout.alpha*255/100)
         val station=p.layers.firstOrNull{!it.hidden && it.kind=="Weather" && it.value=="Daylight"}
         val sunlight=station?.let{Weather.daylight(ctx,it,sample)}
         if(sunlight!=null){
             c.save()
             val bounds=RectF(0f,0f,w.toFloat(),h.toFloat())
-            SignatureArt.scene(c,bounds,p,scale,49,weather=true)
+            if(backdrop)SignatureArt.scene(c,bounds,p,scale,49,weather=true)
             val chart=if(station.height>.4f)RectF(w*.47f,h*.38f,w*.94f,h*.91f)
                 else RectF(w*.08f,h*.57f,w*.92f,h*.94f)
             EditionArt.daylight(c,chart,sunlight,tint(station))
@@ -220,7 +221,7 @@ object CanvasArt {
             c.clipRect(r)
             when(l.kind) {
                 "Shape"->if(l.option=="Zone label")EditionArt.zoneLabel(c,r,l,p,tint(l.copy(color=p.color)),now.toInstant())
-                else if(l.option=="Moonrise")SignatureArt.scene(c,r,p,scale,l.opacity)
+                else if(l.option=="Moonrise"){if(backdrop)SignatureArt.scene(c,r,p,scale,l.opacity)}
                 else if(l.option=="Steel bezel" || l.option=="Black bezel")BlackDetails.bezel(c,r,l) else {val path=Contour.path(l,r,scale)
                     if(l.fillEnd.isNotEmpty()){
                         val rad=Math.toRadians(l.fillAngle.toDouble())

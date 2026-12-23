@@ -11,12 +11,15 @@ import java.util.UUID
 data class GlassFinish(val corners:List<Int> = emptyList(),val start:Int=100,val end:Int=100,
     val zoom:Int=100,val x:Int=0,val y:Int=0,
     val material:String="Plain",val texture:Int=48,val relief:String="Flat",val bevel:Int=40,
-    val intensity:Int=100,val contrast:Boolean=false){
+    val intensity:Int=100,val contrast:Boolean=false,val pill:Boolean=false){
     fun json()=JSONObject().put("corners",JSONArray(corners)).put("start",start).put("end",end)
         .put("zoom",zoom).put("x",x).put("y",y)
-        .put("material",material).put("texture",texture).put("relief",relief).put("bevel",bevel).put("intensity",intensity).put("contrast",contrast)
+        .put("material",material).put("texture",texture).put("relief",relief).put("bevel",bevel).put("intensity",intensity).put("contrast",contrast).put("pill",pill)
     fun outline(bounds:RectF,radius:Float,scale:Float)=Path().apply{
-        if(corners.size!=4)addRoundRect(bounds,radius,radius,Path.Direction.CW)
+        if(pill){
+            val cap=minOf(bounds.width(),bounds.height())/2f
+            addRoundRect(bounds,cap,cap,Path.Direction.CW)
+        }else if(corners.size!=4)addRoundRect(bounds,radius,radius,Path.Direction.CW)
         else addRoundRect(bounds,FloatArray(8){corners[it/2]*scale},Path.Direction.CW)
     }
     companion object{
@@ -28,7 +31,7 @@ data class GlassFinish(val corners:List<Int> = emptyList(),val start:Int=100,val
                 j.optInt("zoom",100).coerceIn(100,250),j.optInt("x").coerceIn(-100,100),j.optInt("y").coerceIn(-100,100),
                 j.optString("material").takeIf{it in BlackMaterials.names}?:"Plain",j.optInt("texture",48).coerceIn(0,100),
                 j.optString("relief").takeIf{it in BlackMaterials.reliefs}?:"Flat",j.optInt("bevel",40).coerceIn(0,100),
-                j.optInt("intensity",100).coerceIn(0,100),j.optBoolean("contrast"))
+                j.optInt("intensity",100).coerceIn(0,100),j.optBoolean("contrast"),j.optBoolean("pill"))
         }
     }
 }

@@ -269,7 +269,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         val sy=1f-shown.layout.vertical/50f
         val cw=outerW*sx
         val ch=outerH*sy
-        Box(Modifier.align(Alignment.Center).size(cw,ch)){
+        Box(Modifier.align(Alignment.Center).requiredSize(cw,ch)){
         visibleLayers.forEach{l->
             val isSelected=l.id in selection||selected==l.id
             Box(Modifier.offset(cw*l.x,ch*l.y).size(cw*l.width,ch*l.height)
@@ -780,7 +780,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         StylePanel(p,wide,{onSize(if(it)"Wide" else "Large")}){changed(it)}
         GlassControls(p){changed(it)}
         LayerSlider("Background opacity",p.opacity,0..100,true,{changed(current.copy(opacity=it))},{})
-        LayerSlider("Rounded corners",p.radius,0..40,true,{changed(current.copy(radius=it))},{})
+        LayerSlider("Rounded corners",p.radius,0..40,true,{changed(current.copy(radius=it,finish=current.finish.copy(pill=false)))},{})
         TextButton(onClick={effectsMore=!effectsMore}){Text(if(effectsMore)"Hide advanced background options" else "More background options")}
         if(effectsMore){Text("Custom canvas size · preview ratio",fontWeight=FontWeight.Medium)
         LayerSlider("Width · dp",p.canvasWidth,80..800,true,{changed(current.copy(canvasWidth=it));onSize("Custom")},{})

@@ -53,10 +53,22 @@ object GlassEffects {
                 c.drawPath(p.finish.outline(inside,(radius-inset).coerceAtLeast(0f),scale),paint)
                 paint.style=Paint.Style.FILL
             }
-            // A broad, low-opacity reflection between the rim and the shaded interior.
-            paint.shader=LinearGradient(startX,startY,r.centerX()-x,r.centerY()-y,
-                intArrayOf(t,Color.argb(a/5,255,255,255),t),floatArrayOf(.08f,.28f,.42f),Shader.TileMode.CLAMP)
-            c.drawRect(r,paint)
+            // A tapered reflection follows the chosen light angle. Keep the center clear for text.
+            c.save()
+            c.translate(r.centerX(),r.centerY())
+            c.rotate(p.gradientAngle.toFloat())
+            val span=kotlin.math.hypot(r.width(),r.height())*.5f
+            val depth=(kotlin.math.abs(x)+kotlin.math.abs(y)).coerceAtLeast(1f)
+            paint.shader=LinearGradient(depth*.16f,0f,depth,0f,
+                intArrayOf(t,Color.argb(a/4,255,255,255),Color.argb(a/14,255,255,255),t),
+                floatArrayOf(0f,.38f,.72f,1f),Shader.TileMode.CLAMP)
+            val sweep=Path().apply{
+                moveTo(depth*.18f,-span)
+                cubicTo(depth*.72f,-span*.5f,depth*.64f,span*.35f,depth*.23f,span)
+                lineTo(span,span);lineTo(span,-span);close()
+            }
+            c.drawPath(sweep,paint)
+            c.restore()
             paint.shader=null
         }
         if(p.frost>0&&p.glassStyle!="Clear"){
