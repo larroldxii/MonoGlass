@@ -36,22 +36,25 @@ internal object DesignSets{
 
 @Composable internal fun CollectionBuilder(saved:List<Preset>,done:(List<Preset>,String)->Unit){
     var open by rememberSaveable{mutableStateOf(false)}
-    OutlinedButton(enabled=saved.isNotEmpty(),onClick={open=true},modifier=Modifier.fillMaxWidth().testTag("new_collection")){Text("Create themed collection")}
+    OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth().testTag("new_collection")){Text("Create themed collection")}
     if(!open)return
     var folder by rememberSaveable{mutableStateOf("")}
     var selected by rememberSaveable{mutableStateOf(arrayListOf<String>())}
     var look by rememberSaveable{mutableStateOf(QuickStyles.names.first())}
     var color by rememberSaveable{mutableStateOf("#FFFFFF")}
+    var starter by rememberSaveable{mutableStateOf(saved.isEmpty())}
     val picked=saved.filter{it.id in selected}
     val taken=saved.any{it.folder.equals(folder.trim(),true)}
     AlertDialog(onDismissRequest={open=false},title={Text("New collection")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
             OutlinedTextField(folder,{folder=it.take(60)},label={Text("New folder name")},singleLine=true)
             if(taken && folder.isNotBlank())Text("Choose a new folder name.")
-            Text("Creates styled copies. Select linked pages and alternate designs to include them.")
+            FilterChip(starter,{starter=!starter},{Text("Home screen set · 5 widgets")},modifier=Modifier.testTag("home_set"))
+            if(starter)Text("Clock, weather, music, battery and calendar. Set the weather location after creating the set.")
+            else Text("Creates styled copies. Select linked pages and alternate designs to include them.")
             Options(QuickStyles.names,look){look=it}
             Options(BlackStyle.ink,color){color=it}
-            saved.forEach{p->
+            if(!starter)saved.forEach{p->
                 val checked=p.id in selected
                 Row(Modifier.fillMaxWidth().clickable{
                     selected=ArrayList(if(checked)selected-p.id else selected+p.id)
@@ -61,9 +64,9 @@ internal object DesignSets{
                 }
             }
         }
-    },confirmButton={TextButton(enabled=folder.isNotBlank()&&!taken&&picked.size in 1..250,onClick={
-        done(DesignSets.copies(picked,folder,look,color),folder.trim());open=false
-    }){Text("Create · "+picked.size)}},dismissButton={TextButton(onClick={open=false}){Text("Cancel")}})
+    },confirmButton={TextButton(enabled=folder.isNotBlank()&&!taken&&(starter || picked.size in 1..250),onClick={
+        done(if(starter)HomeCollection.create(folder.trim(),look,color) else DesignSets.copies(picked,folder,look,color),folder.trim());open=false
+    }){Text("Create · "+if(starter)5 else picked.size)}},dismissButton={TextButton(onClick={open=false}){Text("Cancel")}})
 }
 
 @Composable internal fun RevisionTools(id:Int,original:Preset,draft:Preset,restore:(Preset)->Unit){

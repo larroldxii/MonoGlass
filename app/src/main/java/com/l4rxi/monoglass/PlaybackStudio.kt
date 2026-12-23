@@ -139,7 +139,7 @@ internal fun Preset.animatedNow(frame:PlaybackFrame?)=motionLayers() &&
     FilterChip(p.kit.albumGlow,{change(p.copy(kit=p.kit.copy(albumGlow=!p.kit.albumGlow)))},
         {Text("Album glow")},modifier=Modifier.testTag("album_glow"))
     if(p.kit.albumGlow)Text("A tint from the current cover follows the glass. Clear backgrounds stay clear.",fontSize=12.sp)
-    if(p.kit.flipCover || PlaybackStyle.canFlip(p)){
+    if(!p.kit.home.record && (p.kit.flipCover || PlaybackStyle.canFlip(p))){
         val flip=p.kit.flipCover
         FilterChip(flip,{change(PlaybackStyle.flip(p,!flip))},{Text("Tap artwork for details")},
             modifier=Modifier.testTag("flip_artwork"))

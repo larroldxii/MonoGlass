@@ -184,7 +184,7 @@ object CanvasArt {
         if(p.kit.albumGlow && art!=null)PlaybackStyle.glow(c,art)
         if(p.layout.alpha<100)c.saveLayerAlpha(0f,0f,w.toFloat(),h.toFloat(),p.layout.alpha*255/100)
         val musicFraction=if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f)else null
-        val flipped=p.layers.filter{!it.hidden && it.kind=="Album art" && it.spin && it.option=="Track details"}
+        val flipped=p.layers.filter{!it.hidden && (it.kind=="Album art" && it.spin && it.option=="Track details" || it.action==HomePanels.art && !it.spin)}
         p.layers.filterNot{it.hidden}.forEach{layer->
             if(flipped.any{PlaybackStyle.spindle(it,layer)})return@forEach
             val l=p.layout.typography(layer)
@@ -308,7 +308,10 @@ object CanvasArt {
                     text(ctx,c,r,l,scale,event?.replaceFirst("  ","\n") ?: if (
                         ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)==0
                     ) "No timed events this week" else "Allow calendar access")
-                } else UtilityElements.rows(c,r,l,scale,UtilityElements.agenda(ctx),false)
+                } else {
+                    val rows=UtilityElements.agenda(ctx)
+                    UtilityElements.rows(c,r,l,scale,if(l.option=="Compact")rows.take(if(r.height()>65*scale)2 else 1) else rows,false)
+                }
                 "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.today().value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
                 "Photo collage"->if(sample){
                     repeat(4){i->
@@ -330,7 +333,15 @@ object CanvasArt {
                 "System info"->text(ctx,c,r,l,scale,AdvancedElements.system(ctx,l.option))
                 "Weather"->{
                     val field=if(sample)GallerySamples.weather(l.option) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
-                    if(l.value=="Forecast" && l.option=="Temperature"){
+                    if(l.action==HomePanels.weather && l.option!="Temperature" && '\n' in field){
+                        val lines=field.lines()
+                        val columns=if(r.width()>r.height()*1.5f)2 else 1
+                        val per=(lines.size+columns-1)/columns
+                        lines.chunked(per).forEachIndexed{i,part->
+                            val cell=RectF(r.left+i*r.width()/columns,r.top,r.left+(i+1)*r.width()/columns,r.bottom)
+                            text(ctx,c,cell,l.copy(align="Center"),scale,part.joinToString("\n"))
+                        }
+                    }else if(l.value=="Forecast" && l.option=="Temperature"){
                         val split=r.top+r.height()*.68f
                         val ready=field!="Set location" && field!="—"
                         val headline=if(ready)l else l.copy(size=16)
@@ -465,6 +476,7 @@ object CanvasArt {
                 in PlayerTools.modes->WidgetActions.pending(ctx,id,"mode:"+p.id+":"+l.id+":"+l.action)
                 "Back 10s"->WidgetActions.pending(ctx,id,"seekBack")
                 "Forward 10s"->WidgetActions.pending(ctx,id,"seekForward")
+                HomePanels.events,HomePanels.weather,HomePanels.art->WidgetActions.pending(ctx,id,"panel:"+p.id+":"+l.action)
                 "Toggle details"->WidgetActions.pending(ctx,id,"details:"+p.id)
                 "Refresh"->WidgetActions.pending(ctx,id,"weather")
                 "Home Assistant"->HomeAssistant.pending(ctx,id,l.id)

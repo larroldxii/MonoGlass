@@ -22,7 +22,7 @@ import java.util.Date
 
 internal object WidgetHealth {
     private val dynamic=setOf("HA control","Calendar","Countdown","Battery","Ring","System info","Weather","Slideshow","Agenda","Screen time","Network","Track title","Artist","Album art","Play / pause","Music bars")
-    fun periodic(p:Preset)=p.kit.pages.isNotEmpty() || p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music") ||
+    fun periodic(p:Preset)=p.kit.home.agenda || p.kit.pages.isNotEmpty() || p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music") ||
         p.type=="Custom" && p.layers.any{l-> !l.hidden && (l.daily() || l.kind in dynamic || l.accent || l.kind=="Progress" ||
             l.condition.isNotBlank() || l.meter.isNotBlank() || Expressions.token.containsMatchIn(l.value))}
     fun musicExpression(p:Preset):Boolean{
@@ -30,7 +30,7 @@ internal object WidgetHealth {
         return uses(p.kit.vars)||p.layers.any{!it.hidden && (uses(it.condition)||uses(it.meter)||uses(it.value))}
     }
     fun onMediaChange(root:Preset,visible:Preset)=
-        (root.kit.mode=="Playing" && root.kit.pages.isNotEmpty()) || media(visible) || musicExpression(visible)
+        (root.kit.mode in listOf("Playing","Adaptive") && root.kit.pages.isNotEmpty()) || media(visible) || musicExpression(visible)
     fun needsProgress(p:Preset,expanded:Boolean?=null)=p.type=="Music" && p.showProgress || musicExpression(p) ||
         p.type=="Custom" && p.layers.any{!it.hidden && (expanded==null || WidgetInteraction.active(it,expanded)) && it.meter.isBlank() &&
             (it.kind=="Progress" || it.kind=="Ring" && it.option=="Music" || p.kit.flipCover && expanded!=false && it.kind=="Album art" && it.action=="Toggle details")}
@@ -136,10 +136,19 @@ private fun stamp(time:Long)=if(time<=0L)"None yet" else
             if(message.isNotEmpty())Text(message)
             ids.forEach { id -> key(id){
                 val saved=remember(now){store.widget(id)}
-                val p=remember(now){saved?.let{SmartRules.effective(c,StackEngine.resolve(c,id,it).design)}}
+                val page=remember(now){saved?.let{StackEngine.resolve(c,id,it)}}
+                val p=remember(now){page?.let{SmartRules.effective(c,it.design)}}
                 HorizontalDivider()
                 Text((p?.name ?: "Unconfigured widget")+" · #"+id,style=MaterialTheme.typography.titleMedium)
                 if(p!=null){
+                    if(saved!=null && page!=null && saved.kit.pages.isNotEmpty()){
+                        Text(saved.kit.mode+" · Page "+(page.index+1)+" of "+page.total)
+                        if(saved.kit.mode!="Tap")TextButton(onClick={
+                            message=runCatching{StackEngine.resume(c,id);now=System.currentTimeMillis();"Automatic stack resumed"}
+                                .getOrDefault("Could not resume stack")
+                        }){Text("Resume automatic stack")}
+                        if(page.total<=saved.kit.pages.size)Text("Missing stack pages. Reconnect them in the editor.",color=MaterialTheme.colorScheme.error)
+                    }
                     val last=WidgetHealth.last(c,id)
                     Text(WidgetHealth.status(c,id,p,now))
                     val home=p.layers.filter{it.kind=="HA control"&&!it.hidden}

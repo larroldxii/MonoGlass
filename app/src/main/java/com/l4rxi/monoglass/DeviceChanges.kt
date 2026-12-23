@@ -22,6 +22,8 @@ internal object DeviceChanges {
                 if(p.smart.mode in triggers || p.kit.pages.isNotEmpty() || p.hasCapsule()){
                     val page=StackEngine.resolve(c,id,p).design
                     if(page.smart.mode in triggers || page.hasCapsule()) Weather.refreshOne(c,id)
+                    else if(p.kit.mode in listOf("Charging","Adaptive","Low battery"))
+                        runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Stack refresh failed",it)}
                 }
             }
         }
@@ -49,13 +51,73 @@ internal object DeviceChanges {
             },handler)
         }
         runCatching{
+            var level=-1
             val receiver=object:BroadcastReceiver(){
-                override fun onReceive(context:Context,intent:Intent){queue()}
+                override fun onReceive(context:Context,intent:Intent){
+                    if(intent.action==Intent.ACTION_BATTERY_CHANGED){
+                        val next=intent.getIntExtra(BatteryManager.EXTRA_LEVEL,-1)*100 /
+                            intent.getIntExtra(BatteryManager.EXTRA_SCALE,100).coerceAtLeast(1)
+                        val previous=level
+                        level=next
+                        if(previous!=next && previous>=0 && minOf(next,previous)<=50){
+                            val store=Store(c)
+                            GlassWidget.ids(c).forEach{id->
+                                val p=store.widget(id)?:return@forEach
+                                val limit=p.kit.home.threshold
+                                if(p.kit.mode in listOf("Adaptive","Low battery") && p.kit.pages.isNotEmpty() &&
+                                    (next<=limit)!=(previous<=limit)){
+                                    runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Battery stack update failed",it)}
+                                }
+                            }
+                        }
+                    }else if(intent.action==Intent.ACTION_USER_PRESENT){
+                        val now=System.currentTimeMillis()
+                        val store=Store(c)
+                        for(id in GlassWidget.ids(c)){
+                            val p=store.widget(id)?:continue
+                            if(WidgetHealth.periodic(p) && now-WidgetHealth.last(c,id) !in 0L..(if(savingPower(c))900000L else 120000L))
+                                runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Unlock refresh failed",it)}
+                        }
+                    }else queue()
+                }
             }
-            val filter=IntentFilter(BatteryManager.ACTION_CHARGING).apply{addAction(BatteryManager.ACTION_DISCHARGING)}
+            val filter=IntentFilter(BatteryManager.ACTION_CHARGING).apply{
+                addAction(BatteryManager.ACTION_DISCHARGING)
+                addAction(Intent.ACTION_BATTERY_CHANGED)
+                addAction(Intent.ACTION_BATTERY_LOW)
+                addAction(Intent.ACTION_BATTERY_OKAY)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
             if(Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED)
             else c.registerReceiver(receiver,filter)
         }
+    }
+}
+
+class WidgetRecovery:BroadcastReceiver(){
+    override fun onReceive(context:Context,intent:Intent){
+        if(intent.action !in listOf(Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_MY_PACKAGE_REPLACED))return
+        val c=context.applicationContext
+        if(GlassWidget.ids(c).isEmpty())return
+        Weather.schedule(c)
+        WorkManager.getInstance(c).enqueueUniqueWork("restore-widgets",ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<RestoreWidgets>().build())
+    }
+}
+
+class RestoreWidgets(c:Context,params:WorkerParameters):Worker(c,params){
+    override fun doWork():Result{
+        val c=applicationContext
+        val store=Store(c)
+        var failed=false
+        for(id in GlassWidget.ids(c)){
+            if(store.widget(id)==null)continue
+            runCatching{GlassWidget.render(c,id)}.onFailure{
+                failed=true
+                StudioDiagnostics.record(c,"Widget recovery failed",it)
+            }
+        }
+        return if(failed && runAttemptCount<2)Result.retry() else Result.success()
     }
 }
 

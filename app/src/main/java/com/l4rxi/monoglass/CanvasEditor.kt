@@ -806,6 +806,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             PlayerAppearance(p){checkpoint();changed(it)}
             Text("Auto follows playback. A named player controls only that app.",fontSize=12.sp)
         }
+        TapPanels(p){checkpoint();changed(it)}
         KitPanel(p){checkpoint();changed(it)}
         SmartRulePanel(p){checkpoint();changed(it)}
         if(!installed)TextButton(onClick=onManual){Text("Need help adding to home screen?")}
