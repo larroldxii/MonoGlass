@@ -328,7 +328,8 @@ class StudioNavigationTest {
         }
         check(roots.distinct().size==6)
         if(compose.activity.resources.configuration.screenWidthDp>=600)waitForTag("gallery_stage")
-        compose.onNodeWithTag("featured_Stealth").performScrollTo().performClick()
+        compose.onNodeWithTag("collection_strip").performScrollTo()
+        compose.onNodeWithTag("featured_Stealth").performScrollTo().assertIsDisplayed().performClick()
         waitForTag("open_bundle")
         compose.onNodeWithTag("open_bundle").performScrollTo().performClick()
         waitForTag("bundle_swipe")

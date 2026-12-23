@@ -423,23 +423,23 @@ open class MainActivity:ComponentActivity(){
                                     GalleryBoard(template,wide,galleryFormat=="Both",Modifier.testTag("template_"+design.title)
                                         .clickable{useTemplate(design.title,appearance.template(design.build()),if(wide)"Wide" else "Large")})
                                     TemplateTitle(design.title,preferences,design.category)
-                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
-                                        TextButton(onClick={detail=design.title},modifier=Modifier.testTag("detail_"+design.title),contentPadding=PaddingValues(5.dp)){Text("Preview",fontSize=12.sp)}
+                                    Row(Modifier.fillMaxWidth()){
+                                        TextButton(onClick={detail=design.title},modifier=Modifier.weight(1f).testTag("detail_"+design.title),contentPadding=PaddingValues(5.dp)){Text("Preview",fontSize=12.sp)}
                                         TextButton(onClick={
                                             if(compareFirst==design.title)compareFirst=null
                                             else if(compareFirst==null)compareFirst=design.title
                                             else compareSecond=design.title
-                                        },modifier=Modifier.testTag("compare_card_"+design.title),contentPadding=PaddingValues(5.dp)){
+                                        },modifier=Modifier.weight(1f).testTag("compare_card_"+design.title),contentPadding=PaddingValues(5.dp)){
                                             Text(if(compareFirst==design.title)"Cancel" else if(compareFirst==null)"Compare" else "Pair",fontSize=12.sp)
                                         }
-                                        if(splitGallery)TextButton(onClick={selectedTemplate=design.title},modifier=Modifier.testTag("stage_"+design.title)){Text("Inspect")}
+                                        if(splitGallery)TextButton(onClick={selectedTemplate=design.title},modifier=Modifier.weight(1f).testTag("stage_"+design.title)){Text("Inspect")}
                                     }
                                 }
                             }
                             if(!leading)repeat(galleryColumns-row.size){Spacer(Modifier.weight(1f))}
                         }
                         if(index==minOf(1,rows.lastIndex) && currentPage==0 && galleryCategory=="All" && gallerySearch.isBlank()){
-                            FeaturedCollections{group->galleryCategory=group;scope.launch{scroll.scrollTo(0)}}
+                            Column(Modifier.testTag("collection_strip")){FeaturedCollections{group->galleryCategory=group;scope.launch{scroll.scrollTo(0)}}}
                         }
                     }
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
