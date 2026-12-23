@@ -40,7 +40,8 @@ internal object BlackDetails {
         val center=l.kind=="Play / pause"
         if(center)disc(50f,50f,43f,38)
         if(l.kind=="Previous")c.rotate(180f,50f,50f)
-        p.color=color
+        // The center disc remains dark on both light and dark glass.
+        p.color=if(center && Color.red(color)<150)Color.argb(Color.alpha(color),255,255,255) else color
         if(center && playing){
             for(x in listOf(35f,55f))c.drawRoundRect(x,31f,x+10f,69f,2f,2f,p)
         }else{

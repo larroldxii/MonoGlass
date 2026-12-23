@@ -118,7 +118,8 @@ internal object HomeCollection {
             StudioLibrary.designs.first{it.title==title}.build()
         }
         return DesignSets.copies(base,folder,style.finish,"#FFFFFF").map{p->
-            val shaped=FrameStyle.corner(FrameStyle.density(p,style.density),style.corner)
+            val surface=if(style.finish=="Crystal")p.copy(opacity=48) else p
+            val shaped=FrameStyle.corner(FrameStyle.density(surface,style.density),style.corner)
             shaped.copy(smart=SmartRule(),kit=shaped.kit.copy(home=HomeOptions(
                 forecast=p.name=="Weather station",record=p.name=="Now playing")))
         }

@@ -960,6 +960,10 @@ class StudioNavigationTest {
     }
     @Test fun layoutStudioAndMatchingSet(){
         val ctx=compose.activity
+        val button=android.graphics.Bitmap.createBitmap(100,100,android.graphics.Bitmap.Config.ARGB_8888)
+        BlackDetails.transport(android.graphics.Canvas(button),android.graphics.RectF(0f,0f,100f,100f),
+            CanvasLayer.create("Play / pause"),true,android.graphics.Color.BLACK)
+        check(android.graphics.Color.red(button.getPixel(40,50))-android.graphics.Color.red(button.getPixel(50,50))>150)
         val pill=FrameStyle.corner(QuickStyles.apply(Preset(),"Pure OLED"),"Pill")
         for((w,h) in listOf(400 to 180,180 to 400)){
             val image=GlassArt.background(w,h,1f,pill)
