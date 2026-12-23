@@ -27,25 +27,49 @@ object StudioLibrary {
     private fun design(name:String,layers:List<CanvasLayer>)=Preset(name=name,type="Custom",radius=24,border=15,opacity=90,layers=layers,folder="Gallery")
     val designs=listOf(
         Design("Time / mono","Oversized digital clock and date","Clock",true){
-            design("Time / mono",listOf(layer("Date",.06f,.10f,.88f,.23f,14,color="#BBBBBB"),layer("Clock",.06f,.33f,.88f,.57f,48,bold=true)))
+            design("Time / mono",listOf(
+                layer("Clock",.04f,.07f,.92f,.56f,84,align="Center").copy(weight=300,wideBox=LayerBox(.02f,.1f,.58f,.8f)),
+                layer("Date",.05f,.68f,.43f,.17f,18,option="Weekday",align="Center").copy(wideBox=LayerBox(.63f,.25f,.34f,.24f)),
+                layer("Date",.52f,.68f,.43f,.17f,18,option="Month day",align="Center").copy(wideBox=LayerBox(.63f,.51f,.34f,.24f))
+            )).copy(wideAt=360)
         },
         Design("Orbit","Analog clock with power readout","Clock",false){
-            design("Orbit",listOf(layer("Analog clock",.12f,.05f,.76f,.66f),layer("Battery",.14f,.74f,.72f,.20f,20,align="Center")))
+            design("Orbit",listOf(layer("Analog clock",.12f,.04f,.76f,.65f,option="Index"),layer("Battery",.30f,.71f,.40f,.23f,19,option="Charging bar",align="Center")))
         },
         Design("Now playing","Artwork, track and playback controls","Music",true){
             design("Now playing",listOf(layer("Album art",.04f,.11f,.30f,.78f),layer("Track title",.39f,.09f,.56f,.22f,19,bold=true),layer("Artist",.39f,.31f,.56f,.18f,13,color="#BBBBBB"),layer("Progress",.39f,.52f,.56f,.12f),layer("Previous",.40f,.68f,.16f,.24f,20,align="Center"),layer("Play / pause",.59f,.68f,.16f,.24f,20,align="Center"),layer("Next",.78f,.68f,.16f,.24f,20,align="Center")))
         },
         Design("System monitor","Three independent system indicators","System",true){
-            design("System monitor",listOf(layer("Ring",.04f,.08f,.28f,.65f,17,option="Battery",align="Center"),layer("Ring",.36f,.08f,.28f,.65f,17,option="RAM used",align="Center"),layer("Ring",.68f,.08f,.28f,.65f,17,option="Storage used",align="Center"),layer("Text",.04f,.78f,.28f,.14f,12,"Battery",align="Center"),layer("Text",.36f,.78f,.28f,.14f,12,"RAM",align="Center"),layer("Text",.68f,.78f,.28f,.14f,12,"Storage",align="Center")))
+            val metrics=listOf("Battery" to "Battery","RAM used" to "RAM","Storage used" to "Storage")
+            val gauges=metrics.mapIndexed{i,(source,_)->
+                val x=.025f+i*.32f
+                layer("Ring",x,.195f,.31f,.385f,17,option=source,align="Center")
+                    .copy(value="Gauge",weight=400,wideBox=LayerBox(x,.08f,.31f,.67f))
+            }
+            val labels=metrics.mapIndexed{i,(_,name)->
+                val x=.025f+i*.32f
+                layer("Text",x,.595f,.31f,.16f,13,name,align="Center")
+                    .copy(wideBox=LayerBox(x,.735f,.31f,.155f))
+            }
+            design("System monitor",gauges+labels).copy(wideAt=360)
         },
         Design("Month at a glance","Minimal monthly calendar","Calendar",false){
-            design("Month at a glance",listOf(layer("Calendar",.05f,.05f,.90f,.90f)))
+            design("Month at a glance",listOf(layer("Calendar",.035f,.035f,.93f,.93f,option="Sunday grid")))
         },
         Design("Until then","A countdown to a date of your choice","Calendar",true){
             design("Until then",listOf(layer("Text",.06f,.12f,.88f,.22f,14,"COUNTDOWN",color="#BBBBBB"),layer("Countdown",.06f,.35f,.88f,.52f,36,java.time.LocalDate.now().plusDays(7).toString(),bold=true)))
         },
-        Design("Weather station","Configure your location in Properties","Weather",true){
-            design("Weather station",listOf(layer("Weather",.05f,.08f,.57f,.50f,36,option="Temperature",bold=true),layer("Weather",.05f,.61f,.57f,.30f,15,option="Condition"),layer("Weather",.65f,.13f,.30f,.30f,14,option="Humidity",align="Center"),layer("Weather",.65f,.55f,.30f,.30f,14,option="Wind",align="Center")))
+        Design("Weather station","Set your location in Content","Weather",true){
+            design("Weather station",listOf(
+                layer("Weather",.04f,.055f,.92f,.34f,59,option="Temperature",align="Center")
+                    .copy(wideBox=LayerBox(.025f,.07f,.52f,.5f)),
+                layer("Weather",.08f,.40f,.84f,.23f,19,"Condition icon",option="Condition",align="Center")
+                    .copy(wideBox=LayerBox(.04f,.58f,.49f,.32f)),
+                layer("Weather",.035f,.69f,.45f,.245f,19,"Metric",option="Humidity",align="Center")
+                    .copy(wideBox=LayerBox(.58f,.08f,.39f,.39f)),
+                layer("Weather",.515f,.69f,.45f,.245f,19,"Metric",option="Wind",align="Center")
+                    .copy(wideBox=LayerBox(.58f,.53f,.39f,.39f))
+            )).copy(wideAt=360)
         },
         Design("Photo frame","Full-bleed photo with rounded corners","Photo",false){
             design("Photo frame",listOf(layer("Photo",.03f,.03f,.94f,.94f,20,align="Center")))
@@ -57,10 +81,10 @@ object StudioLibrary {
             design("Vinyl player",listOf(layer("Album art",.05f,.09f,.35f,.82f).copy(mask="Circle",spin=true,outline=1,outlineColor="#999999"),layer("Track title",.44f,.12f,.51f,.22f,17,bold=true),layer("Artist",.44f,.35f,.51f,.18f,13,color="#BBBBBB"),layer("Progress",.44f,.56f,.51f,.10f).copy(progressStyle="Dot"),layer("Previous",.44f,.71f,.15f,.21f,18,align="Center"),layer("Play / pause",.62f,.71f,.15f,.21f,18,align="Center"),layer("Next",.80f,.71f,.15f,.21f,18,align="Center"))).copy(highlight=20,innerShade=35)
         },
         Design("Daily dashboard","Battery, temperature, RAM and connection","System",true){
-            design("Daily dashboard",listOf(layer("Battery",.05f,.08f,.42f,.38f,30,bold=true),layer("System info",.52f,.08f,.43f,.38f,19,option="Battery temperature"),layer("System info",.05f,.53f,.90f,.18f,14,option="RAM used"),layer("Network",.05f,.76f,.90f,.17f,14)))
+            design("Daily dashboard",listOf(layer("Battery",.04f,.05f,.43f,.39f,35,option="Charging bar",align="Center"),layer("System info",.51f,.05f,.45f,.39f,19,"Metric",option="Battery temperature",align="Center"),layer("System info",.04f,.48f,.92f,.29f,16,"Metric",option="RAM used",align="Center"),layer("Network",.05f,.79f,.90f,.16f,14,align="Center")))
         },
         Design("Upcoming agenda","Next events from your Android calendar","Calendar",false){
-            design("Upcoming agenda",listOf(layer("Text",.05f,.04f,.90f,.16f,18,"UP NEXT",bold=true),layer("Agenda",.05f,.23f,.90f,.71f,15,option="Calendar")))
+            design("Upcoming agenda",listOf(layer("Text",.05f,.04f,.90f,.16f,18,"UP NEXT",bold=true),layer("Agenda",.05f,.23f,.90f,.71f,15,option="Calendar").copy(value="Timeline")))
         },
         Design("Today's checklist","Tap tasks to mark them complete","Productivity",false){
             design("Today's checklist",listOf(layer("Text",.06f,.05f,.88f,.17f,20,"TO DO",bold=true),layer("Checklist",.06f,.25f,.88f,.68f,18,"[ ] First task\n[ ] Second task\n[ ] Third task")))

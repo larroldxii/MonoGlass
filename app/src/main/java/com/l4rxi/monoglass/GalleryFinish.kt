@@ -16,14 +16,14 @@ internal object GalleryFinish {
             val cover=when(p.name){
                 "Now playing","Vinyl player"->{
                     wide=when(i){
-                        0->LayerBox(.035f,.08f,.38f,.84f)
+                        0->LayerBox(.025f,.07f,.39f,.86f)
                         1->LayerBox(.455f,.085f,.5f,.20f)
                         2->LayerBox(.455f,.29f,.5f,.13f)
                         3->LayerBox(.455f,.46f,.5f,.09f)
                         else->LayerBox(.45f+(i-4)*.17f,.60f,.17f,.33f)
                     }
                     when(i){
-                        0->LayerBox(.285f,.035f,.43f,.45f)
+                        0->LayerBox(.235f,.02f,.53f,.46f)
                         1->LayerBox(.06f,.50f,.88f,.112f)
                         2->LayerBox(.06f,.62f,.88f,.083f)
                         3->LayerBox(.09f,.72f,.82f,.052f)
@@ -43,16 +43,6 @@ internal object GalleryFinish {
                     wide=if(i==0)LayerBox(.08f,.07f,.42f,.86f) else LayerBox(.54f,.25f,.36f,.50f)
                     original
                 }
-                "Time / mono"->{
-                    wide=if(i==0)LayerBox(.625f,.32f,.35f,.36f) else LayerBox(.025f,.16f,.58f,.68f)
-                    if(i==0)LayerBox(.06f,.16f,.88f,.17f) else LayerBox(.055f,.34f,.89f,.48f)
-                }
-                "Weather station"->when(i){
-                    0->LayerBox(.08f,.07f,.84f,.37f)
-                    1->LayerBox(.08f,.46f,.84f,.17f)
-                    2->LayerBox(.08f,.69f,.40f,.19f)
-                    else->LayerBox(.52f,.69f,.40f,.19f)
-                }
                 "Across the world"->{
                     val city=i%3
                     LayerBox(if(i<3).06f else .5f,.065f+city*.30f,.44f,.26f)
@@ -61,7 +51,7 @@ internal object GalleryFinish {
                 else->original
             }
             l.copy(x=cover.x,y=cover.y,width=cover.width,height=cover.height,wideBox=wide,
-                align=if(p.name in listOf("Now playing","Vinyl player","Weather station"))"Center" else l.align)
+                align=if(p.name in listOf("Now playing","Vinyl player"))"Center" else l.align)
         })
     }
 
@@ -98,7 +88,7 @@ internal object GalleryFinish {
                 "Previous","Play / pause","Next"->placed.copy(option="Transport")
                 "Track title"->placed.copy(weight=600,color="#FFFFFF",size=placed.size.coerceIn(17,22))
                 "Clock"->when{
-                    p.name=="Time / mono"->placed.copy(size=80,bold=false,weight=300)
+                    p.name=="Time / mono" || category=="Signature"->placed.copy(bold=false,weight=300)
                     placed.option in listOf("Matrix","Segments","Hours","Minutes")->placed
                     category in listOf("Ma","Minimal","Minimalist")->placed.copy(weight=300,size=placed.size.coerceAtMost(50))
                     else->placed.copy(size=placed.size.coerceAtMost(54))
@@ -114,6 +104,7 @@ internal object GalleryFinish {
                 "Date"->if(category=="Photography")placed.copy(color="#FFFFFF",shadow=4,weight=600)
                     else placed.copy(color=if(category=="Minimal")"#DDDDDD" else "#CDCDCD")
                 "Photo","Album art"->when{
+                    p.name in listOf("Vinyl player","Turntable") && placed.spin->placed.copy(option="Groove")
                     p.name=="Photo frame"->placed.copy(radius=p.radius)
                     hero && p.layers.size>1->placed.copy(opacity=placed.opacity.coerceAtMost(40))
                     placed.radius>2 && placed.mask=="Rounded"->placed.copy(radius=placed.radius.coerceIn(12,18))
@@ -122,11 +113,20 @@ internal object GalleryFinish {
                 "Ring"->if(placed.value.isEmpty() && category in listOf("System","Futuristic","System Monitoring"))
                     placed.copy(value="Dial",stroke=4) else placed
                 "HA control","Switch","Checklist","Agenda"->placed.copy(weight=500)
-                "Weather","Battery"->if(placed.size>=20 && category!="Minimal")placed.copy(weight=600) else placed
+                "Weather","Battery"->when{
+                    p.name=="Weather station" || category=="Signature"->placed.copy(weight=400)
+                    placed.size>=20 && category!="Minimal"->placed.copy(weight=600)
+                    else->placed
+                }
                 else->placed
             }
         }
-        val finished=p.copy(layers=layers)
+        val finished=when(p.name){
+            "Weather station","System monitor","Orbit","Month at a glance","Upcoming agenda","Daily dashboard"->
+                QuickStyles.apply(p,"Graphite").copy(layers=layers,borderWidth=1,border=19,opacity=90,highlight=37,innerShade=28)
+            "Now playing","Vinyl player"->p.copy(layers=layers,kit=p.kit.copy(albumGlow=true),border=22,highlight=24)
+            else->p.copy(layers=layers)
+        }
         return BlackStyle.display(if(p.name=="Time / mono")
             QuickStyles.apply(finished,"Crystal").copy(opacity=48) else finished)
     }

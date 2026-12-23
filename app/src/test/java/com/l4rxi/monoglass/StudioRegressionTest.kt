@@ -5,6 +5,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun refinedWidgetsKeepLiveSourcesAndSeparateWidths(){
+        fun load(name:String)=Preset.parse(StudioLibrary.designs.single{it.title==name}.build().json())
+        val clock=load("Time / mono")
+        assertEquals(listOf("EEEE","MMM d"),clock.layers.filter{it.kind=="Date"}.map{WidgetDetails.datePattern(it.option)})
+        assertEquals("EEE, MMM d",WidgetDetails.datePattern(""))
+        val weather=load("Weather station")
+        assertEquals(listOf("Temperature","Condition","Humidity","Wind"),weather.layers.map{it.option})
+        val monitor=load("System monitor")
+        assertEquals(listOf("Battery","RAM used","Storage used"),monitor.layers.filter{it.value=="Gauge"}.map{it.option})
+        for(card in listOf(clock,weather,monitor)){
+            val cover=StudioParts.forWidth(card,240).layers
+            val wide=StudioParts.forWidth(card,440).layers
+            assertEquals(cover.map{it.id},wide.map{it.id})
+            assertNotEquals(cover,wide)
+            for(l in cover+wide){
+                assertTrue(l.x>=0 && l.y>=0 && l.x+l.width<=1.001f && l.y+l.height<=1.001f)
+            }
+        }
+    }
+
     @Test fun responsivePanelsAndHomeSet(){
         val set=HomeCollection.create("Daylight","Crystal")
         assertEquals(HomeCollection.titles,set.map{it.name})

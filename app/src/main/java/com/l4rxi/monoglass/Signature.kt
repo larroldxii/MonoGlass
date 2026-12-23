@@ -49,7 +49,7 @@ internal object Signature {
         },
         card("Weather / hourly","Six-hour temperature curve and condition icons"){
             listOf(layer("Weather",.07f,.065f,.44f,.29f,46).copy(align="Left"),
-                layer("Weather",.52f,.08f,.41f,.125f,16).copy(option="Condition",align="Right"),
+                layer("Weather",.52f,.08f,.41f,.125f,16).copy(option="Condition",align="Center",value="Condition icon"),
                 layer("Weather",.52f,.21f,.41f,.12f,13).copy(option="Today high / low",align="Right",opacity=79),
                 layer("Weather",.045f,.37f,.91f,.56f).copy(option="Hourly",value="Curve"))
         },
@@ -71,7 +71,7 @@ internal object Signature {
                 layer("Clock",.035f,.26f,.93f,.45f,82,LayerBox(.014f,.31f,.35f,.36f)).copy(weight=300),
                 layer("System info",.08f,.74f,.84f,.13f,15,LayerBox(.025f,.69f,.33f,.12f)).copy(option="Next alarm"),
                 layer("Text",.395f,.15f,.32f,.14f,12,only="Unfolded").copy(value="UP NEXT",align="Left",tracking=8),
-                layer("Agenda",.395f,.31f,.345f,.53f,14,only="Unfolded").copy(option="Compact"),
+                layer("Agenda",.395f,.31f,.345f,.53f,14,only="Unfolded").copy(option="Compact",value="Timeline"),
                 layer("Weather",.75f,.24f,.22f,.32f,28,only="Unfolded"),
                 layer("Weather",.75f,.56f,.22f,.2f,14,only="Unfolded").copy(option="Condition"))
         }

@@ -14,14 +14,14 @@ internal object SignatureArt {
     fun scene(c:Canvas,r:RectF,p:Preset,scale:Float,opacity:Int) {
         val factor=max(r.width()/hills.width,r.height()/hills.height)
         val dx=hills.width*factor/2
-        val dy=hills.height*factor/2
+        val dy=min(hills.height*factor/2,r.height()*.64f)
         c.clipPath(GlassEffects.shape(r,"Rounded",p.radius*scale))
         val light=QuickStyles.light(p.glassStyle)
         val paint=Paint(Paint.FILTER_BITMAP_FLAG).apply {
             alpha=opacity*(if(light)60 else 190)/100
             if(p.glassStyle=="Clear")alpha=0
         }
-        c.drawBitmap(hills,null,RectF(r.centerX()-dx,r.centerY()-dy,r.centerX()+dx,r.centerY()+dy),paint)
+        c.drawBitmap(hills,null,RectF(r.centerX()-dx,r.top,r.centerX()+dx,r.top+2*dy),paint)
     }
 
     fun index(ctx:Context,c:Canvas,r:RectF,color:Int,time:LocalTime) {
@@ -65,10 +65,10 @@ internal object SignatureArt {
         if(show)c.drawText(count?.let{"$it%"}?:"—",0f,-(paint.ascent()+paint.descent())/2,paint)
     }
 
-    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface){
+    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface,sunday:Boolean=false){
         val date=LocalDate.now()
         val first=date.withDayOfMonth(1)
-        val offset=first.dayOfWeek.value-1
+        val offset=if(sunday)first.dayOfWeek.value%7 else first.dayOfWeek.value-1
         val weeks=(offset+date.lengthOfMonth()+6)/7
         val width=r.width()/7
         val height=r.height()*.82f/(weeks+1)
@@ -135,7 +135,7 @@ internal object SignatureArt {
         }
     }
 
-    private fun symbol(c:Canvas,code:Int,color:Int){
+    fun symbol(c:Canvas,code:Int,color:Int){
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
             this.color=color
             style=Paint.Style.STROKE
