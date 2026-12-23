@@ -637,7 +637,7 @@ open class MainActivity:ComponentActivity(){
             }
             if(!canvasFocused){
                 if(editing && (draft.type!="Custom" || advancedMode))RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}
-                if(!editing || draft.type!="Custom" || advancedMode)StudioNavigation(selected=if(settingsOpen)"Settings" else if(editing)"Editor" else libraryTab,onNavigate={navigate(it)})
+                StudioNavigation(selected=if(settingsOpen)"Settings" else if(editing)"Editor" else libraryTab,onNavigate={navigate(it)})
             }
         }
         if(tutorial)StudioWelcome{tutorial=false;store.seenTutorial()}
