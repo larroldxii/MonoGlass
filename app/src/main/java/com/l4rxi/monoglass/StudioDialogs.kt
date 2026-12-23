@@ -81,7 +81,9 @@ import androidx.compose.ui.window.DialogProperties
     val effective=remember(draft,simulate,tick){if(simulate)SmartRules.effective(context,draft) else draft}
     var expanded by rememberSaveable(source.id){mutableStateOf(false)}
     val visible=StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
-    val p=if(transparent)QuickStyles.apply(visible,"Transparent").copy(borderWidth=0) else visible
+    var panels by remember(source.id){mutableStateOf(emptyMap<String,Int>())}
+    val interactive=HomePanels.project(visible,panels)
+    val p=if(transparent)QuickStyles.apply(interactive,"Transparent").copy(borderWidth=0) else interactive
     val foreground=foregroundPreview()
     val playback=rememberPlayback(p,foreground)
     val animate=foreground && p.animatedNow(playback) && !savingPower(context)
@@ -166,6 +168,10 @@ import androidx.compose.ui.window.DialogProperties
                                     val action=if(l.kind=="Switch")"switch:"+l.id else "task:"+l.id+":"+index
                                     val next=WidgetInteraction.applyTap(draft,action)
                                     if(next!=null){draft=next;hint="Preview only · "+l.kind+" updated"}else hint="No active row"
+                                }else if(HomePanels.enabled(p,l.action)){
+                                    val next=((panels[l.action]?:0)+1)%HomePanels.count(l.action)
+                                    panels=panels+(l.action to next)
+                                    hint=l.action+" · "+(next+1)+" / "+HomePanels.count(l.action)
                                 }else if(l.action=="Toggle details"){
                     expanded=!expanded
                     hint=if(expanded)"Expanded" else "Collapsed"

@@ -160,6 +160,10 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 Row{TextButton(onClick={changed(QuickStyles.resetSurface(current,original))}){Text("Reset background")};TextButton(onClick=onAdvanced){Text("More styling ›")}}
             }else{
                 OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                TapPanels(p){changed(it)}
+                if(p.kit.home.agenda && p.layers.none{it.kind=="Agenda"}){
+                    OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
+                }
                 if(p.layers.any{it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")}){
                     PlayerAppearance(p){changed(it)}
                     OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text("Connect music player")}

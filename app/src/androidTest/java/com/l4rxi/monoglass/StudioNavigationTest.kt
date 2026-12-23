@@ -252,6 +252,63 @@ class StudioNavigationTest {
         name.performScrollTo().assert(hasText("Launcher resume draft"))
     }
 
+    @Test fun clockAgendaPreviewAndStackPanels(){
+        val c=compose.activity
+        val clock=StudioLibrary.designs.first{it.title=="Time / mono"}.build()
+        val p=clock.copy(kit=clock.kit.copy(home=HomeOptions(agenda=true)))
+        val id=-554
+        StackEngine.clear(c,id)
+        try{
+            val host=android.appwidget.AppWidgetHostView(c)
+            compose.runOnIdle{
+                val clockView=GlassWidget.views(c,id,p,240,220).apply(c,host)
+                val target=clockView.findViewById<android.view.View>(R.id.layer_clock)
+                val layers=clockView.findViewById<android.view.ViewGroup>(R.id.custom_layers)
+                check(target!=null && (0 until layers.childCount).any{
+                    layers.getChildAt(it).findViewById<android.view.View>(R.id.layer_clock)?.hasOnClickListeners()==true
+                })
+            }
+            check(HomePanels.advance(c,id,p,HomePanels.events))
+            check(HomePanels.current(c,id,p)[HomePanels.events]==1)
+            check(HomePanels.current(c,id-1,p)[HomePanels.events]==0)
+            check(!HomePanels.advance(c,id,p,HomePanels.art))
+            check(HomePanels.advance(c,id,p,HomePanels.events))
+            check(HomePanels.current(c,id,p)[HomePanels.events]==0)
+        }finally{StackEngine.clear(c,id)}
+        navigate("Gallery")
+        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("quick_preview")
+        compose.onNodeWithText("Content").performScrollTo().performClick()
+        compose.onNodeWithTag("tap_agenda").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("quick_preview").performClick()
+        waitForTag("interactive_preview")
+        val area=compose.onNodeWithTag("interactive_preview")
+        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.5f,height*.6f))}
+        compose.onNodeWithText("Clock agenda · 2 / 2").assertExists()
+        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.5f,height*.6f))}
+        compose.onNodeWithText("Clock agenda · 1 / 2").assertExists()
+    }
+
+    @Test fun stackSettingsAndHomeSet(){
+        navigate("Library")
+        compose.onNodeWithTag("new_collection").performScrollTo().performClick()
+        waitForTag("home_set")
+        compose.onNodeWithText("Cancel").performClick()
+        navigate("Gallery")
+        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("quick_preview")
+        compose.onNodeWithText("Compare layouts").performScrollTo().performClick()
+        compose.onNodeWithTag("landscape_fit").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Advanced").performClick()
+        compose.onNodeWithText("Background").performScrollTo().performClick()
+        compose.onNodeWithTag("stack_controls").performScrollTo().performClick()
+        compose.onNodeWithText("Adaptive").performScrollTo().performClick()
+        compose.onNodeWithText("Low battery · 20%").assertExists()
+        compose.onNodeWithText("Daily modes").performScrollTo().performClick()
+        compose.onNodeWithText("4 · Bedtime · 22:00").assertExists()
+    }
+
     @Test fun matchingStacksAndFoldGallery(){
         val roots=PremiumGallery.groups.map{group->
             val items=StudioBundle.build(group,true)

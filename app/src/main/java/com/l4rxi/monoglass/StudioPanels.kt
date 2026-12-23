@@ -31,19 +31,71 @@ import java.io.File
     val items=remember(p.id){Store(c).presets().filter{it.id!=p.id&&StackEngine.allowed(it)}}
     Text("Page one is this design. Tap up to five saved designs in order. Nested stacks and secondary home controls are excluded.",fontSize=13.sp)
     k.pages.forEachIndexed{i,id->
-        TextButton(onClick={update(k.copy(pages=k.pages-id))}){Text("Remove "+(i+2)+" · "+(items.find{it.id==id}?.name?:"Missing page"))}
+        val role=when(k.mode){
+            "Adaptive"->listOf("Charging","Low battery","Playing").getOrNull(i)
+            "Daily modes"->listOf("Work","Evening","Bedtime").getOrNull(i)
+            else->null
+        }
+        if(role!=null)Text(role,style=MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth()){
+            TextButton(onClick={update(k.copy(pages=k.pages-id))},modifier=Modifier.weight(1f)){
+                Text("Remove "+(i+2)+" · "+(items.find{it.id==id}?.name?:"Missing page"))
+            }
+            fun move(to:Int){
+                val pages=k.pages.toMutableList()
+                java.util.Collections.swap(pages,i,to)
+                update(k.copy(pages=pages))
+            }
+            TextButton(enabled=i>0,onClick={move(i-1)}){Text("Up")}
+            TextButton(enabled=i<k.pages.lastIndex,onClick={move(i+1)}){Text("Down")}
+        }
     }
     if(k.pages.size<5)Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
         items.filter{it.id !in k.pages}.forEach{item->TextButton(onClick={update(k.copy(pages=k.pages+item.id))}){Text("+ "+item.name)}}
     }
     if(items.isEmpty())Text("Save a second design in Library to add it here.")
-    Options(Kit.modes,k.mode){update(k.copy(mode=it))}
-    if(k.mode=="Interval")Options(listOf("15","30","60","120","240"),k.minutes.toString()){update(k.copy(minutes=it.toInt()))}
+    Text("Switch pages",style=MaterialTheme.typography.titleMedium)
+    Kit.modes.chunked(2).forEach{pair->
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            pair.forEach{mode->
+                FilterChip(k.mode==mode,{update(k.copy(mode=mode))},{Text(mode)},
+                    modifier=Modifier.weight(1f).testTag("stack_mode_"+mode))
+            }
+        }
+    }
+    if(k.mode=="Interval"){
+        Options(listOf("15","30","60","120","240"),k.minutes.toString()){update(k.copy(minutes=it.toInt()))}
+        var minutes by rememberSaveable(k.minutes){mutableStateOf(k.minutes.toString())}
+        Row(Modifier.fillMaxWidth()){
+            OutlinedTextField(minutes,{minutes=it.filter(Char::isDigit).take(4)},singleLine=true,
+                label={Text("Minutes · 15–1440")},modifier=Modifier.weight(1f))
+            TextButton(enabled=minutes.toIntOrNull() in 15..1440,onClick={update(k.copy(minutes=minutes.toInt()))}){Text("Set interval")}
+        }
+    }
+    if(k.mode=="Daily modes"){
+        val times=k.home.hours
+        listOf("Morning","Work","Evening","Bedtime").forEachIndexed{i,label->
+            val start=times.getOrNull(i-1)?.plus(1)?:0
+            val end=times.getOrNull(i+1)?.minus(1)?:23
+            Text("${i+1} · $label · "+times[i].toString().padStart(2,'0')+":00")
+            if(start<end)Slider(times[i].toFloat(),{v->
+                val next=times.toMutableList()
+                next[i]=kotlin.math.round(v).toInt().coerceIn(start,end)
+                update(k.copy(home=k.home.copy(hours=next)))
+            },valueRange=start.toFloat()..end.toFloat(),steps=end-start-1)
+        }
+    }
+    if(k.mode in listOf("Adaptive","Low battery")){
+        Text("Low battery · ${k.home.threshold}%")
+        Slider(k.home.threshold.toFloat(),{update(k.copy(home=k.home.copy(threshold=it.toInt())))},valueRange=5f..50f)
+    }
     Text(when(k.mode){
-        "Daily modes"->"Pages 1–4 start at 06:00, 09:00, 17:00 and 22:00 for morning, work, evening and bedtime. Android may delay refreshes."
+        "Daily modes"->"Pages 1–4 follow the times above. Android may delay refreshes."
         "Interval"->"Minutes per page. Android can delay refreshes."
         "Day / night"->"Page two from 6 PM to 7 AM."
-        "Low battery"->"Page two at 20% battery or below."
+        "Low battery"->"Page two at ${k.home.threshold}% battery or below."
+        "Charging"->"Page two while charging."
+        "Adaptive"->"Page 1 is the default. Charging selects page 2, low battery selects page 3 and playback selects page 4, in that order. Add three saved designs for all triggers."
         "Playing"->"Page two during music playback."
         else->"Tap the indicator to cycle."
     }+" Manual choices override automatic rules for 15 minutes.",fontSize=12.sp)

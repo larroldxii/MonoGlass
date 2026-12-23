@@ -28,7 +28,8 @@ internal object StudioParts {
     fun visible(oriented:Preset,wide:Boolean,expanded:Boolean):Preset {
         val screen=if(wide)"Unfolded" else "Cover"
         val state=if(expanded)"Expanded" else "Collapsed"
-        return oriented.copy(layout=if(wide)oriented.wideLayout?:oriented.layout else oriented.layout,layers=oriented.layers.filter {
+        val styled=if(wide && oriented.kit.home.wideStyle.isNotBlank())QuickStyles.apply(oriented,oriented.kit.home.wideStyle) else oriented
+        return styled.copy(layout=if(wide)oriented.wideLayout?:oriented.layout else oriented.layout,layers=oriented.layers.filter {
             (oriented.wideAt==0 || it.displayOn=="Both" || it.displayOn==screen) &&
                 (it.showWhen=="Always" || it.showWhen==state)
         }.map { layer ->
@@ -38,6 +39,14 @@ internal object StudioParts {
                 layer.copy(option=if (expanded) "Seven days" else "Hourly")
             else layer
         })
+    }
+    fun forSize(p:Preset,width:Int,height:Int,expanded:Boolean=false):Preset {
+        if(!p.kit.home.landscape || p.wideAt<=0 || width<240 || width<height*1.85f)
+            return forWidth(p,width,expanded)
+        val view=visible(swap(p),true,expanded)
+        val spacing=view.layout
+        return view.copy(layout=spacing.copy(vertical=spacing.vertical.coerceAtMost(4),
+            horizontal=spacing.horizontal.coerceAtMost(8)))
     }
     fun forWidth(p:Preset,width:Int,expanded:Boolean=false):Preset {
         val wide=p.wideAt>0 && width>=p.wideAt

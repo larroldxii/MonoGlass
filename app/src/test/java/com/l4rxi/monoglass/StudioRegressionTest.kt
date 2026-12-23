@@ -5,6 +5,57 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun responsivePanelsAndHomeSet(){
+        val set=HomeCollection.create("Daylight","Crystal")
+        assertEquals(HomeCollection.titles,set.map{it.name})
+        assertEquals(5,set.distinctBy{it.id}.size)
+        assertTrue(set.all{it.folder=="Daylight" && it.glassStyle=="Crystal"})
+        val clock=set.first()
+        val home=HomeOptions(agenda=true,wideStyle="Frost",landscape=true,threshold=25,hours=listOf(5,8,16,21))
+        val p=Preset.parse(clock.copy(kit=clock.kit.copy(home=home)).json())
+        assertEquals(home,p.kit.home)
+        assertEquals(HomeOptions(),Kit.parse(JSONObject()).home)
+        assertEquals("Crystal",StudioParts.forSize(p,260,220).glassStyle)
+        assertEquals("Frost",StudioParts.forSize(p,260,120).glassStyle)
+        assertEquals("Frost",StudioParts.forSize(p,440,210).glassStyle)
+        assertTrue(HomePanels.project(p,mapOf(HomePanels.events to 1)).layers.any{it.kind=="Agenda"})
+        assertTrue(HomePanels.project(clock,mapOf(HomePanels.events to 1)).layers.none{it.kind=="Agenda"})
+        val weather=set[1]
+        val player=set[2]
+        for(w in listOf(240,440)){
+            for(step in 0..2){
+                val forecast=HomePanels.project(StudioParts.forWidth(weather,w),mapOf(HomePanels.weather to step))
+                assertEquals(listOf("Temperature","Hourly","Seven days")[step],forecast.layers.first{it.action==HomePanels.weather}.option)
+                val media=HomePanels.project(StudioParts.forWidth(player,w),mapOf(HomePanels.art to step))
+                assertEquals(listOf("Vinyl","Sleeve","Mirror")[step],media.layers.first{it.action==HomePanels.art}.option)
+                assertEquals(3,media.layers.count{it.kind in listOf("Next","Previous","Play / pause")})
+            }
+        }
+        val custom=CanvasLayer.create("Clock").copy(action="Open app")
+        assertNull(HomePanels.action(custom))
+    }
+
+    @Test fun stackPriorityScheduleAndOverrides(){
+        val kit=Kit(mode="Adaptive",home=HomeOptions(threshold=25,hours=listOf(5,8,16,21)))
+        fun index(charge:Boolean,battery:Int,playing:Boolean,last:Long=0)=
+            StackEngine.index(kit,4,1000000,last,0,13,playing,battery,charge)
+        assertEquals(1,index(true,20,true))
+        assertEquals(2,index(false,25,true))
+        assertEquals(3,index(false,26,true))
+        assertEquals(0,index(false,26,false))
+        assertEquals(0,index(true,20,true,999999))
+        assertEquals(1,index(true,20,true,100000))
+        val root=Preset()
+        val music=Preset()
+        val slots=listOf(null,null,music)
+        assertEquals(0,StackEngine.rolePage(slots,listOf(root,music),1))
+        assertEquals(1,StackEngine.rolePage(slots,listOf(root,music),3))
+        val daily=kit.copy(mode="Daily modes")
+        assertEquals(listOf(3,0,1,2,3),listOf(4,5,8,16,21).map{StackEngine.index(daily,4,1,0,0,it,false,100)})
+        assertEquals(1,StackEngine.index(kit.copy(mode="Interval",minutes=37),4,37*60000L,0,0,12,false,100))
+        assertEquals(HomeOptions().hours,HomeOptions.parse(JSONObject().put("hours",org.json.JSONArray(listOf(5,5,16,22)))).hours)
+    }
+
     @Test fun artworkDetailsStayOptionalAndRoundTrip(){
         val p=StudioLibrary.designs.first{it.title=="Turntable"}.build()
         val panel=PlaybackStyle.flip(p,true)

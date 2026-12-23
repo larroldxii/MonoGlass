@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -18,12 +19,24 @@ import androidx.compose.ui.unit.dp
     TextButton(onClick = { open = true }) { Text("Compare layouts") }
     if (!open) return
     AlertDialog(onDismissRequest = { open = false }, title = { Text("Fold layouts") }, text = {
-        Row(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())){
+        val fit=source.kit.home.landscape
+        FilterChip(fit,{change(source.copy(kit=source.kit.copy(home=source.kit.home.copy(landscape=!fit))))},
+            {Text("Fit short landscape widgets")},modifier=Modifier.testTag("landscape_fit"))
+        if(fit)Text("Wide layout and tighter padding from 240 dp when width is at least 1.85× height.")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             for (wide in listOf(false,true)) {
                 val label = if (wide) "Unfolded" else "Cover"
-                val layout = StudioParts.forWidth(source,if (wide) source.wideAt else source.wideAt - 1,details)
+                val layout = if(wide && fit)StudioParts.forSize(source,300,135,details) else StudioParts.forWidth(source,if (wide) source.wideAt else source.wideAt - 1,details)
                 Column(Modifier.weight(1f)) {
                     Text(label)
+                    if(wide){
+                        Text("Unfolded finish")
+                        Options(listOf("Shared")+QuickStyles.presets,source.kit.home.wideStyle.ifBlank{"Shared"}){style->
+                            change(source.copy(kit=source.kit.copy(home=source.kit.home.copy(
+                                wideStyle=if(style=="Shared")"" else style))))
+                        }
+                    }else Text("Main finish")
                     val image = liveCanvasImage(layout.copy(wideAt=0,layers=layout.layers.map { it.copy(showWhen="Always") }),
                         if (wide) "Wide" else "Large")
                     Image(image.asImageBitmap(), "$label preview", Modifier.fillMaxWidth())
@@ -55,6 +68,7 @@ import androidx.compose.ui.unit.dp
                     }
                 }
             }
+        }
         }
     }, confirmButton = { TextButton(onClick = { open = false }) { Text("Done") } })
 }
