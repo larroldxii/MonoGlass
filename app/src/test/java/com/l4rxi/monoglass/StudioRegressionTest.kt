@@ -156,8 +156,25 @@ class StudioRegressionTest {
         assertTrue(runCatching{DesignCode.decode("invalid")}.isFailure)
     }
 
+    @Test fun signatureSurvivesRoundTripAndFoldChanges(){
+        assertEquals(8,Signature.designs.size)
+        for(design in Signature.designs){
+            val raw=design.build()
+            val restored=Preset.parse(raw.json())
+            assertEquals(raw.layers,restored.layers)
+            val compact=StudioParts.forWidth(restored,240)
+            val wide=StudioParts.forWidth(restored,440)
+            if(design.title=="Day view"){
+                assertTrue(compact.layers.none{it.kind=="Agenda" || it.kind=="Weather"})
+                assertTrue(wide.layers.any{it.kind=="Agenda"})
+                assertTrue(wide.layers.any{it.kind=="Weather"})
+            }
+            for(style in QuickStyles.presets)assertEquals(raw.layers.size,QuickStyles.apply(raw,style).layers.size)
+        }
+    }
+
     @Test fun newCollectionsAndIndependentContent() {
-        assertEquals(289,StudioLibrary.designs.distinctBy{it.title}.size)
+        assertEquals(297,StudioLibrary.designs.distinctBy{it.title}.size)
         assertEquals(30,PremiumGallery.additions.size)
         assertEquals(40,PremiumGallery.studio.size)
         PremiumGallery.studioGroups.forEach{assertEquals(6,StudioBundle.build(it,false).size)}

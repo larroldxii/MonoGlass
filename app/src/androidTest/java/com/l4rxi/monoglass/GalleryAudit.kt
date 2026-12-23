@@ -15,11 +15,12 @@ class GalleryAudit {
         val root=File(c.getExternalFilesDir(null),"sheets").apply{mkdirs()}
         val labels=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;textSize=14f}
         val diagnostics=File(root,"audit.txt").printWriter()
-        val cards=StudioLibrary.designs
+        val category=args.getString("category")
+        val cards=StudioLibrary.designs.filter{category==null || it.category==category}
         val sizes=listOf(240 to 220,440 to 200,560 to 140)
         diagnostics.use { log->
             cards.chunked(30).forEachIndexed{page,group->
-                val sheet=Bitmap.createBitmap(3*620,10*244,Bitmap.Config.ARGB_8888)
+                val sheet=Bitmap.createBitmap(3*620,((group.size+2)/3)*244,Bitmap.Config.ARGB_8888)
                 val canvas=Canvas(sheet)
                 canvas.drawColor(Color.rgb(56,56,56))
                 group.forEachIndexed{i,design->

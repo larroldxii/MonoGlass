@@ -1204,6 +1204,22 @@ class StudioNavigationTest {
         }
     }
 
+    @Test fun signatureGalleryAndForecast(){
+        navigate("Gallery")
+        compose.onNodeWithTag("category_Signature").performScrollTo().performClick()
+        for(d in Signature.designs){
+            compose.onNodeWithTag("template_"+d.title,useUnmergedTree=true).assertExists()
+            for(w in listOf(240,440)){
+                val p=StudioParts.forWidth(d.build(),w)
+                val bitmap=CanvasArt.render(compose.activity,p,w,220,1f,sample=true)
+                check(bitmap.width==w && bitmap.height==220)
+            }
+        }
+        compose.onNodeWithTag("template_Weather / hourly").performScrollTo().performClick()
+        waitForTag("quick_preview")
+        compose.onNodeWithText("Weather location").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun sideBySideGallery(){
         waitForTag("gallery_page")
         compose.onNodeWithTag("gallery_filters").performClick()

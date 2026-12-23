@@ -72,7 +72,7 @@ internal class StudioAppearance(private val prefs: SharedPreferences?) {
 }
 
 // Share one deterministic backdrop across all cards and the live editor.
-private fun landscape(index:Int): Bitmap {
+internal fun landscape(index:Int): Bitmap {
     val result=Bitmap.createBitmap(840,560,Bitmap.Config.ARGB_8888)
     val canvas=Canvas(result)
     val paint=Paint(Paint.ANTI_ALIAS_FLAG)
