@@ -86,6 +86,29 @@ object StudioThumbnails{
             }
         }
     }
+    // Device frames live only in the active composition, never in the sample cache.
+    @Composable internal fun device(context:Context,model:Preset,wide:Boolean):Bitmap?{
+        val active=foregroundPreview()
+        val image=remember(model,wide,active){mutableStateOf<Bitmap?>(null)}
+        LaunchedEffect(model,wide,active){
+            if(!active)return@LaunchedEffect
+            do{
+                image.value=withContext(Dispatchers.Default){
+                    rendering.withPermit{
+                        try{
+                            CanvasArt.render(context.applicationContext,model,480,if(wide)218 else 440,if(wide)480f/440 else 2f)
+                        }catch(e:RuntimeException){
+                            StudioDiagnostics.record(context,"Device preview failed",e)
+                            null
+                        }
+                    }
+                }
+                kotlinx.coroutines.delay(if(savingPower(context))60000L else 15000L)
+            }while(WidgetHealth.periodic(model) || model.layers.any{it.kind in listOf("Clock","World clock","Date","Analog clock")})
+        }
+        return image.value
+    }
+
     @Composable internal fun preview(context:Context,key:String,p:Preset,wide:Boolean):Bitmap?{
         val image=remember(key){mutableStateOf(cache.get(key))}
         LaunchedEffect(key){
@@ -107,7 +130,7 @@ object StudioThumbnails{
     fun clearCache()=cache.evictAll()
     fun get(context:Context,key:String,p:Preset,wide:Boolean):Bitmap{
         cache.get(key)?.let{return it}
-        val image=CanvasArt.render(context,p,360,if(wide)164 else 330,if(wide)360f/440 else 1.5f,sample=true)
+        val image=CanvasArt.render(context,p,480,if(wide)218 else 440,if(wide)480f/440 else 2f,sample=true)
         cache.put(key,image)
         return image
     }

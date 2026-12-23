@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable internal fun GalleryStage(d:StudioLibrary.Design,wide:Boolean,modifier:Modifier,details:()->Unit,edit:()->Unit){
+@Composable internal fun GalleryStage(d:StudioLibrary.Design,wide:Boolean,modifier:Modifier,live:Boolean,details:()->Unit,edit:()->Unit){
     val a=LocalAppearance.current
     val item=remember(d.title,a.style,a.contrast){a.template(d.build())}
 
@@ -57,8 +57,8 @@ import kotlinx.coroutines.launch
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(if(wide)"UNFOLDED" else "COVER",fontSize=11.sp,letterSpacing=2.sp,color=Color.LightGray)
             Text(d.title,style=MaterialTheme.typography.headlineSmall)
-            GalleryBoard(item,wide,false,Modifier.clickable(onClick=details))
-            Text("Sample content",style=MaterialTheme.typography.labelSmall)
+            GalleryBoard(item,wide,false,Modifier.clickable(onClick=details),live)
+            Text(if(live)"Device content" else "Sample content",style=MaterialTheme.typography.labelSmall)
             Text(d.description,style=MaterialTheme.typography.bodyMedium)
             Button(edit,Modifier.fillMaxWidth()){Text("Edit design")}
             OutlinedButton(details,Modifier.fillMaxWidth()){Text("Full preview")}
@@ -114,19 +114,20 @@ internal object StudioBundle {
     }
 }
 
-@Composable internal fun GalleryBoard(p:Preset,wide:Boolean,both:Boolean,modifier:Modifier=Modifier){
+@Composable internal fun GalleryBoard(p:Preset,wide:Boolean,both:Boolean,modifier:Modifier=Modifier,live:Boolean=false,paired:Boolean=false){
     val context=LocalContext.current
     val appearance=LocalAppearance.current
     val suffix=if(appearance.style=="Original" && !appearance.contrast)"" else
         "|${p.glassStyle}|${p.finish.contrast}|${p.opacity}|${p.finish.material}"
     PreviewScene(modifier.fillMaxWidth()){
-    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=22.dp),
+    Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=14.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
         for(isWide in if(both)listOf(false,true) else listOf(wide)){
             val model=remember(p,isWide){StudioParts.forWidth(p,if(isWide)440 else 240)}
-            val image=StudioThumbnails.preview(context,p.name+"|"+isWide+suffix,model,isWide)
+            val image=if(live)StudioThumbnails.device(context,model,isWide)
+                else StudioThumbnails.preview(context,p.name+"|"+isWide+suffix,model,isWide)
             Column(Modifier.weight(if(isWide && both)1.6f else 1f),horizontalAlignment=Alignment.CenterHorizontally){
-                Box(Modifier.fillMaxWidth().heightIn(min=120.dp,max=290.dp).aspectRatio(if(isWide)2.2f else 240f/220),contentAlignment=Alignment.Center){
+                Box(Modifier.fillMaxWidth().heightIn(min=124.dp,max=380.dp).aspectRatio(if(paired)1.09f else if(isWide)2.2f else 240f/220),contentAlignment=Alignment.Center){
                     if(image!=null)Image(image.asImageBitmap(),if(both)p.name+if(isWide)" unfolded" else " cover" else p.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
                     else CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)
                 }
