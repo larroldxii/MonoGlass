@@ -16,7 +16,7 @@ object StudioIcons {
         return tile
     }
     fun bitmap(name:String):Bitmap? {
-        if(name !in names && name!="Grid" && name!="Filters")return null
+        if(name !in names && name !in listOf("Grid","Filters","Bulb","Thermometer","Drop"))return null
         cache.get(name)?.let{return it}
         val b=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);val c=Canvas(b);c.scale(5.333333f,5.333333f)
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=1.7f;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
@@ -28,6 +28,12 @@ object StudioIcons {
             if(fill)p.style=Paint.Style.FILL;c.drawPath(shape,p);p.style=Paint.Style.STROKE
         }
         when(name){
+            "Bulb"->{
+                c.drawPath(Path().apply{moveTo(9f,18f);cubicTo(9f,14f,5f,14f,5f,9f);cubicTo(5f,0f,19f,0f,19f,9f);cubicTo(19f,14f,15f,14f,15f,18f);close()},p)
+                line(10f,21f,14f,21f)
+            }
+            "Thermometer"->{rect(9f,2f,15f,17f,3f);circle(12f,17f,5f);line(12f,10f,12f,18f)}
+            "Drop"->c.drawPath(Path().apply{moveTo(12f,2f);quadTo(5f,11f,5f,15f);cubicTo(5f,24f,19f,24f,19f,15f);quadTo(19f,11f,12f,2f)},p)
             "Grid"->for(x in listOf(3f,14f))for(y in listOf(3f,14f))rect(x,y,x+7,y+7,1f)
             "Filters"->{
                 line(3f,7f,6f,7f);circle(9f,7f,3f);line(12f,7f,21f,7f)

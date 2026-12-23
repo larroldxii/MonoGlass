@@ -14,7 +14,7 @@ internal object GalleryFinish {
             val original=LayerBox(l.x,l.y,l.width,l.height)
             var wide=original
             val cover=when(p.name){
-                "Now playing","Vinyl player"->{
+                "Now playing"->{
                     wide=when(i){
                         0->LayerBox(.025f,.07f,.39f,.86f)
                         1->LayerBox(.455f,.085f,.5f,.20f)
@@ -43,15 +43,11 @@ internal object GalleryFinish {
                     wide=if(i==0)LayerBox(.08f,.07f,.42f,.86f) else LayerBox(.54f,.25f,.36f,.50f)
                     original
                 }
-                "Across the world"->{
-                    val city=i%3
-                    LayerBox(if(i<3).06f else .5f,.065f+city*.30f,.44f,.26f)
-                }
                 "Photo frame"->LayerBox(0f,0f,1f,1f).also{wide=it}
                 else->original
             }
             l.copy(x=cover.x,y=cover.y,width=cover.width,height=cover.height,wideBox=wide,
-                align=if(p.name in listOf("Now playing","Vinyl player"))"Center" else l.align)
+                align=if(p.name=="Now playing")"Center" else l.align)
         })
     }
 
@@ -104,7 +100,7 @@ internal object GalleryFinish {
                 "Date"->if(category=="Photography")placed.copy(color="#FFFFFF",shadow=4,weight=600)
                     else placed.copy(color=if(category=="Minimal")"#DDDDDD" else "#CDCDCD")
                 "Photo","Album art"->when{
-                    p.name in listOf("Vinyl player","Turntable") && placed.spin->placed.copy(option="Groove")
+                    p.name=="Turntable" && placed.spin->placed.copy(option="Groove")
                     p.name=="Photo frame"->placed.copy(radius=p.radius)
                     hero && p.layers.size>1->placed.copy(opacity=placed.opacity.coerceAtMost(40))
                     placed.radius>2 && placed.mask=="Rounded"->placed.copy(radius=placed.radius.coerceIn(12,18))
@@ -124,6 +120,7 @@ internal object GalleryFinish {
         val finished=when(p.name){
             "Weather station","System monitor","Orbit","Month at a glance","Upcoming agenda","Daily dashboard"->
                 QuickStyles.apply(p,"Graphite").copy(layers=layers,borderWidth=1,border=19,opacity=90,highlight=37,innerShade=28)
+            "Until then","Photo frame","Across the world"->QuickStyles.apply(p,"Smoke").copy(layers=layers,highlight=27,border=24)
             "Now playing","Vinyl player"->p.copy(layers=layers,kit=p.kit.copy(albumGlow=true),border=22,highlight=24)
             else->p.copy(layers=layers)
         }

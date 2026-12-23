@@ -23,7 +23,7 @@ import java.util.Date
 internal object WidgetHealth {
     private val dynamic=setOf("HA control","Calendar","Countdown","Battery","Ring","System info","Weather","Slideshow","Agenda","Screen time","Network","Track title","Artist","Album art","Play / pause","Music bars")
     fun periodic(p:Preset)=p.kit.home.agenda || p.kit.pages.isNotEmpty() || p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music") ||
-        p.type=="Custom" && p.layers.any{l-> !l.hidden && (l.daily() || l.kind in dynamic || l.accent || l.kind=="Progress" ||
+        p.type=="Custom" && p.layers.any{l-> !l.hidden && (l.daily() || l.option=="Zone label" || l.kind in dynamic || l.accent || l.kind=="Progress" ||
             l.condition.isNotBlank() || l.meter.isNotBlank() || Expressions.token.containsMatchIn(l.value))}
     fun musicExpression(p:Preset):Boolean{
         fun uses(s:String)=s.contains("playing")||s.contains("progress")||s.contains("remaining")||s.contains("elapsed")
@@ -178,7 +178,7 @@ private fun stamp(time:Long)=if(time<=0L)"None yet" else
                             if(missing.isNotEmpty())Text("Unavailable in this session · "+missing.joinToString())
                         }
                     }
-                    if(p.layers.any{!it.hidden && it.kind=="Agenda"} && c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)
+                    if(p.layers.any{!it.hidden && (it.kind=="Agenda" || it.kind=="Calendar" && it.option=="Week agenda")} && c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)
                         OutlinedButton(onClick={launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+c.packageName)))}){Text("Allow calendar in Permissions")}
                     if(p.layers.any{!it.hidden && it.kind=="Screen time"} && !UtilityElements.hasUsage(c))
                         OutlinedButton(onClick={launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")}

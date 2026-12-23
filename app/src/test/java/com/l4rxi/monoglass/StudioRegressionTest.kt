@@ -5,6 +5,39 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun redesignTimeCalculations(){
+        val start=java.time.LocalDate.of(2026,12,1)
+        val end=start.plusDays(10)
+        assertEquals(0f,EditionArt.progress(start,end,start),.001f)
+        assertEquals(.5f,EditionArt.progress(start,end,start.plusDays(5)),.001f)
+        assertEquals(1f,EditionArt.progress(start,end,end.plusDays(1)),.001f)
+        assertEquals(1f,EditionArt.progress(end,end,end),.001f)
+        val instant=java.time.Instant.parse("2026-12-23T16:08:00Z")
+        val chicago=java.time.ZoneId.of("America/Chicago")
+        assertEquals("+6 h",EditionArt.offset(instant,java.time.ZoneId.of("Europe/London"),chicago))
+        assertTrue(EditionArt.offset(instant,java.time.ZoneId.of("Asia/Tokyo"),chicago).startsWith("+15 h · "))
+        assertEquals("+11:30 h",EditionArt.offset(instant,java.time.ZoneId.of("Asia/Kolkata"),chicago))
+        val window=SolarWindow("06:00","18:00",java.time.LocalTime.NOON,"Full moon")
+        assertEquals(.5f,window.fraction!!,.001f)
+        assertNull(window.copy(local=java.time.LocalTime.MIDNIGHT).fraction)
+        assertNull(window.copy(rise="—").fraction)
+    }
+
+    @Test fun refreshedLayoutsPersist(){
+        fun load(name:String)=Preset.parse(StudioLibrary.designs.single{it.title==name}.build().json())
+        assertEquals("Print",load("Photo frame").layers.single().option)
+        assertEquals("Filmstrip",load("Photo mosaic").layers.single().option)
+        assertEquals("Sunday grid",load("Month at a glance").layers.single().option)
+        assertTrue(load("Room dashboard").layers.all{it.shapeStyle=="Room tile"})
+        assertTrue(load("Vinyl player").layers.any{it.option=="Tonearm" && it.spin})
+        assertEquals(3,load("Across the world").layers.count{it.kind=="World clock"})
+        assertTrue(WidgetHealth.periodic(load("Across the world")))
+        val timer=load("Until then").layers.single()
+        assertTrue(timer.countdownStart.isNotBlank())
+        assertFalse(Expressions.active(timer))
+        assertEquals(timer.countdownStart,timer.withTarget(timer.value).countdownStart)
+    }
+
     @Test fun refinedWidgetsKeepLiveSourcesAndSeparateWidths(){
         fun load(name:String)=Preset.parse(StudioLibrary.designs.single{it.title==name}.build().json())
         val clock=load("Time / mono")

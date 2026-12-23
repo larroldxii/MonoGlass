@@ -11,7 +11,9 @@ import kotlin.math.*
 internal object SignatureArt {
     private val hills by lazy { landscape(0) }
 
-    fun scene(c:Canvas,r:RectF,p:Preset,scale:Float,opacity:Int) {
+    private val sky by lazy { landscape(0,moon=false) }
+    fun scene(c:Canvas,r:RectF,p:Preset,scale:Float,opacity:Int,weather:Boolean=false) {
+        val hills=if(weather)sky else this.hills
         val factor=max(r.width()/hills.width,r.height()/hills.height)
         val dx=hills.width*factor/2
         val dy=min(hills.height*factor/2,r.height()*.64f)

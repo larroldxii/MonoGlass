@@ -72,7 +72,7 @@ internal class StudioAppearance(private val prefs: SharedPreferences?) {
 }
 
 // Share one deterministic backdrop across all cards and the live editor.
-internal fun landscape(index:Int): Bitmap {
+internal fun landscape(index:Int,moon:Boolean=true): Bitmap {
     val result=Bitmap.createBitmap(840,560,Bitmap.Config.ARGB_8888)
     val canvas=Canvas(result)
     val paint=Paint(Paint.ANTI_ALIAS_FLAG)
@@ -85,7 +85,7 @@ internal fun landscape(index:Int): Bitmap {
     canvas.drawPaint(paint)
     paint.shader=null
     paint.color=gray(249)
-    canvas.drawCircle(if(index==1)178f else 653f,86f,39f,paint)
+    if(moon)canvas.drawCircle(if(index==1)178f else 653f,86f,39f,paint)
     repeat(7) { j ->
         val level=193f+j*53
         val phase=random.nextFloat()*6
