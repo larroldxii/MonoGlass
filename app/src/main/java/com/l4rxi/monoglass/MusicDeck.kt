@@ -58,7 +58,8 @@ internal object MusicDeck {
 
 @Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,startWide:Boolean,edit:(Preset,String)->Unit){
     val c=LocalContext.current
-    val base=remember(design.title){design.build()}
+    val appearance=LocalAppearance.current
+    val base=remember(design.title,appearance.style,appearance.contrast){appearance.template(design.build())}
     var styleKey by rememberSaveable(design.title){mutableStateOf(GalleryLook.original.joinToString(","))}
     val style=GalleryLook.decode(styleKey)?:GalleryLook.original
     val p=remember(base,styleKey){GalleryLook.apply(base,style)}
@@ -70,7 +71,7 @@ internal object MusicDeck {
     val active=foregroundPreview()
     val spin=p.layers.any{it.spin}
     val playback=rememberPlayback(p,active && !preview && !samples)
-    val motion=!savingPower(c) && if(samples)p.motionLayers() else p.animatedNow(playback)
+    val motion=!LocalAppearance.current.reduced && !savingPower(c) && if(samples)p.motionLayers() else p.animatedNow(playback)
     var ms by remember{mutableLongStateOf(0L)}
     LaunchedEffect(motion,active,preview){if(motion&&active&&!preview)while(true){ms=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){

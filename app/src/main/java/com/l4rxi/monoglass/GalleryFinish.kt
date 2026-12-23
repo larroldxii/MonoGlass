@@ -44,7 +44,7 @@ internal object GalleryFinish {
                     original
                 }
                 "Time / mono"->{
-                    wide=if(i==0)LayerBox(.06f,.13f,.88f,.15f) else LayerBox(.045f,.29f,.91f,.60f)
+                    wide=if(i==0)LayerBox(.625f,.32f,.35f,.36f) else LayerBox(.025f,.16f,.58f,.68f)
                     if(i==0)LayerBox(.06f,.16f,.88f,.17f) else LayerBox(.055f,.34f,.89f,.48f)
                 }
                 "Weather station"->when(i){
@@ -97,7 +97,7 @@ internal object GalleryFinish {
                 "Previous","Play / pause","Next"->placed.copy(option="Transport")
                 "Track title"->placed.copy(weight=600,color="#FFFFFF",size=placed.size.coerceIn(17,22))
                 "Clock"->when{
-                    p.name=="Time / mono"->placed.copy(size=80)
+                    p.name=="Time / mono"->placed.copy(size=80,bold=false,weight=300)
                     placed.option in listOf("Matrix","Segments","Hours","Minutes")->placed
                     category in listOf("Ma","Minimal","Minimalist")->placed.copy(weight=300,size=placed.size.coerceAtMost(50))
                     else->placed.copy(size=placed.size.coerceAtMost(54))
@@ -125,6 +125,8 @@ internal object GalleryFinish {
                 else->placed
             }
         }
-        return BlackStyle.display(p.copy(layers=layers))
+        val finished=p.copy(layers=layers)
+        return BlackStyle.display(if(p.name=="Time / mono")
+            QuickStyles.apply(finished,"Crystal").copy(opacity=48) else finished)
     }
 }

@@ -26,21 +26,24 @@ import androidx.compose.ui.unit.sp
 // One navigation strip shared by the gallery, all editor modes and Settings.
 // It is measured outside the scrollable page, with insets handled by the parent.
 @Composable fun StudioNavigation(selected:String,onNavigate:(String)->Unit){
+    val reduced=LocalAppearance.current.reduced
     val feedback=androidx.compose.ui.platform.LocalHapticFeedback.current
-    Surface(color=MaterialTheme.colorScheme.surface,tonalElevation=2.dp,modifier=Modifier.fillMaxWidth().testTag("studio_navigation")){
+    Surface(color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(40.dp),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=6.dp).testTag("studio_navigation")){
         Column{
-            HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
             BoxWithConstraints(Modifier.fillMaxWidth()){
             val short=androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp<480
             val compact=short || maxWidth<420.dp
-            val barHeight=if(short)48.dp else if(compact)56.dp else 64.dp
+            val barHeight=if(short)48.dp else if(compact)64.dp else 68.dp
             val horizontalPadding=when{maxWidth>=1000.dp->120.dp;maxWidth>=600.dp->44.dp;else->0.dp}
             Row(Modifier.fillMaxWidth().padding(horizontal=horizontalPadding).heightIn(min=barHeight).selectableGroup(),horizontalArrangement=Arrangement.SpaceEvenly){
-                listOf(Triple("Gallery","Explore","Search"),Triple("Library","Widgets","Folder"),Triple("Create","Create","Plus"),Triple("Settings","Settings","Settings")).forEach{(page,label,glyph)->
+                listOf(Triple("Gallery","Gallery","Grid"),Triple("Library","Widgets","Folder"),Triple("Create","Create","Plus"),Triple("Settings","Settings","Settings")).forEach{(page,label,glyph)->
                     val active=selected==page
-                    val color=animateColorAsState(if(active)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,label="Navigation ink").value
-                    val fill=animateColorAsState(if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,label="Navigation surface").value
-                    val size=animateDpAsState(if(active)if(compact)48.dp else 62.dp else 36.dp,label="Navigation width").value
+                    val ink=if(active)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val color=if(reduced)ink else animateColorAsState(ink,label="Navigation ink").value
+                    val surface=if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                    val fill=if(reduced)surface else animateColorAsState(surface,label="Navigation surface").value
+                    val width=if(active)if(compact)48.dp else 62.dp else 36.dp
+                    val size=if(reduced)width else animateDpAsState(width,label="Navigation width").value
                     Column(Modifier.weight(1f).heightIn(min=barHeight).testTag("nav_"+page).selectable(selected=active,onClick={
                         if (!active) feedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                         onNavigate(page)

@@ -50,7 +50,8 @@ import kotlinx.coroutines.launch
 }
 
 @Composable internal fun GalleryStage(d:StudioLibrary.Design,wide:Boolean,modifier:Modifier,details:()->Unit,edit:()->Unit){
-    val item=remember(d.title){d.build()}
+    val a=LocalAppearance.current
+    val item=remember(d.title,a.style,a.contrast){a.template(d.build())}
 
     Surface(modifier.testTag("gallery_stage"),shape=RoundedCornerShape(24.dp)){
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -115,14 +116,17 @@ internal object StudioBundle {
 
 @Composable internal fun GalleryBoard(p:Preset,wide:Boolean,both:Boolean,modifier:Modifier=Modifier){
     val context=LocalContext.current
-    val background=remember{Brush.linearGradient(listOf(Color(0xff4b4b4b),Color(0xff282828),Color(0xff393939)))}
-    Row(modifier.fillMaxWidth().background(background,RoundedCornerShape(18.dp)).padding(12.dp),
+    val appearance=LocalAppearance.current
+    val suffix=if(appearance.style=="Original" && !appearance.contrast)"" else
+        "|${p.glassStyle}|${p.finish.contrast}|${p.opacity}|${p.finish.material}"
+    PreviewScene(modifier.fillMaxWidth()){
+    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=22.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
         for(isWide in if(both)listOf(false,true) else listOf(wide)){
             val model=remember(p,isWide){StudioParts.forWidth(p,if(isWide)440 else 240)}
-            val image=StudioThumbnails.preview(context,p.name+"|"+isWide,model,isWide)
+            val image=StudioThumbnails.preview(context,p.name+"|"+isWide+suffix,model,isWide)
             Column(Modifier.weight(if(isWide && both)1.6f else 1f),horizontalAlignment=Alignment.CenterHorizontally){
-                Box(Modifier.fillMaxWidth().heightIn(max=336.dp).aspectRatio(if(isWide)2.2f else 240f/220),contentAlignment=Alignment.Center){
+                Box(Modifier.fillMaxWidth().heightIn(min=120.dp,max=290.dp).aspectRatio(if(isWide)2.2f else 240f/220),contentAlignment=Alignment.Center){
                     if(image!=null)Image(image.asImageBitmap(),if(both)p.name+if(isWide)" unfolded" else " cover" else p.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
                     else CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)
                 }
@@ -130,4 +134,5 @@ internal object StudioBundle {
             }
         }
     }
+}
 }

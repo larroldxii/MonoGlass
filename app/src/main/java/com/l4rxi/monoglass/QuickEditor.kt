@@ -79,20 +79,25 @@ internal fun PresetPanel(p:Preset,change:(Preset)->Unit){
 @Composable
 internal fun SurfacePicker(p:Preset,change:(Preset)->Unit){
     val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
-    QuickStyles.presets.chunked(2).forEach{pair->
+    val count=if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.25f)2 else 4
+    QuickStyles.presets.chunked(count).forEach{row->
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            pair.forEach{style->
+            row.forEach{style->
                 val selected=if(style=="Invisible")p.glassStyle=="Clear" && p.borderWidth==0 else p.glassStyle==style
-                val sample=remember(style){GlassArt.background(280,108,1.25f,QuickStyles.apply(Preset(),style)).asImageBitmap()}
-                val shape=RoundedCornerShape(16.dp)
-                Box(Modifier.weight(1f).height(76.dp)
-                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xff656971),Color(0xff242831),Color(0xff50545c))),shape)
-                    .border(if(selected)2.dp else 1.dp,if(selected)Color.White else Color(0x33ffffff),shape)
-                    .testTag("preset_"+style)
-                    .selectable(selected=selected){change(QuickStyles.apply(p,style));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}
-                    .padding(8.dp),contentAlignment=Alignment.Center){
-                    Image(sample,null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-                    Text(style,fontWeight=FontWeight.SemiBold,fontSize=14.sp,color=if(QuickStyles.light(style))Color(0xff181818)else Color.White)
+                val sample=remember(style){GlassArt.background(180,108,1.25f,QuickStyles.apply(Preset(),style)).asImageBitmap()}
+                val shape=RoundedCornerShape(13.dp)
+                Column(Modifier.weight(1f).testTag("preset_"+style).selectable(selected=selected){
+                    change(QuickStyles.apply(p,style))
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                },horizontalAlignment=Alignment.CenterHorizontally){
+                    Box(Modifier.fillMaxWidth().height(52.dp)
+                        .border(if(selected)2.dp else 1.dp,if(selected)Color.White else Color(0x44ffffff),shape)
+                        .padding(4.dp).background(if(style=="Invisible")Color.Transparent else Color(0xff55565a),shape),
+                        contentAlignment=Alignment.Center){
+                        Image(sample,null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+                        Text("Aa",fontWeight=FontWeight.SemiBold,fontSize=19.sp,color=if(QuickStyles.light(style))Color(0xff181818)else Color.White)
+                    }
+                    Text(style,fontSize=12.sp,color=if(selected)Color.White else MaterialTheme.colorScheme.secondary)
                 }
             }
         }
@@ -100,7 +105,7 @@ internal fun SurfacePicker(p:Preset,change:(Preset)->Unit){
 }
 
 @Composable
-fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset)->Unit,onBack:()->Unit,onAdvanced:()->Unit,onSize:(String)->Unit,onSave:()->Unit,onApply:()->Unit,onManual:()->Unit,installed:Boolean,notice:String,editTools:@Composable ()->Unit={}){
+fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset)->Unit,onBack:()->Unit,onAdvanced:()->Unit,onSize:(String)->Unit,onSave:()->Unit,onApply:()->Unit,onManual:()->Unit,installed:Boolean,notice:String,editTools:@Composable ()->Unit={},revisions:@Composable ()->Unit={}){
     val context=LocalContext.current
     val store=remember{Store(context)};val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by rememberUpdatedState(p)
@@ -121,28 +126,37 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val image=liveCanvasImage(p,previewSize,tick)
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick=onBack){Text("‹ Studio")}
-            Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick=onSettings,modifier=Modifier.testTag("header_settings")){Text("Settings")}
-        }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){Text("Customize",fontSize=21.sp,fontWeight=FontWeight.SemiBold);Text(p.name,maxLines=1,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
-            TextButton(onClick={inspect=true},modifier=Modifier.testTag("quick_preview")){Text("Preview")}
+            IconButton(onClick=onBack){Text("‹",fontSize=30.sp)}
+            Text(p.name,Modifier.weight(1f),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,fontSize=18.sp)
             TextButton(onClick=onAdvanced){Text("Advanced")}
+            IconButton(onClick=onSettings,modifier=Modifier.testTag("header_settings")){StudioIcon("Settings","Settings")}
         }
         AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
-            Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF2a2a2a))){BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp),contentAlignment=Alignment.Center){Image(image.asImageBitmap(),"Live widget preview",modifier=Modifier.fillMaxWidth().height((maxWidth*.72f).coerceIn(160.dp,340.dp)),contentScale=ContentScale.Fit)}}
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Preview size",fontSize=13.sp,color=MaterialTheme.colorScheme.secondary);Text("Resize on home screen",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Small","Medium","Wide","Large").forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(when(s){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";else->"4×4"})})}}
-        },controls={
-            editTools()
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                listOf("Style","Content").forEach{t->if(tab==t)Button(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}else OutlinedButton(onClick={tab=t},modifier=Modifier.weight(1f)){Text(t)}}
+            PreviewScene(Modifier.fillMaxWidth().height(if(previewSize=="Wide")200.dp else 230.dp)){
+                Image(image.asImageBitmap(),"Live widget preview",Modifier.fillMaxSize().padding(18.dp),contentScale=ContentScale.Fit)
+                FilledTonalIconButton(onClick={inspect=true},modifier=Modifier.align(Alignment.BottomEnd).testTag("quick_preview")){
+                    StudioIcon("Search","Preview")
+                }
             }
-            if(tab=="Style"){
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(QuickStyles.apply(current,QuickStyles.presets.random()));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
+            editTools()
+        },controls={
+            Row(Modifier.fillMaxWidth()){
+                listOf("Style","Content","Layout").forEach{t->
+                    Tab(selected=tab==t,onClick={tab=t},modifier=Modifier.weight(1f)){
+                        Text(t,Modifier.padding(vertical=12.dp),color=if(tab==t)Color.White else MaterialTheme.colorScheme.secondary)
+                        HorizontalDivider(thickness=2.dp,color=if(tab==t)Color.White else MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+            if(tab=="Layout"){
+                Text("Preview size")
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Small","Medium","Wide","Large").forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(when(s){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";else->"4×4"})})}}
+                StylePanel(p,previewSize=="Wide",{onSize(if(it)"Wide" else "Large")}){changed(it)}
+            }else if(tab=="Style"){
                 SurfacePicker(p){changed(it)}
+                QuickSlider("Corner radius",p.radius,0..40){changed(current.copy(radius=it))}
                 FinishTuning(p){changed(it)}
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(QuickStyles.apply(current,QuickStyles.presets.random()));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
                 OutlinedButton(onClick={WallpaperPreviewActivity.show(context,image)},modifier=Modifier.fillMaxWidth().testTag("wallpaper_preview")){Text("Preview on wallpaper")}
                 var classics by rememberSaveable(p.id){mutableStateOf(false)}
                 TextButton(onClick={classics=!classics}){Text(if(classics)"Hide classic looks" else "Classic looks")}
@@ -153,10 +167,8 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 Text("Text brightness",fontSize=14.sp,fontWeight=FontWeight.Medium)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)){BlackStyle.ink.forEach{hex->Box(Modifier.size(42.dp).background(Color(android.graphics.Color.parseColor(hex)),RoundedCornerShape(12.dp)).border(if(p.color==hex)3.dp else 1.dp,if(p.color==hex)Color(0xFFa9a9a9)else Color.Gray,RoundedCornerShape(12.dp)).clickable{changed(QuickStyles.color(current,hex))})}}
                 if (p.wideAt > 0) FoldPreviewButton(p, false,onChange)
-                StylePanel(p,previewSize=="Wide",{onSize(if(it)"Wide" else "Large")}){changed(it)}
                 GlassControls(p){changed(it)}
                 QuickSlider("Transparency",100-p.opacity,0..100){changed(current.copy(opacity=100-it,glassStyle=if(current.glassStyle=="Clear"&&it<100)"Glass" else current.glassStyle))}
-                QuickSlider("Rounded corners",p.radius,0..40){changed(current.copy(radius=it))}
                 Row{TextButton(onClick={changed(QuickStyles.resetSurface(current,original))}){Text("Reset background")};TextButton(onClick=onAdvanced){Text("More styling ›")}}
             }else{
                 OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -195,6 +207,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Edit layout or add elements")}
             }
             KitPanel(p,onChange)
+            revisions()
             SmartRulePanel(p,onChange)
             if(message.isNotBlank())Text(message,fontSize=13.sp)
             if(more){OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},modifier=Modifier.fillMaxWidth());if(!installed)OutlinedButton(onClick=onManual,modifier=Modifier.fillMaxWidth()){Text("Add using home-screen widget picker")}}
@@ -203,8 +216,8 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
         if(notice.isNotBlank())Text(notice,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=4)
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            if(!installed)OutlinedButton(onClick=onSave){Text("Save")}
-            Button(onClick=onApply,modifier=Modifier.weight(1f)){Text(if(installed)"Apply changes" else "Add to home screen")}
+            if(!installed)OutlinedButton(onClick=onSave,modifier=Modifier.heightIn(min=50.dp)){Text("Save")}
+            Button(onClick=onApply,modifier=Modifier.weight(1f).heightIn(min=50.dp)){Text(if(installed)"Apply changes" else "Add to home screen")}
         }
     }
     if(appTarget!=null){val apps=remember{context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(context.packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={appTarget=null},title={Text("Choose an app")},text={Column{OutlinedTextField(appSearch,{appSearch=it},label={Text("Search apps")},singleLine=true);Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(context.packageManager).toString().contains(appSearch,true)}.forEach{a->TextButton(onClick={current.layers.find{it.id==appTarget}?.let{update(it.copy(app=a.activityInfo.packageName,action="Open app"))};appTarget=null},modifier=Modifier.fillMaxWidth()){Text(a.loadLabel(context.packageManager).toString())}}}}},confirmButton={TextButton(onClick={appTarget=null}){Text("Cancel")}})}

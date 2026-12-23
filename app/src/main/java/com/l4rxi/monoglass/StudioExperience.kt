@@ -114,15 +114,18 @@ internal fun studioColors(theme:String,accent:String):ColorScheme{
     }
 }
 
-@Composable internal fun TemplateTitle(title: String, prefs: StudioPreferences) {
+@Composable internal fun TemplateTitle(title: String, prefs: StudioPreferences, category:String="") {
     val marked = title in prefs.favorites
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)){
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if(category.isNotBlank())Text(category,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+        }
         IconToggleButton(checked = marked, onCheckedChange = { prefs.favorite(title) },
             modifier = Modifier.testTag("favorite_$title").semantics {
                 contentDescription = if (marked) "Remove $title from favorites" else "Add $title to favorites"
             }) {
-            Text(if (marked) "★" else "☆", fontSize = 23.sp,
+            Text(if (marked) "♥" else "♡", fontSize = 23.sp,
                 color = if (marked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
         }
     }

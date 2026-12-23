@@ -16,7 +16,7 @@ object StudioIcons {
         return tile
     }
     fun bitmap(name:String):Bitmap? {
-        if(name !in names)return null
+        if(name !in names && name!="Grid" && name!="Filters")return null
         cache.get(name)?.let{return it}
         val b=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);val c=Canvas(b);c.scale(5.333333f,5.333333f)
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=1.7f;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
@@ -28,6 +28,11 @@ object StudioIcons {
             if(fill)p.style=Paint.Style.FILL;c.drawPath(shape,p);p.style=Paint.Style.STROKE
         }
         when(name){
+            "Grid"->for(x in listOf(3f,14f))for(y in listOf(3f,14f))rect(x,y,x+7,y+7,1f)
+            "Filters"->{
+                line(3f,7f,6f,7f);circle(9f,7f,3f);line(12f,7f,21f,7f)
+                line(3f,17f,12f,17f);circle(15f,17f,3f);line(18f,17f,21f,17f)
+            }
             "Music"->{path(9f,17f,9f,5f,20f,3f,20f,15f);line(9f,8f,20f,6f);circle(6f,18f,3f);circle(17f,16f,3f)}
             "Play"->path(8f,4f,20f,12f,8f,20f,closed=true,fill=true)
             "Pause"->{p.style=Paint.Style.FILL;rect(6f,5f,10f,19f,1f);rect(14f,5f,18f,19f,1f)}
