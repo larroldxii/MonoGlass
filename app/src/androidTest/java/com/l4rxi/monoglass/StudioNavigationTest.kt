@@ -737,7 +737,7 @@ class StudioNavigationTest {
         val p=Preset(type="Custom",layers=listOf(CanvasLayer.create("Progress").copy(meter="battery")))
         check(!WidgetHealth.media(p) && !WidgetHealth.needsProgress(p))
         val thumb=StudioThumbnails.get(compose.activity,"test-cover",p,false)
-        check(thumb.width==360 && thumb===StudioThumbnails.get(compose.activity,"test-cover",p,false))
+        check(thumb.width==480 && thumb.height==440 && thumb===StudioThumbnails.get(compose.activity,"test-cover",p,false))
         val cover=android.graphics.Bitmap.createBitmap(320,160,android.graphics.Bitmap.Config.ARGB_8888)
         val cached=WidgetImages.art(cover)
         check(cached.width==144 && cached.height==72)
@@ -958,6 +958,53 @@ class StudioNavigationTest {
             controls.forEachIndexed{i,a->check(controls.drop(i+1).none{android.graphics.RectF.intersects(a,it)}){d.title}}
         }
     }
+    @Test fun galleryFiltersGroupsAndFinishSelection(){
+        navigate("Gallery")
+        fun tap(tag:String){
+            waitForTag(tag)
+            compose.onNodeWithTag(tag,useUnmergedTree=true).performScrollTo()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            compose.waitForIdle()
+        }
+        compose.onNodeWithTag("gallery_filters").performClick()
+        tap("filter_Weather")
+        tap("gallery_live")
+        tap("show_results")
+        waitForTag("template_Weather station")
+        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).assertDoesNotExist()
+        compose.onNodeWithText("Live · Turn off").performScrollTo().performClick()
+        tap("reset_filters")
+        val title="Time / mono"
+        val existed=title in StudioPreferences(compose.activity).favorites
+        val name="Room-"+java.util.UUID.randomUUID().toString().take(6)
+        if(!existed)tap("favorite_"+title)
+        tap("category_Favorites")
+        tap("new_group")
+        waitForTag("group_name")
+        compose.onNodeWithTag("group_name").performTextReplacement(name)
+        tap("member_"+title)
+        compose.onNodeWithTag("save_group").performClick()
+        compose.waitForIdle()
+        check(GallerySession(compose.activity).groups[name]==setOf(title))
+        compose.onNodeWithText("Edit group").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithText("Remove group").performClick()
+        compose.onNodeWithTag("save_group").performClick()
+        if(!existed)tap("favorite_"+title)
+        tap("category_All")
+        tap("detail_"+title)
+        tap("compare_finish_Frost")
+        compose.onNodeWithText("✓ Frost").assertExists()
+        compose.onNodeWithText("Use design").performClick()
+        waitForTag("style_studio")
+        compose.onNodeWithTag("preset_Frost").assertIsSelected()
+        compose.onNodeWithText("Advanced").performClick()
+        compose.onNodeWithText("Background").performScrollTo().performClick()
+        tap("section_Surface controls")
+        compose.onNodeWithTag("glass_lab",useUnmergedTree=true).assertDoesNotExist()
+        tap("section_Surface controls")
+        waitForTag("glass_lab")
+    }
+
     @Test fun layoutStudioAndMatchingSet(){
         val ctx=compose.activity
         val button=android.graphics.Bitmap.createBitmap(100,100,android.graphics.Bitmap.Config.ARGB_8888)

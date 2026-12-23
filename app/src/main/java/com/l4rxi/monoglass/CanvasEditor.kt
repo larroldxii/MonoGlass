@@ -42,6 +42,15 @@ import kotlinx.coroutines.delay
 import java.util.UUID
 import kotlin.math.roundToInt
 
+@Composable private fun EditorGroup(label:String,content:@Composable ()->Unit){
+    var open by rememberSaveable(label){mutableStateOf(true)}
+    TextButton(onClick={open=!open},modifier=Modifier.fillMaxWidth().testTag("section_"+label)){
+        Text(label,Modifier.weight(1f))
+        Text(if(open)"Hide" else "Show")
+    }
+    if(open)content()
+}
+
 @Composable private fun InspectorSection(content:@Composable ()->Unit){content()}
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -724,50 +733,54 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
     }
     if(tab=="Widget") InspectorSection {
-        if(p.layers.none{it.action=="Toggle details"}){
-            OutlinedButton(enabled=p.layers.size<24,onClick={
-                val toggle=CanvasLayer.create("Button").copy(value="Details ↕",action="Toggle details",y=.78f,height=.2f)
-                checkpoint()
-                changed(current.copy(layers=current.layers+toggle))
-                selected=toggle.id
-                selection=setOf(toggle.id)
-            },modifier=Modifier.testTag("add_details")){Text("+ Details button")}
+        EditorGroup("Interactions and Fold layouts"){
+            if(p.layers.none{it.action=="Toggle details"}){
+                OutlinedButton(enabled=p.layers.size<24,onClick={
+                    val toggle=CanvasLayer.create("Button").copy(value="Details ↕",action="Toggle details",y=.78f,height=.2f)
+                    checkpoint()
+                    changed(current.copy(layers=current.layers+toggle))
+                    selected=toggle.id
+                    selection=setOf(toggle.id)
+                },modifier=Modifier.testTag("add_details")){Text("+ Details button")}
+            }
+            Text("Use Show when in layer properties to swap controls. Tap Details in Preview or on the home screen.",fontSize=12.sp)
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Text("Separate Fold layouts",Modifier.weight(1f))
+                Switch(source.wideAt>0,{enabled->
+                    checkpoint()
+                    if(enabled)onSize("Large")
+                    onChange(if(enabled)StudioParts.freezePositions(source.copy(wideAt=360)) else source.copy(wideAt=0))
+                },modifier=Modifier.testTag("fold_layouts"))
+            }
+            if(source.wideAt>0){
+                val count=source.layers.count{it.displayOn=="Both"}
+                if(count>0)TextButton(enabled=source.layers.size+count<=24,onClick={
+                    checkpoint()
+                    onChange(StudioParts.separate(base))
+                }){Text(if(source.layers.size+count<=24)"Separate cover and unfolded content" else "Separate content needs "+(source.layers.size+count)+" of 24 layers")}
+                Text(if(separate)"New layers appear only on the current layout." else "Layers set to Both share content across layouts.",fontSize=12.sp)
+                FilterChip(follow,{follow=!follow},{Text("Follow screen width in preview")})
+                Text("Android selects the layout by widget width. Make the unfolded widget wider than the cover widget.",fontSize=12.sp)
+                LayerSlider("Unfolded from · dp",source.wideAt,160..640,true,{onChange(source.copy(wideAt=it))},{checkpoint()})
+                TextButton(onClick={checkpoint();onChange(StudioParts.freezePositions(source.copy(layers=source.layers.map{it.copy(wideBox=null)})))}){Text("Copy cover positions to unfolded")}
+            }
         }
-        Text("Use Show when in layer properties to swap controls. Tap Details in Preview or on the home screen.",fontSize=12.sp)
-        Row(verticalAlignment=Alignment.CenterVertically){
-            Text("Separate Fold layouts",Modifier.weight(1f))
-            Switch(source.wideAt>0,{enabled->
-                checkpoint()
-                if(enabled)onSize("Large")
-                onChange(if(enabled)StudioParts.freezePositions(source.copy(wideAt=360)) else source.copy(wideAt=0))
-            },modifier=Modifier.testTag("fold_layouts"))
+        EditorGroup("Wallpaper and textures"){
+            Row(Modifier.horizontalScroll(rememberScrollState())){
+                TextButton(enabled=p.layers.size<24,onClick={wallpaper=true;texture=false;backgroundPicker.launch("image/*")}){Text("Frost wallpaper")}
+                TextButton(enabled=p.layers.size<24,onClick={wallpaper=false;texture=false;backgroundPicker.launch("image/*")}){Text("Import background")}
+                TextButton(enabled=p.layers.size<24,onClick={wallpaper=false;texture=true;backgroundPicker.launch("image/*")}){Text("Tile texture")}
+            }
+            Row(Modifier.fillMaxWidth()){
+                TextButton(onClick={checkpoint();changed(QuickStyles.apply(current,"Transparent").copy(borderWidth=0))}){Text("Transparent")}
+                TextButton(onClick={checkpoint();changed(QuickStyles.apply(current,"Frosted").copy(borderWidth=1))}){Text("Frosted")}
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState())){
+                OutlinedButton(onClick={checkpoint();changed(BlackSeries.finish(current,"OLED"))}){Text("Pure black OLED")}
+                TextButton(onClick={checkpoint();onChange(StudioParts.freezePositions(source.copy(wideAt=340)));onSize("Wide")}){Text("Galaxy Fold preset")}
+            }
+            Text("Pair a wallpaper sample with the design. Adjust crop and blur on its photo layer.",fontSize=12.sp)
         }
-        if(source.wideAt>0){
-            val count=source.layers.count{it.displayOn=="Both"}
-            if(count>0)TextButton(enabled=source.layers.size+count<=24,onClick={
-                checkpoint()
-                onChange(StudioParts.separate(base))
-            }){Text(if(source.layers.size+count<=24)"Separate cover and unfolded content" else "Separate content needs "+(source.layers.size+count)+" of 24 layers")}
-            Text(if(separate)"New layers appear only on the current layout." else "Layers set to Both share content across layouts.",fontSize=12.sp)
-            FilterChip(follow,{follow=!follow},{Text("Follow screen width in preview")})
-            Text("Android selects the layout by widget width. Make the unfolded widget wider than the cover widget.",fontSize=12.sp)
-            LayerSlider("Unfolded from · dp",source.wideAt,160..640,true,{onChange(source.copy(wideAt=it))},{checkpoint()})
-            TextButton(onClick={checkpoint();onChange(StudioParts.freezePositions(source.copy(layers=source.layers.map{it.copy(wideBox=null)})))}){Text("Copy cover positions to unfolded")}
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState())){
-            TextButton(enabled=p.layers.size<24,onClick={wallpaper=true;texture=false;backgroundPicker.launch("image/*")}){Text("Frost wallpaper")}
-            TextButton(enabled=p.layers.size<24,onClick={wallpaper=false;texture=false;backgroundPicker.launch("image/*")}){Text("Import background")}
-            TextButton(enabled=p.layers.size<24,onClick={wallpaper=false;texture=true;backgroundPicker.launch("image/*")}){Text("Tile texture")}
-        }
-        Row(Modifier.fillMaxWidth()){
-            TextButton(onClick={checkpoint();changed(QuickStyles.apply(current,"Transparent").copy(borderWidth=0))}){Text("Transparent")}
-            TextButton(onClick={checkpoint();changed(QuickStyles.apply(current,"Frosted").copy(borderWidth=1))}){Text("Frosted")}
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState())){
-            OutlinedButton(onClick={checkpoint();changed(BlackSeries.finish(current,"OLED"))}){Text("Pure black OLED")}
-            TextButton(onClick={checkpoint();onChange(StudioParts.freezePositions(source.copy(wideAt=340)));onSize("Wide")}){Text("Galaxy Fold preset")}
-        }
-        Text("Pair a wallpaper sample with the design. Adjust crop and blur on its photo layer.",fontSize=12.sp)
         OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Glass","Solid","Clear","Gradient").forEach{t->FilterChip(selected=p.glassStyle==t,onClick={changed(current.copy(glassStyle=t))},label={Text(t)})}}
         if(p.glassStyle=="Gradient"){
@@ -778,9 +791,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             modifier=Modifier.fillMaxWidth().testTag("wallpaper_preview")){Text("Preview on wallpaper")}
         PresetPanel(p){checkpoint();changed(it)}
         StylePanel(p,wide,{onSize(if(it)"Wide" else "Large")}){changed(it)}
-        GlassControls(p){changed(it)}
-        LayerSlider("Background opacity",p.opacity,0..100,true,{changed(current.copy(opacity=it))},{})
-        LayerSlider("Rounded corners",p.radius,0..40,true,{changed(current.copy(radius=it,finish=current.finish.copy(pill=false)))},{})
+        EditorGroup("Surface controls"){
+            GlassControls(p){changed(it)}
+            LayerSlider("Background opacity",p.opacity,0..100,true,{changed(current.copy(opacity=it))},{})
+            LayerSlider("Rounded corners",p.radius,0..40,true,{changed(current.copy(radius=it,finish=current.finish.copy(pill=false)))},{})
+        }
         TextButton(onClick={effectsMore=!effectsMore}){Text(if(effectsMore)"Hide advanced background options" else "More background options")}
         if(effectsMore){Text("Custom canvas size · preview ratio",fontWeight=FontWeight.Medium)
         LayerSlider("Width · dp",p.canvasWidth,80..800,true,{changed(current.copy(canvasWidth=it));onSize("Custom")},{})

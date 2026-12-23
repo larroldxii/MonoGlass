@@ -5,6 +5,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun combinedGalleryFiltersRespectContentAndFinish(){
+        val weather=StudioLibrary.designs.first{it.title=="Weather station"}.build()
+        val query=GalleryQuery("Wide","Light","Weather","Translucent")
+        val frost=QuickStyles.apply(weather,"Frost")
+        assertTrue(query.accepts(true,frost))
+        assertFalse(query.accepts(false,frost))
+        assertFalse(query.accepts(true,QuickStyles.apply(weather,"Pure OLED")))
+        assertFalse(query.accepts(true,frost.copy(layers=emptyList())))
+        assertTrue(GalleryQuery(opacity="Transparent").accepts(false,QuickStyles.apply(weather,"Invisible")))
+        assertTrue(GalleryQuery(look="OLED",opacity="Opaque").accepts(false,QuickStyles.apply(weather,"Pure OLED")))
+        val all=StudioLibrary.designs.map{it.build()}
+        assertEquals(297,all.size)
+        for(look in listOf("Textured","Reflective","OLED"))
+            assertTrue(all.any{GalleryQuery(look=look).accepts(true,it)})
+        assertTrue(all.any{GalleryQuery(opacity="Translucent").accepts(true,it)})
+    }
+
     @Test fun frameSettingsRoundTripWithoutChangingLayers(){
         val layer=CanvasLayer.create("Text").copy(x=.08f,y=.07f,width=.84f,height=.86f,size=14)
         val base=Preset(type="Custom",layers=listOf(layer),wideLayout=LayoutStyle(icons=73))

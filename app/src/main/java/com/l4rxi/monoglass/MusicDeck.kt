@@ -56,16 +56,43 @@ internal object MusicDeck {
     }
 }
 
-@Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,startWide:Boolean,edit:(Preset,String)->Unit){
+@Composable private fun FinishComparison(p:Preset,wide:Boolean,samples:Boolean,selected:String,pick:(String)->Unit){
+    val c=LocalContext.current
+    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+        Text("Compare finishes",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+        TextButton(onClick={pick("")},enabled=selected.isNotEmpty()){Text("Original")}
+    }
+    listOf("Crystal","Frost","Smoke","Pure OLED").chunked(2).forEach{pair->
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            pair.forEach{name->
+                val frame=remember(p,wide,samples,name){
+                    val view=StudioParts.forWidth(QuickStyles.apply(p,name),if(wide)440 else 280)
+                    CanvasArt.render(c,view,320,if(wide)146 else 320,if(wide)320f/440 else 320f/280,sample=samples).asImageBitmap()
+                }
+                OutlinedCard(onClick={pick(name)},modifier=Modifier.weight(1f).testTag("compare_finish_"+name),
+                    border=BorderStroke(1.dp,if(selected==name)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)){
+                    PreviewScene(Modifier.fillMaxWidth().height(if(wide)88.dp else 126.dp)){
+                        Image(frame,null,Modifier.fillMaxSize().padding(6.dp))
+                    }
+                    Text(if(selected==name)"✓ "+name else name,Modifier.padding(8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,startWide:Boolean,live:Boolean=false,edit:(Preset,String)->Unit){
     val c=LocalContext.current
     val appearance=LocalAppearance.current
     val base=remember(design.title,appearance.style,appearance.contrast){appearance.template(design.build())}
     var styleKey by rememberSaveable(design.title){mutableStateOf(GalleryLook.original.joinToString(","))}
     val style=GalleryLook.decode(styleKey)?:GalleryLook.original
-    val p=remember(base,styleKey){GalleryLook.apply(base,style)}
+    var finish by rememberSaveable(design.title){mutableStateOf("")}
+    val styled=remember(base,styleKey){GalleryLook.apply(base,style)}
+    val p=remember(styled,finish){QuickStyles.apply(styled,finish)}
     var wide by rememberSaveable(design.title){mutableStateOf(if(base.wideAt>0)startWide else design.wide)}
     val size=if(wide)"Wide" else "Large"
-    var samples by rememberSaveable(design.title){mutableStateOf(true)}
+    var samples by remember(design.title){mutableStateOf(!live)}
     var preview by rememberSaveable(design.title){mutableStateOf(false)}
     if(preview)InteractivePreview(p,size,wide,0){preview=false}
     val active=foregroundPreview()
@@ -77,7 +104,7 @@ internal object MusicDeck {
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
                     Text(design.category.uppercase(),color=MaterialTheme.colorScheme.primary,letterSpacing=2.sp)
                     Text(design.title,style=MaterialTheme.typography.headlineLarge,modifier=Modifier.testTag("template_detail"))
                     Text(design.description)
@@ -89,11 +116,15 @@ internal object MusicDeck {
                     val image=remember(projected,ms,samples,playback){
                         CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=if(motion)ms else 0L,sample=samples,playback=if(samples)null else playback)
                     }
-                    Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=520.dp),contentScale=ContentScale.Fit)
+                    PreviewScene(Modifier.fillMaxWidth()){
+                        Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=520.dp).padding(10.dp),contentScale=ContentScale.Fit)
+                    }
+                },controls={
+                    FinishComparison(styled,wide,samples,finish){finish=it}
                     OutlinedButton(onClick={preview=true},modifier=Modifier.fillMaxWidth().testTag("try_template")){Text("Try on wallpaper")}
                     OutlinedButton(onClick={edit(p.copy(id=java.util.UUID.randomUUID().toString(),name=(p.name.take(32)+" copy")),size)},
                         modifier=Modifier.fillMaxWidth().testTag("custom_copy")){Text("Duplicate and customize")}
-                    LookPanel(design,style){styleKey=it.joinToString(",")}
+                    LookPanel(design,style){finish="";styleKey=it.joinToString(",")}
                     LockPreview(p)
                     Text(p.layers.map{it.kind}.distinct().joinToString("  ·  "))
                     if(p.wideAt>0)Text("Changes layout at "+p.wideAt+" dp of widget width.")
@@ -102,7 +133,7 @@ internal object MusicDeck {
                     if(p.kit.player!="Auto")Text("Start "+p.kit.player+" to connect this widget. Change the player under Advanced → Background.")
                     if(p.layers.any{it.kind=="HA control"})Text("Select a tile and browse rooms and devices to connect it.")
                     if(spin)Text("Record animation plays in the preview. The launcher shows still artwork.")
-                }
+                })
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     OutlinedButton(onClick=close){Text("Back")}
                     Button(onClick={edit(p,size)},modifier=Modifier.weight(1f)){Text("Use design")}
