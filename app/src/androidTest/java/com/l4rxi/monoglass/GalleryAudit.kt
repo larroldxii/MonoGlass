@@ -32,7 +32,7 @@ class GalleryAudit {
                     val x=i%3*620f+6;val y=i/3*244f+24
                     canvas.drawText("$id  "+design.title+"   /   "+design.category,x,y-7,labels)
                     sizes.forEachIndexed{n,(w,h)->
-                        val model=StudioParts.forWidth(p,w)
+                        val model=StudioParts.forSize(p,w,h)
                         val issues=mutableSetOf<String>()
                         val image=CanvasArt.render(c,model,w,h,1f,sample=true,overflow={issues.add(it)})
                         if(issues.isNotEmpty())log.println("$id $w "+design.title+" clipped "+model.layers.filter{it.id in issues}.map{it.kind+"/"+it.value.take(14)})

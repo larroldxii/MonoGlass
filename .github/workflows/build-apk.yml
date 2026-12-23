@@ -30,7 +30,7 @@ jobs:
       - name: Run regression tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
       - name: Compile debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug -PmonoglassVersionCode="$GITHUB_RUN_NUMBER" -PmonoglassVersionName="0.5.$((GITHUB_RUN_NUMBER-190))"
+        run: gradle --no-daemon --stacktrace :app:assembleDebug -PmonoglassVersionCode="$GITHUB_RUN_NUMBER" -PmonoglassVersionName="0.6.$((GITHUB_RUN_NUMBER-200))"
       - name: Prepare and verify APK
         id: sign
         env:
@@ -93,7 +93,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag="v0.5.$((GITHUB_RUN_NUMBER-190))"
+          tag="v0.6.$((GITHUB_RUN_NUMBER-200))"
           notes="Android build $GITHUB_RUN_NUMBER. Automated development build. Android 8.0 or newer. Download MonoGlass.apk directly. Not yet device-tested or intended for Play Store distribution."
           test "$(cat signing-mode.txt)" = stable
           test -s signing-certificate-sha256.txt

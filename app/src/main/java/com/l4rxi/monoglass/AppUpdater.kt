@@ -36,6 +36,7 @@ object AppUpdater {
         val digest=asset.optString("digest").takeIf{it.matches(Regex("sha256:[a-fA-F0-9]{64}"))}?.substringAfter(':')?.lowercase()
         val declared=Regex("""(?m)^Android build ([1-9][0-9]{0,8})[.]""").find(json.optString("body"))?.groupValues?.get(1)?.toLong()
         val build=declared ?: (tag.substringAfterLast('.').toLong()+when {
+            tag.startsWith("v0.6.") -> 200L
             tag.startsWith("v0.5.") -> 190L
             tag.startsWith("v0.4.") -> 189L
             tag.startsWith("v0.3.") -> 188L

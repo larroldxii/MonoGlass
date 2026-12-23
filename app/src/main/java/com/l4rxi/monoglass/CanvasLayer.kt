@@ -87,7 +87,7 @@ object CanvasArt {
         c.translate(r.centerX(),r.centerY())
         c.scale(size,size)
         paint.style=Paint.Style.STROKE
-        paint.strokeWidth=1.65f
+        paint.strokeWidth=StudioIcons.STROKE
         paint.strokeCap=Paint.Cap.ROUND
         paint.strokeJoin=Paint.Join.ROUND
         when(name){
@@ -132,8 +132,12 @@ object CanvasArt {
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);typeface=face(ctx,l);textSize=l.size*scale;textAlign=when(l.align){"Left"->Paint.Align.LEFT;"Right"->Paint.Align.RIGHT;else->Paint.Align.CENTER}}
         if(l.kind=="Clock" && l.option in listOf("Matrix","Segments"))
             paint.textSize=minOf(paint.textSize,((r.width()-5*scale)/2.7f).coerceAtLeast(1f))
+        if(l.fontFile.isEmpty() && s.any{it.isDigit()})paint.fontFeatureSettings="'tnum'"
         paint.letterSpacing=l.tracking/100f
-        paint.textSize=minOf(paint.textSize,r.height()*.76f)
+        // Allow compact rows to use their actual font metrics without clipping descenders.
+        val metrics=paint.fontMetrics
+        val ratio=(paint.textSize/(metrics.descent-metrics.ascent).coerceAtLeast(1f)).coerceIn(.76f,.86f)
+        paint.textSize=minOf(paint.textSize,r.height()*ratio)
         val x=when(l.align){"Left"->r.left+2*scale;"Right"->r.right-2*scale;else->r.centerX()}
         if(s.isNotBlank()){
             val available=(r.width()-4*scale).coerceAtLeast(1f)

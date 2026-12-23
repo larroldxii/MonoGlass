@@ -41,12 +41,23 @@ internal object StudioParts {
         })
     }
     fun forSize(p:Preset,width:Int,height:Int,expanded:Boolean=false):Preset {
-        if(!p.kit.home.landscape || p.wideAt<=0 || width<240 || width<height*1.85f)
-            return forWidth(p,width,expanded)
-        val view=visible(swap(p),true,expanded)
+        val landscape=p.kit.home.landscape && p.wideAt>0 && width>=240 && width>=height*1.85f
+        val view=if(landscape)visible(swap(p),true,expanded) else forWidth(p,width,expanded)
         val spacing=view.layout
-        return view.copy(layout=spacing.copy(vertical=spacing.vertical.coerceAtMost(4),
-            horizontal=spacing.horizontal.coerceAtMost(8)))
+        val resolved=if(!landscape)view else view.copy(layout=spacing.copy(
+            vertical=spacing.vertical.coerceAtMost(4),horizontal=spacing.horizontal.coerceAtMost(8)))
+        // Recover up to 16% more height on shallow hosts. Transform the whole group
+        // together, preserving alignment and leaving full-bleed artwork in place.
+        if(!spacing.adaptive || height>=200 || height<=0 || width<height*1.6f)return resolved
+        val group=resolved.layers.filterNot{it.hidden}
+        val top=group.minOfOrNull{it.y}?:return resolved
+        val bottom=group.maxOf{it.y+it.height}
+        val margin=minOf(top,1f-bottom)
+        if(margin<=.05f)return resolved
+        val gain=minOf((200-height)/500f,.16f,(margin-.05f)/(.5f-margin).coerceAtLeast(.01f))
+        return resolved.copy(layers=resolved.layers.map{
+            if(it.hidden)it else it.copy(y=it.y+(it.y-.5f)*gain,height=it.height*(1f+gain))
+        })
     }
     fun forWidth(p:Preset,width:Int,expanded:Boolean=false):Preset {
         val wide=p.wideAt>0 && width>=p.wideAt

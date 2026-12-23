@@ -5,6 +5,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun shallowGalleryReflowPreservesEdgesAndSavedPositions(){
+        val row=CanvasLayer.create("Text").copy(y=.08f,height=.84f)
+        val saved=Preset(layers=listOf(row))
+        assertEquals(row,StudioParts.forSize(saved,400,100).layers.single())
+        val gallery=saved.copy(layout=LayoutStyle(adaptive=true))
+        assertTrue(LayoutStyle.parse(gallery.layout.json()).adaptive)
+        val fit=StudioParts.forSize(gallery,400,100).layers.single()
+        assertEquals(.05f,fit.y,.001f)
+        assertEquals(.95f,fit.y+fit.height,.001f)
+        assertEquals(row,StudioParts.forSize(gallery,400,200).layers.single())
+        val edge=row.copy(y=0f,height=1f)
+        val full=gallery.copy(layers=listOf(row,edge))
+        assertEquals(full.layers,StudioParts.forSize(full,400,100).layers)
+    }
+
     @Test fun redesignTimeCalculations(){
         val start=java.time.LocalDate.of(2026,12,1)
         val end=start.plusDays(10)
@@ -417,6 +432,7 @@ class StudioRegressionTest {
         val j=JSONObject("""{"tag_name":"v0.1.100","assets":[{"name":"MonoGlass.apk","browser_download_url":"https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk","size":10000},{"name":"signing-certificate-sha256.txt"}]}""")
         assertEquals(100L,AppUpdater.parse(j).code)
         assertEquals(182L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.2.0"))).code)
+        assertEquals(200L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.6.0"))).code)
         assertEquals(191L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.5.1"))).code)
         assertEquals(190L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.5.0"))).code)
         assertEquals(220L,AppUpdater.parse(JSONObject(j.toString().replace("v0.1.100","v0.6.0")).put("body","Android build 220.")).code)

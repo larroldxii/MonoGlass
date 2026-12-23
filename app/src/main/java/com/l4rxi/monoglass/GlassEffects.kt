@@ -23,7 +23,13 @@ object GlassEffects {
             val angle=Math.toRadians(p.gradientAngle.toDouble())
             val x=kotlin.math.cos(angle).toFloat()*r.width()*.5f
             val y=kotlin.math.sin(angle).toFloat()*r.height()*.5f
-            val a=(p.highlight*1.55f).toInt()
+            val a=(p.highlight*1.30f).toInt()
+            // Soft light across the face, with a narrow specular lip following the contour.
+            val lift=if(QuickStyles.light(p.glassStyle))a/5 else a/2
+            paint.shader=LinearGradient(r.left,r.top,r.left+r.width()*.16f,r.bottom,
+                intArrayOf(Color.argb(lift,255,255,255),Color.TRANSPARENT,Color.argb(p.innerShade/3,0,0,0)),
+                floatArrayOf(0f,.56f,1f),Shader.TileMode.CLAMP)
+            c.drawRect(r,paint)
             val t=Color.argb(0,255,255,255)
             val hot=Color.argb(a,255,255,255)
             val startX=r.centerX()+x;val startY=r.centerY()+y
@@ -63,7 +69,7 @@ object GlassEffects {
             paint.alpha=255;c.drawRect(r,paint);paint.shader=null
         }
         if(p.innerShade>0){
-            val inset=min(r.width(),r.height())*.12f
+            val inset=min(16f*scale,min(r.width(),r.height())*.095f)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=inset*2
             paint.color=Color.argb(p.innerShade*120/100,0,0,0)
             val shadowBounds=RectF(r).apply{offset(0f,-inset*.28f)}
@@ -77,6 +83,17 @@ object GlassEffects {
             paint.maskFilter=BlurMaskFilter(max(1f,scale*4f),BlurMaskFilter.Blur.NORMAL)
             c.drawPath(clip,paint)
             paint.maskFilter=null;paint.strokeWidth=max(1f,scale*1.4f);paint.alpha=p.edgeGlow*2
+            c.drawPath(clip,paint)
+        }
+        if(p.highlight>0 && p.glassStyle!="Clear"){
+            val glint=p.highlight*2
+            paint.color=Color.WHITE
+            paint.style=Paint.Style.STROKE
+            paint.strokeWidth=(1.6f*scale).coerceAtLeast(1.5f)
+            paint.shader=LinearGradient(r.left,r.top,r.right,r.bottom,
+                intArrayOf(Color.argb(glint,255,255,255),Color.TRANSPARENT,
+                    Color.TRANSPARENT,Color.argb(glint/2,255,255,255)),
+                floatArrayOf(0f,.39f,.72f,1f),Shader.TileMode.CLAMP)
             c.drawPath(clip,paint)
         }
         c.restore()
