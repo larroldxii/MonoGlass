@@ -15,9 +15,9 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 data class LayoutStyle(val alpha:Int=100,val icons:Int=100,val horizontal:Int=0,val vertical:Int=0,
-    val weight:Int=0,val tracking:Int=-6,val fit:Boolean=false){
+    val weight:Int=0,val tracking:Int=-6,val fit:Boolean=false,val adaptive:Boolean=false){
     fun json()=JSONObject().put("alpha",alpha).put("icons",icons).put("horizontal",horizontal)
-        .put("vertical",vertical).put("weight",weight).put("tracking",tracking).put("fit",fit)
+        .put("vertical",vertical).put("weight",weight).put("tracking",tracking).put("fit",fit).put("adaptive",adaptive)
     fun box(l:CanvasLayer,w:Float,h:Float):RectF{
         val x=w*horizontal/100f
         val y=h*vertical/100f
@@ -35,7 +35,7 @@ data class LayoutStyle(val alpha:Int=100,val icons:Int=100,val horizontal:Int=0,
         fun parse(j:JSONObject?)=if(j==null)LayoutStyle() else LayoutStyle(
             j.optInt("alpha",100).coerceIn(0,100),j.optInt("icons",100).coerceIn(40,100),
             j.optInt("horizontal").coerceIn(0,20),j.optInt("vertical").coerceIn(0,20),
-            j.optInt("weight").takeIf{it in 100..900}?:0,j.optInt("tracking",-6).coerceIn(-6,30),j.optBoolean("fit"))
+            j.optInt("weight").takeIf{it in 100..900}?:0,j.optInt("tracking",-6).coerceIn(-6,30),j.optBoolean("fit"),j.optBoolean("adaptive"))
     }
 }
 

@@ -65,7 +65,8 @@ internal object GalleryFinish {
     }
 
     fun apply(source:Preset,category:String):Preset {
-        val p=surface(responsive(source),category)
+        val base=surface(responsive(source),category)
+        val p=base.copy(layout=base.layout.copy(adaptive=true),wideLayout=base.wideLayout?.copy(adaptive=true))
         val margin=when(category){
             "Signature"->0f
             "Photo","Photography"->0f
@@ -92,13 +93,13 @@ internal object GalleryFinish {
                 "Progress"->if(placed.option.isBlank() && placed.meter.isBlank())placed.copy(stroke=3,progressStyle="Dot") else placed
                 "App shortcut"->placed.copy(iconBackground=true,radius=14)
                 "System info"->placed.copy(weight=500,size=placed.size.coerceIn(13,20))
-                "Artist"->placed.copy(option="Record",weight=400,color="#CECECE",size=placed.size.coerceIn(13,16))
+                "Artist"->placed.copy(option="Record",weight=400,color="#DADADA",size=placed.size.coerceIn(13,16))
                 "Settings shortcut"->placed.copy(value="Pictogram",align="Center")
                 "Text"->if(placed.size<=14 && !placed.value.contains('{'))
-                    placed.copy(tracking=placed.tracking.coerceIn(3,6),weight=500,color="#D2D2D2",size=placed.size.coerceAtLeast(12))
+                    placed.copy(tracking=if(placed.value.any{it.isLowerCase()})1 else 5,weight=500,color="#DFDFDF",size=placed.size.coerceAtLeast(12))
                     else placed
                 "Date"->if(category=="Photography")placed.copy(color="#FFFFFF",shadow=4,weight=600)
-                    else placed.copy(color=if(category=="Minimal")"#DDDDDD" else "#CDCDCD")
+                    else placed.copy(weight=500,color=if(category=="Minimal")"#E6E6E6" else "#DADADA")
                 "Photo","Album art"->when{
                     p.name=="Turntable" && placed.spin->placed.copy(option="Groove")
                     p.name=="Photo frame"->placed.copy(radius=p.radius)
