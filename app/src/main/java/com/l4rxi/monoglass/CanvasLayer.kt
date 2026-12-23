@@ -302,7 +302,7 @@ object CanvasArt {
                     if(l.option=="Index")SignatureArt.index(ctx,c,r,tint(l),time)
                     else AdvancedElements.analog(c,r,tint(l),time)
                 }
-                "Calendar"->if(l.option=="Paper")SignatureArt.paper(c,r,tint(l),face(ctx,l)) else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
+                "Calendar"->if(l.option=="Paper" || l.option=="Sunday grid")SignatureArt.paper(c,r,tint(l),face(ctx,l),l.option=="Sunday grid") else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
                 "Countdown"->text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
                 "Ring"->{
                     val bounds=RectF(r)
@@ -311,13 +311,22 @@ object CanvasArt {
                         val gap=min(r.width(),r.height())*.085f
                         bounds.inset(gap,gap)
                     }
-                    if(l.value=="Precision"){
-                        val part=if(sample && l.option=="Battery").82f else AdvancedElements.fraction(ctx,l.option,musicFraction)
-                        SignatureArt.precision(c,bounds,tint(l),part,face(ctx,l),l.showValue)
+                    if(l.value=="Precision" || l.value=="Gauge"){
+                        val part=when{
+                            l.option=="Habits"->p.habitProgress()
+                            l.meter.toFloatOrNull()!=null->l.meter.toFloatOrNull()
+                            sample && l.option=="Battery"->.82f
+                            else->AdvancedElements.fraction(ctx,l.option,musicFraction)
+                        }
+                        if(l.value=="Gauge")WidgetDetails.gauge(c,bounds,tint(l),part,face(ctx,l),l.showValue)
+                        else SignatureArt.precision(c,bounds,tint(l),part,face(ctx,l),l.showValue)
                     }else AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant()))
-                "Agenda" -> if(sample){
+                "Agenda" -> if(l.value=="Timeline" && l.option!="Next countdown"){
+                    val rows=if(sample)listOf("09:30  Team sync","11:00  Review","14:00  Studio") else UtilityElements.agenda(ctx)
+                    WidgetDetails.timeline(c,r,tint(l),l.size*scale,if(l.option=="Compact")rows.take(2) else rows)
+                }else if(sample){
                     if(l.option=="Next countdown")text(ctx,c,r,l,scale,"In 24m\nDesign review")
                     else UtilityElements.rows(c,r,l,scale,listOf("09:30   Team sync","11:00   Review","14:00   Studio"),false)
                 }else if (l.option=="Next countdown") {
@@ -347,11 +356,21 @@ object CanvasArt {
                         if(!iconOnly)text(ctx,c,RectF(r.left,cut,r.right,r.bottom),l.copy(size=min(l.size,12)),scale,l.option)
                     }else text(ctx,c,r,l,scale,l.option)
                 }
-                "System info"->text(ctx,c,r,l,scale,AdvancedElements.system(ctx,l.option))
+                "System info"->{
+                    val bounds=if(l.value=="Metric")WidgetDetails.metric(c,r,tint(l),when(l.option){
+                        "Battery temperature"->"Battery temp"
+                        else->l.option
+                    })else r
+                    text(ctx,c,bounds,l,scale,AdvancedElements.system(ctx,l.option))
+                }
                 "Weather"->{
                     val field=if(sample)GallerySamples.weather(l.option) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
                     val points=if(l.value=="Curve" && l.option=="Hourly")Weather.curve(ctx,l,sample) else emptyList()
-                    if(points.size>=2)SignatureArt.curve(c,r,tint(l),points)
+                    if(l.value=="Condition icon" && l.option=="Condition"){
+                        text(ctx,c,WidgetDetails.condition(c,r,tint(l),field),l,scale,field)
+                    }else if(l.value=="Metric" && l.option in listOf("Humidity","Wind")){
+                        text(ctx,c,WidgetDetails.metric(c,r,tint(l),l.option),l,scale,field.removeSuffix(" RH"))
+                    }else if(points.size>=2)SignatureArt.curve(c,r,tint(l),points)
                     else if(l.action==HomePanels.weather && l.option!="Temperature" && '\n' in field){
                         val lines=field.lines()
                         val columns=if(r.width()>r.height()*1.5f)2 else 1
@@ -406,7 +425,7 @@ object CanvasArt {
                     "Minutes"->java.text.SimpleDateFormat("mm",java.util.Locale.getDefault()).format(now)
                     else->android.text.format.DateFormat.format(if(android.text.format.DateFormat.is24HourFormat(ctx))"HH:mm" else "h:mm",now).toString()
                 })
-                "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat("EEE, MMM d",java.util.Locale.getDefault()).format(now))
+                "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat(WidgetDetails.datePattern(l.option),java.util.Locale.getDefault()).format(now))
                 "Battery"->{
                     val manager=ctx.getSystemService(BatteryManager::class.java)
                     val n=manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1
@@ -455,6 +474,7 @@ object CanvasArt {
             val child=RemoteViews(ctx.packageName,when{
                 l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
                 l.kind=="Clock" && l.option=="Segments"->R.layout.clock_segments
+                l.kind=="Clock" && l.weight==300->R.layout.light_clock
                 clock->R.layout.custom_clock;analog && l.option=="Index"->R.layout.index_analog;analog->R.layout.custom_analog;else->R.layout.custom_hit})
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
             child.setViewPadding(bounds,r.left.roundToInt(),r.top.roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
@@ -477,7 +497,7 @@ object CanvasArt {
                 return@forEach
             }
             if(clock){
-                child.setTextColor(target,tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));val chars=if(l.kind=="Date")12f else if(l.option in listOf("Hours","Minutes"))2f else 5f
+                child.setTextColor(target,tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));val chars=if(l.kind=="Date")when(l.option){"Weekday"->10f;"Month day"->7f;else->12f} else if(l.option in listOf("Hours","Minutes"))2f else 5f
                 if(l.kind=="Clock" && l.option in listOf("Hours","Minutes","Matrix","Segments")){
                     val format=when(l.option){"Hours"->"HH";"Minutes"->"mm";else->"HH:mm"}
                     child.setCharSequence(target,"setFormat12Hour",format)
@@ -487,7 +507,11 @@ object CanvasArt {
                 child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_PX,pixels.coerceAtLeast(1f))
                 child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
                 if(l.kind=="World clock"){child.setString(target,"setTimeZone",UtilityElements.zone(l.option).id);child.setCharSequence(target,"setFormat12Hour","HH:mm");child.setCharSequence(target,"setFormat24Hour","HH:mm")}
-                if(l.kind=="Date"){child.setCharSequence(target,"setFormat12Hour","EEE, MMM d");child.setCharSequence(target,"setFormat24Hour","EEE, MMM d")}
+                if(l.kind=="Date"){
+                    val pattern=WidgetDetails.datePattern(l.option)
+                    child.setCharSequence(target,"setFormat12Hour",pattern)
+                    child.setCharSequence(target,"setFormat24Hour",pattern)
+                }
             }
             if(analog&&android.os.Build.VERSION.SDK_INT>=31){val color=android.content.res.ColorStateList.valueOf(tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));child.setColorStateList(target,"setDialTintList",color);child.setColorStateList(target,"setHourHandTintList",color);child.setColorStateList(target,"setMinuteHandTintList",color)}
             val pending=if(previewOnly)null else if(l.kind=="Switch")WidgetActions.pending(ctx,id,"switch:"+l.id) else when(l.action){
