@@ -164,9 +164,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val spectrum=remember{Spectrum()}
     val foreground=foregroundPreview()
     val playback=rememberPlayback(shown,foreground && !fullPreview)
-    val motion=animate && shown.animatedNow(playback)
+    val motion=motionAllowed() && animate && shown.animatedNow(playback)
     val rendered=remember(shown,playback,clock/120){
-        if(shown.smart.mode in listOf("Album artwork","Weather finish","Daily light","Dawn / dusk"))SmartRules.effective(context,shown)else shown
+        if(shown.smart.mode in listOf("Album artwork","Weather finish","Daily light","Dawn / dusk","Wallpaper","Saved styles"))SmartRules.effective(context,shown)else shown
     }
     val previewDelay=when{
         motion->125L
@@ -258,7 +258,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
         // The full-screen preview owns the frame clock while the dialog is visible.
         val frame=if(fullPreview)0 else clock
-        val (b,overflow)=remember(rendered,frame,w,h,animate,playback){val clipped=mutableSetOf<String>();CanvasArt.render(context,rendered,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(animate)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),playback=playback,overflow={clipped.add(it)}) to clipped}
+        val (b,overflow)=remember(rendered,frame,w,h,motion,playback){val clipped=mutableSetOf<String>();CanvasArt.render(context,rendered,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),playback=playback,overflow={clipped.add(it)}) to clipped}
         SideEffect{previewFrame.set(b)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(overflow.isNotEmpty())Text("Text cut off · "+shown.layers.filter{it.id in overflow}.joinToString { it.label },

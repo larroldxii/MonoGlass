@@ -5,18 +5,18 @@ import android.content.res.Configuration
 import org.json.JSONObject
 import java.time.LocalTime
 
-data class SmartRule(val mode:String="Off",val start:Int=18,val end:Int=7,val threshold:Int=20,val style:String="Solid black",val alternate:String="",val night:String="",val nightStart:Int=22,val nightEnd:Int=7){
+data class SmartRule(val mode:String="Off",val start:Int=18,val end:Int=7,val threshold:Int=20,val style:String="Solid black",val alternate:String="",val night:String="",val nightStart:Int=22,val nightEnd:Int=7,val dayLook:String="",val nightLook:String=""){
     fun remap(ids:Map<String,String>):SmartRule{
         val dayTarget=ids[alternate].orEmpty()
         val nightTarget=if(mode=="Home / work / night")ids[night].orEmpty() else ""
         if(mode in switches && dayTarget.isBlank() && nightTarget.isBlank())return SmartRule()
         return copy(alternate=dayTarget,night=nightTarget)
     }
-    fun json()=JSONObject().put("mode",mode).put("start",start).put("end",end).put("threshold",threshold).put("style",style).put("alternate",alternate).put("night",night).put("nightStart",nightStart).put("nightEnd",nightEnd)
+    fun json()=JSONObject().put("mode",mode).put("start",start).put("end",end).put("threshold",threshold).put("style",style).put("alternate",alternate).put("night",night).put("nightStart",nightStart).put("nightEnd",nightEnd).put("dayLook",dayLook).put("nightLook",nightLook)
     companion object{
         val switches=listOf("Scheduled design","Headphones","Charging","Playing music","Home / work / night","Wi-Fi","Rain or snow","Clear skies")
-        val modes=listOf("Off","Time range","Low battery","System theme","Album artwork","Scheduled design","Day and night","Battery colors","Wallpaper","Weather finish","Daily light","Dawn / dusk")+switches.drop(1)
-        fun parse(j:JSONObject?)=if(j==null)SmartRule()else SmartRule(j.optString("mode").takeIf{it in modes}?:"Off",j.optInt("start",18).coerceIn(0,23),j.optInt("end",7).coerceIn(0,23),j.optInt("threshold",20).coerceIn(5,100),j.optString("style").takeIf{it in QuickStyles.names}?:"Solid black",j.optString("alternate").take(80),j.optString("night").take(80),j.optInt("nightStart",22).coerceIn(0,23),j.optInt("nightEnd",7).coerceIn(0,23))
+        val modes=listOf("Off","Time range","Low battery","System theme","Album artwork","Scheduled design","Day and night","Battery colors","Saved styles","Wallpaper","Weather finish","Daily light","Dawn / dusk")+switches.drop(1)
+        fun parse(j:JSONObject?)=if(j==null)SmartRule()else SmartRule(j.optString("mode").takeIf{it in modes}?:"Off",j.optInt("start",18).coerceIn(0,23),j.optInt("end",7).coerceIn(0,23),j.optInt("threshold",20).coerceIn(5,100),j.optString("style").takeIf{it in QuickStyles.names}?:"Solid black",j.optString("alternate").take(80),j.optString("night").take(80),j.optInt("nightStart",22).coerceIn(0,23),j.optInt("nightEnd",7).coerceIn(0,23),j.optString("dayLook").take(40),j.optString("nightLook").take(40))
     }
 }
 object SmartRules{
@@ -42,6 +42,15 @@ object SmartRules{
                 android.media.AudioDeviceInfo.TYPE_USB_HEADSET,android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
                 android.media.AudioDeviceInfo.TYPE_BLE_HEADSET)}==true
     }.getOrDefault(false)
+    fun wallpaper(p:Preset,gray:Int):Preset {
+        val brightness=gray.coerceIn(0,255)
+        val light=brightness>=148
+        val base=QuickStyles.apply(p,if(light)"Frost" else "Smoke")
+        return base.copy(opacity=if(light)90-(brightness-148)/5 else 53+brightness/5,
+            highlight=if(light)16 else 36-brightness/8, radius=p.radius,
+            finish=base.finish.copy(contrast=true))
+    }
+    fun scheduledLook(rule:SmartRule,hour:Int)=if(inRange(hour,rule.start,rule.end))rule.nightLook else rule.dayLook
     fun effective(c:Context,p:Preset):Preset{
         val rule=p.smart
         val scheduled=inRange(LocalTime.now().hour,rule.start,rule.end)
@@ -51,7 +60,12 @@ object SmartRules{
             "Day and night"->if(scheduled)
                 QuickStyles.color(QuickStyles.apply(p,"Solid black"),"#CCCCCC")
                 else QuickStyles.color(QuickStyles.apply(p,"Frosted"),"#FFFFFF")
-            "Wallpaper"->p
+            "Wallpaper"->wallpaper(p,wallpaperGray(c))
+            "Saved styles"->{
+                val name=scheduledLook(rule,LocalTime.now().hour)
+                val raw=c.getSharedPreferences("personal_styles_v1",0).getString(name,null)
+                if(raw==null)p else runCatching{PersonalStyle.apply(raw,p)}.getOrDefault(p)
+            }
             "Daily light"->BlackSeries.finish(p,listOf("Frost","Matte","Rim","OLED")[StackEngine.dayPeriod(LocalTime.now().hour)])
             "Weather finish"->when(Weather.conditionFor(c,p)){
                 "Rain","Drizzle","Fog","Snow"->BlackSeries.finish(p,"Frost")

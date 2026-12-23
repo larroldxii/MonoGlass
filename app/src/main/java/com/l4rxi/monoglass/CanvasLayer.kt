@@ -174,7 +174,7 @@ object CanvasArt {
         c.save();c.clipPath(path);if(angle!=0f)c.rotate(angle,r.centerX(),r.centerY());c.drawBitmap(b,null,RectF(x-dw/2,y-dh/2,x+dw/2,y+dh/2),p);c.restore()
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
-    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,playback:PlaybackFrame?=null,overflow:((String)->Unit)?=null):Bitmap {
+    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,playback:PlaybackFrame?=null,sky:String?=null,overflow:((String)->Unit)?=null):Bitmap {
         val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p) else p,playback),ctx)
         val bitmap=WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
         val c=Canvas(bitmap)
@@ -183,7 +183,7 @@ object CanvasArt {
         val playing=sample || state?.state==PlaybackState.STATE_PLAYING
         val meta=playback?.metadata?:ctrl?.metadata
         val duration=if(sample)240000L else meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L
-        val position=if(sample)102000L else Music.positionAt(state,duration)
+        val position=if(sample)102000L+animationMs%48000L else Music.positionAt(state,duration)
         val now=if(sample)java.util.Calendar.getInstance().apply{
             set(java.util.Calendar.HOUR_OF_DAY,10);set(java.util.Calendar.MINUTE,8)
         }.time else java.util.Date()
@@ -201,6 +201,7 @@ object CanvasArt {
             EditionArt.daylight(c,chart,sunlight,tint(station))
             c.restore()
         }
+        if(!nativeClock && animationMs>0 && sky!=null)Atmosphere.draw(c,p,w,h,scale,sky,animationMs)
         val musicFraction=if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f)else null
         val flipped=p.layers.filter{!it.hidden && (it.kind=="Album art" && it.spin && it.option=="Track details" || it.action==HomePanels.art && !it.spin)}
         p.layers.filterNot{it.hidden}.forEach{layer->
@@ -273,6 +274,18 @@ object CanvasArt {
                             vinyl.strokeWidth=(radius/85f).coerceAtLeast(.6f)
                             for(i in 1..26)c.drawCircle(r.centerX(),r.centerY(),radius*(.345f+i*.024f),vinyl)
                         }else for(i in 1..8)c.drawCircle(r.centerX(),r.centerY(),radius*(.60f+i*.045f),vinyl)
+                        if(groove && angle!=0f){
+                            c.save()
+                            c.rotate(angle,r.centerX(),r.centerY())
+                            vinyl.strokeCap=Paint.Cap.ROUND
+                            for(i in 0..2){
+                                val ring=radius*(.62f+i*.11f)
+                                vinyl.color=Color.argb(l.opacity*(48-i*9)/100,255,255,255)
+                                c.drawArc(r.centerX()-ring,r.centerY()-ring,r.centerX()+ring,r.centerY()+ring,
+                                    i*94f,38f+i*8f,false,vinyl)
+                            }
+                            c.restore()
+                        }
                         val d=radius*(if(groove).345f else .6f)
                         val label=RectF(r.centerX()-d,r.centerY()-d,r.centerX()+d,r.centerY()+d)
                         if(art!=null)image(c,label,l,scale,art,angle=angle)
@@ -395,7 +408,7 @@ object CanvasArt {
                     text(ctx,c,bounds,l,scale,AdvancedElements.system(ctx,l.option))
                 }
                 "Weather"->{
-                    val field=if(sample)GallerySamples.weather(l.option) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
+                    val field=if(sample && sky!=null && l.option=="Condition")sky else if(sample)GallerySamples.weather(l.option) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
                     val points=if(l.value=="Curve" && l.option=="Hourly")Weather.curve(ctx,l,sample) else emptyList()
                     if(l.value=="Sky" && l.option=="Condition"){
                         val night=sunlight?.let{it.fraction==null && it.rise!="—"}?:false
@@ -418,7 +431,7 @@ object CanvasArt {
                         val ready=field!="Set location" && field!="—"
                         val headline=if(ready)l else l.copy(size=16)
                         text(ctx,c,RectF(r.left,r.top,r.right,split),headline,scale,field)
-                        val sub=if(sample)"Clear" else if(ready)Weather.field(ctx,l.copy(option="Condition")) else if(field=="—")"Tap to refresh" else "In Properties"
+                        val sub=if(sample)sky?:"Clear" else if(ready)Weather.field(ctx,l.copy(option="Condition")) else if(field=="—")"Tap to refresh" else "In Properties"
                         text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(size=14,opacity=l.opacity*75/100),scale,sub)
                     }else text(ctx,c,r,l,scale,field)
                 }

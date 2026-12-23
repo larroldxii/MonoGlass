@@ -191,16 +191,21 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                     val choices=when(l.kind){
                         "Photo"->listOf("Print" to "Instant print","" to "Frameless")
                         "Photo collage"->listOf("Filmstrip" to "Filmstrip","" to "Grid")
-                        else->listOf("Sunday grid" to "Month","Week agenda" to "Week + agenda")
+                        else->listOf("Sunday grid" to "Month","Week agenda" to "Week + agenda","Agenda switch" to "Tap to switch")
                     }
                     if(l.option.isBlank() || choices.any{it.first==l.option}){
                         Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             choices.forEach{(key,label)->
                                 FilterChip(selected=l.option==key || l.kind=="Calendar" && l.option.isBlank() && key=="Sunday grid",
-                                    onClick={update(l.copy(option=key))},label={Text(label)})
+                                    onClick={update(l.copy(option=key,action=when{
+                                        key=="Agenda switch"->"Toggle details"
+                                        l.option=="Agenda switch" && l.action=="Toggle details"->"None"
+                                        else->l.action
+                                    }))},label={Text(label)})
                             }
                         }
-                        if(l.kind=="Calendar" && l.option=="Week agenda"){
+                        if(l.kind=="Calendar" && l.option in listOf("Week agenda","Agenda switch")){
+                            if(l.option=="Agenda switch")Text("Tap the pinned calendar to switch between the month and this week. This replaces the calendar tap action and shares the widget’s details state.")
                             Text("Event titles can appear on your home screen.",fontSize=13.sp)
                             OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
                         }
@@ -224,6 +229,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                         else->OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Configure "+l.kind)}
                     }
                 }
+                MotionSample(p,previewSize)
                 val weather=p.layers.filter{it.kind=="Weather"}
                 if(weather.isNotEmpty()){val first=weather.first();Text("Weather location",fontWeight=FontWeight.Medium);OutlinedTextField(first.latitude,{v->changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(latitude=v.take(24))else it}))},label={Text("Latitude")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedTextField(first.longitude,{v->changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(longitude=v.take(24))else it}))},label={Text("Longitude")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={message="Fetching weather…";Weather.request(context,first){ok->message=if(ok)"Weather updated" else "Check coordinates and connection"}},modifier=Modifier.fillMaxWidth()){Text("Update weather")}}
                 TextButton(onClick={visibilityOpen=!visibilityOpen}){Text(if(visibilityOpen)"Hide element list" else "Show or hide elements")}

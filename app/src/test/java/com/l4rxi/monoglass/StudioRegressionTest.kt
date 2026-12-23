@@ -5,6 +5,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun scheduledStylesAndCalendarSwitch(){
+        val rule=SmartRule(mode="Saved styles",start=20,end=6,dayLook="Winter",nightLook="Smoke")
+        assertEquals(rule,SmartRule.parse(rule.json()))
+        assertEquals("Smoke",SmartRules.scheduledLook(rule,20))
+        assertEquals("Smoke",SmartRules.scheduledLook(rule,5))
+        assertEquals("Winter",SmartRules.scheduledLook(rule,6))
+        val p=Preset(type="Custom",smart=rule,layers=listOf(CanvasLayer.create("Clock")))
+        assertEquals(SmartRule(),StudioArchive.shareCopy(p).smart)
+        val zone=java.time.ZoneOffset.UTC
+        val before=java.time.Instant.parse("2026-12-22T19:40:00Z").toEpochMilli()
+        assertTrue(WidgetHealth.samePhase(p,before,before+600000,zone))
+        assertFalse(WidgetHealth.samePhase(p,before,before+1200000,zone))
+        assertFalse(WidgetHealth.samePhase(p.copy(layers=listOf(CanvasLayer.create("Weather"))),before,before+600000,zone))
+        val calendar=p.copy(layers=listOf(CanvasLayer.create("Calendar").copy(option="Agenda switch",action="Toggle details")))
+        assertEquals("Sunday grid",StudioParts.forWidth(calendar,300).layers.single().option)
+        assertEquals("Week agenda",StudioParts.forWidth(calendar,300,true).layers.single().option)
+        assertEquals("Smoke",SmartRules.wallpaper(p,16).glassStyle)
+        assertEquals("Frost",SmartRules.wallpaper(p,220).glassStyle)
+        assertEquals(p.layers,SmartRules.wallpaper(p,220).layers)
+    }
+
     @Test fun randomizedLooksPreserveContentAndStayWithinSliderRanges(){
         var current=Preset(name="Desk",layers=listOf(CanvasLayer.create("Text").copy(value="Keep me")))
         val rng=kotlin.random.Random(42)

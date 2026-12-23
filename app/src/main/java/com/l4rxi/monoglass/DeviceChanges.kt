@@ -14,6 +14,24 @@ internal object DeviceChanges {
         if(installed)return
         installed=true
         val handler=Handler(Looper.getMainLooper())
+        if(Build.VERSION.SDK_INT>=27)runCatching{
+            val manager=android.app.WallpaperManager.getInstance(c)
+            val redraw=Runnable{
+                val store=Store(c)
+                for(id in GlassWidget.ids(c)){
+                    val root=store.widget(id)?:continue
+                    val p=StackEngine.resolve(c,id,root).design
+                    if(p.smart.mode=="Wallpaper" || p.finish.contrast)
+                        runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Wallpaper refresh failed",it)}
+                }
+            }
+            manager.addOnColorsChangedListener({_,which->
+                if(which and android.app.WallpaperManager.FLAG_SYSTEM != 0){
+                    handler.removeCallbacks(redraw)
+                    handler.postDelayed(redraw,650)
+                }
+            },handler)
+        }
         val update=Runnable{
             val store=Store(c)
             GlassWidget.ids(c).forEach{id->
@@ -75,7 +93,7 @@ internal object DeviceChanges {
                         val store=Store(c)
                         for(id in GlassWidget.ids(c)){
                             val p=store.widget(id)?:continue
-                            if(WidgetHealth.periodic(p) && now-WidgetHealth.last(c,id) !in 0L..(if(savingPower(c))900000L else 120000L))
+                            if(WidgetHealth.periodic(p) && !WidgetHealth.defer(c,id,p,now) && now-WidgetHealth.last(c,id) !in 0L..(if(savingPower(c))900000L else 120000L))
                                 runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Unlock refresh failed",it)}
                         }
                     }else queue()

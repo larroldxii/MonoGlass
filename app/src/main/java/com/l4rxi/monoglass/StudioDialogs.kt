@@ -86,7 +86,8 @@ import androidx.compose.ui.window.DialogProperties
     val p=if(transparent)QuickStyles.apply(interactive,"Transparent").copy(borderWidth=0) else interactive
     val foreground=foregroundPreview()
     val playback=rememberPlayback(p,foreground)
-    val animate=foreground && p.animatedNow(playback) && !savingPower(context)
+    val sky=remember(p,foreground){Weather.conditionFor(context,p)}
+    val animate=motionAllowed() && foreground && (p.animatedNow(playback) || sky in Atmosphere.conditions)
     var animation by remember{mutableLongStateOf(0L)}
     LaunchedEffect(animate){while(animate){animation=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
     val flash=remember{androidx.compose.animation.core.Animatable(0f)}
@@ -139,9 +140,9 @@ import androidx.compose.ui.window.DialogProperties
                     val w=minOf(maxWidth,maxHeight*ratio)*(if(backdrop!=null).88f else 1f)
                     val shift=(maxHeight-w/ratio)*(placement-.5f)
                     if(p.type=="Custom"){
-                        val bitmap=remember(p,ratio,tick,animation,playback){
+                        val bitmap=remember(p,ratio,tick,animation,playback,animate,sky){
                             val px=minOf(840,(900*ratio).toInt())
-                            CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f),animationMs=if(animate)animation else 0L,playback=playback)
+                            CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f),animationMs=if(animate)animation else 0L,playback=playback,sky=sky)
                         }
                         Image(bitmap.asImageBitmap(),"Interactive preview",contentScale=ContentScale.FillBounds,
                             modifier=Modifier.offset(x=(maxWidth-w)*(horizontal-.5f),y=shift).size(w,w/ratio).testTag("interactive_preview").drawWithContent{

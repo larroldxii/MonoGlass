@@ -1239,11 +1239,38 @@ class StudioNavigationTest {
         }
     }
 
+    @Test fun livingPreviewsAndSavedSchedule(){
+        val ctx=compose.activity
+        val weather=StudioLibrary.designs.first{it.title=="Weather station"}.build()
+        val vinyl=StudioLibrary.designs.first{it.title=="Vinyl player"}.build()
+        fun image(p:Preset,t:Long,sky:String?)=CanvasArt.render(ctx,StudioParts.forWidth(p,440),440,200,1f,
+            sample=true,animationMs=t,sky=sky)
+        for(sky in Atmosphere.conditions)check(!image(weather,200,sky).sameAs(image(weather,1550,sky))){sky}
+        check(!image(vinyl,200,null).sameAs(image(vinyl,1550,null)))
+        val key="Look-"+java.util.UUID.randomUUID()
+        val prefs=ctx.getSharedPreferences("personal_styles_v1",0)
+        val scheduled=vinyl.copy(smart=SmartRule(mode="Saved styles",dayLook=key,nightLook=key))
+        try{
+            prefs.edit().putString(key,PersonalStyle.encode(QuickStyles.apply(vinyl,"Frost"))).apply()
+            val result=SmartRules.effective(ctx,scheduled)
+            check(result.glassStyle=="Frost" && result.layers==vinyl.layers)
+        }finally{prefs.edit().remove(key).apply()}
+        check(SmartRules.effective(ctx,scheduled)==scheduled)
+        navigate("Gallery")
+        compose.onNodeWithTag("template_Weather station",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("quick_preview")
+        compose.onNodeWithText("Content").performScrollTo().performClick()
+        compose.onNodeWithTag("motion_sample").performScrollTo().performClick()
+        compose.onNodeWithText("Rain").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Done").performClick()
+    }
+
     @Test fun weeklyAgendaAndPhotoVariants(){
         navigate("Gallery")
         compose.onNodeWithTag("template_Month at a glance",useUnmergedTree=true).performScrollTo().performClick()
         waitForTag("quick_preview")
         compose.onNodeWithText("Content").performScrollTo().performClick()
+        compose.onNodeWithText("Tap to switch").performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithText("Week + agenda").performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithText("Connect calendar").performScrollTo().assertExists()
         compose.onNodeWithText("Month").performScrollTo().performClick().assertIsSelected()

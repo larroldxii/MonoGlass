@@ -43,7 +43,7 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
         before=false
         notice=""
     }
-    val frame=liveCanvasImage(if(before)source else look,size)
+    val frame=liveCanvasImage((if(before)source else look).copy(smart=SmartRule()),size)
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(Modifier.fillMaxSize()){
             Column(Modifier.systemBarsPadding().imePadding().padding(horizontal=14.dp)){
