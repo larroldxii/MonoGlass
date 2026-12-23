@@ -1204,6 +1204,32 @@ class StudioNavigationTest {
         }
     }
 
+    @Test fun weeklyAgendaAndPhotoVariants(){
+        navigate("Gallery")
+        compose.onNodeWithTag("template_Month at a glance",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("quick_preview")
+        compose.onNodeWithText("Content").performScrollTo().performClick()
+        compose.onNodeWithText("Week + agenda").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Connect calendar").performScrollTo().assertExists()
+        compose.onNodeWithText("Month").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Connect calendar").assertDoesNotExist()
+        val ctx=compose.activity
+        val film=StudioLibrary.designs.single{it.title=="Photo mosaic"}.build().layers.single()
+        val out=android.graphics.Bitmap.createBitmap(440,200,android.graphics.Bitmap.Config.ARGB_8888)
+        for(count in 1..6){
+            out.eraseColor(android.graphics.Color.TRANSPARENT)
+            EditionArt.film(android.graphics.Canvas(out),android.graphics.RectF(0f,0f,440f,200f),film,List(count){GallerySamples.art(it)})
+            check(out.getPixel(40,100)!=0 || out.getPixel(70,100)!=0)
+        }
+        for(title in listOf("Weather station","Vinyl player","Across the world","Room dashboard","Until then")){
+            val template=StudioLibrary.designs.single{it.title==title}.build()
+            for(w in listOf(240,440)){
+                val p=StudioParts.forWidth(template,w)
+                check(CanvasArt.render(ctx,p,w,220,1f).width==w)
+            }
+        }
+    }
+
     @Test fun signatureGalleryAndForecast(){
         navigate("Gallery")
         compose.onNodeWithTag("category_Signature").performScrollTo().performClick()

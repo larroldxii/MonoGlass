@@ -25,6 +25,15 @@ object Weather {
         val field=when(l.option){"Feels like"->"feels";"Condition"->"condition";"Humidity"->"humidity";"Wind"->"wind";"Today high / low"->"highlow";"Rain chance"->"rain";else->"temp"}
         return data.optString(field,"—")
     }
+    internal fun daylight(ctx:Context,l:CanvasLayer,sample:Boolean):SolarWindow {
+        if(sample)return SolarWindow("06:42","18:26",java.time.LocalTime.of(10,8),"Full moon")
+        val reading=data(ctx,l.latitude,l.longitude)
+        val now=java.time.ZonedDateTime.now(UtilityElements.zone(reading?.optString("zone").orEmpty()))
+        val current=reading?.takeIf{it.optString("date")==now.toLocalDate().toString()}
+        return SolarWindow(current?.optString("Sunrise","—")?:"—",current?.optString("Sunset","—")?:"—",
+            now.toLocalTime(),AdvancedElements.moonPhase(System.currentTimeMillis()))
+    }
+
     internal fun curve(c:Context,l:CanvasLayer,sample:Boolean):List<ForecastPoint>{
         if(sample)return listOf(68,69,71,72,70,68).mapIndexed { i,temp ->
             ForecastPoint("${10+i}:00",temp,listOf(2,0,0,2,3,61)[i])
@@ -45,7 +54,7 @@ object Weather {
             val root=JSONObject(conn.inputStream.bufferedReader().use{it.readText()});val j=root.getJSONObject("current");val daily=root.getJSONObject("daily")
             fun deg(n:Double)="${n.toInt()}°F"
             val con=condition(j.getInt("weather_code"));val humidity="${j.getInt("relative_humidity_2m")}%"
-            val payload=JSONObject().put("updated",System.currentTimeMillis()).put("temp",deg(j.getDouble("temperature_2m"))).put("feels",deg(j.getDouble("apparent_temperature"))).put("condition",con).put("humidity",humidity).put("wind","${j.getDouble("wind_speed_10m").toInt()} mph").put("highlow",deg(daily.getJSONArray("temperature_2m_max").getDouble(0))+" / "+deg(daily.getJSONArray("temperature_2m_min").getDouble(0))).put("rain","${daily.getJSONArray("precipitation_probability_max").optInt(0,-1).let{if(it<0)"—" else "$it%"}}").put("description","$con · Humidity $humidity")
+            val payload=JSONObject().put("zone",root.optString("timezone")).put("date",j.getString("time").take(10)).put("updated",System.currentTimeMillis()).put("temp",deg(j.getDouble("temperature_2m"))).put("feels",deg(j.getDouble("apparent_temperature"))).put("condition",con).put("humidity",humidity).put("wind","${j.getDouble("wind_speed_10m").toInt()} mph").put("highlow",deg(daily.getJSONArray("temperature_2m_max").getDouble(0))+" / "+deg(daily.getJSONArray("temperature_2m_min").getDouble(0))).put("rain","${daily.getJSONArray("precipitation_probability_max").optInt(0,-1).let{if(it<0)"—" else "$it%"}}").put("description","$con · Humidity $humidity")
             for (event in listOf("Sunrise","Sunset")) {
                 val stamp = daily.optJSONArray(event.lowercase())?.optString(0).orEmpty()
                 payload.put(event,stamp.substringAfter('T',"—"))

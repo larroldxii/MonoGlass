@@ -117,7 +117,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val original=remember(p.id){p}
     var tick by remember{mutableIntStateOf(0)}
     fun update(l:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==l.id)l else it}))}
-    val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{store.copyPhoto(uri)}.onSuccess{update(l.copy(photo=it));message="Photo updated"}.onFailure{message="Could not open photo"}}}}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{store.copyPhoto(uri)}.onSuccess{update(l.copy(photo=it,value=if(l.option=="Print")java.time.LocalDate.now().toString() else l.value));message="Photo updated"}.onFailure{message="Could not open photo"}}}}
     val gif=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{AnimatedAssets.importGif(context,uri)}.onSuccess{update(l.copy(gifFile=it));message="GIF imported"}.onFailure{message="Choose an animated GIF up to 512×512 and 8 MB"}}}}
     val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->message=if(granted)"Calendar connected" else "Calendar access not granted";tick++;Weather.refreshAll(context)}
     val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(if(l.kind=="Photo collage")6 else 20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
@@ -182,10 +182,29 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                     Text("Allow notification access for album art and playback controls.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
                 }
                 if(p.layers.isEmpty())Text("Start adding clocks, text or images in Advanced.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
+                p.layers.filter{it.kind in listOf("Photo","Photo collage","Calendar")}.forEach { l->
+                    val choices=when(l.kind){
+                        "Photo"->listOf("Print" to "Instant print","" to "Frameless")
+                        "Photo collage"->listOf("Filmstrip" to "Filmstrip","" to "Grid")
+                        else->listOf("Sunday grid" to "Month","Week agenda" to "Week + agenda")
+                    }
+                    if(l.option.isBlank() || choices.any{it.first==l.option}){
+                        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            choices.forEach{(key,label)->
+                                FilterChip(selected=l.option==key || l.kind=="Calendar" && l.option.isBlank() && key=="Sunday grid",
+                                    onClick={update(l.copy(option=key))},label={Text(label)})
+                            }
+                        }
+                        if(l.kind=="Calendar" && l.option=="Week agenda"){
+                            Text("Event titles can appear on your home screen.",fontSize=13.sp)
+                            OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
+                        }
+                    }
+                }
                 p.layers.filter{QuickStyles.needsSetup(it)&&it.kind!="Weather"}.forEach{l->
                     Text(l.label,fontWeight=FontWeight.Medium)
                     when(l.kind){
-                        "Text","Countdown"->OutlinedTextField(l.value,{update(l.copy(value=it.take(if(l.kind=="Countdown")10 else 250)))},label={Text(if(l.kind=="Countdown")"Date (YYYY-MM-DD)" else "Text")},modifier=Modifier.fillMaxWidth())
+                        "Text","Countdown"->OutlinedTextField(l.value,{update(if(l.kind=="Countdown")l.withTarget(it) else l.copy(value=it.take(250)))},label={Text(if(l.kind=="Countdown")"Date (YYYY-MM-DD)" else "Text")},modifier=Modifier.fillMaxWidth())
                         "Photo"->OutlinedButton(onClick={target=l.id;picker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text(if(l.photo.isEmpty())"Choose photo" else "Change photo")}
                         "GIF"->OutlinedButton(onClick={target=l.id;gif.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(if(l.gifFile.isEmpty())"Choose GIF" else "Change GIF")}
                         "Slideshow","Photo collage"->OutlinedButton(onClick={target=l.id;slides.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photos ("+l.photos.size+")")}

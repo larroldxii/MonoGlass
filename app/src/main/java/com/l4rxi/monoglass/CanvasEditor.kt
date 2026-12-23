@@ -595,11 +595,11 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(active.kind=="Screen time")OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")}
         if(active.kind=="Settings shortcut")Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.shortcuts.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o)})}}
         if(active.kind=="Countdown"){
-            OutlinedTextField(active.value,{replace(active.copy(value=it.take(10)))},label={Text("Target date · YYYY-MM-DD")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(active.value,{replace(active.withTarget(it))},label={Text("Target date · YYYY-MM-DD")},singleLine=true,modifier=Modifier.fillMaxWidth())
             Text(AdvancedElements.countdown(active.value),color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
         }
         if(active.kind=="Battery")FilterChip(active.option=="Charging bar",{edit(active.copy(option=if(active.option=="Charging bar")"" else "Charging bar"))},{Text("Charging bar")})
-        if(active.kind=="Calendar")Text("Current month with today highlighted. Sunday-first layout.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+        if(active.kind=="Calendar")Text(if(active.option=="Week agenda")"This week and today’s events" else "Calendar with today highlighted",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         if(active.kind=="Analog clock")Text("Live native hour and minute hands. Custom tint on Android 12+.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
         if(active.kind=="Ring"||active.kind=="System info"||active.kind=="Weather"){
             val options=when(active.kind){"Ring"->AdvancedElements.ringSources;"System info"->AdvancedElements.systemSources;"Weather"->AdvancedElements.weatherFields;else->AdvancedElements.haActions}

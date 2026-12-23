@@ -16,7 +16,8 @@ class GalleryAudit {
         val labels=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;textSize=14f}
         val diagnostics=File(root,"audit.txt").printWriter()
         val category=args.getString("category")
-        val cards=StudioLibrary.designs.filter{category==null || it.category==category}
+        val selection=args.getString("titles")?.split(",")
+        val cards=StudioLibrary.designs.filter{(category==null || it.category==category) && (selection==null || it.title in selection)}
         val sizes=listOf(240 to 220,440 to 200,560 to 140)
         diagnostics.use { log->
             cards.chunked(30).forEachIndexed{page,group->
@@ -25,7 +26,9 @@ class GalleryAudit {
                 canvas.drawColor(Color.rgb(56,56,56))
                 group.forEachIndexed{i,design->
                     val id=page*30+i
-                    val p=design.build()
+                    val raw=design.build()
+                    val p=if(args.getString("week")=="true" && design.title=="Month at a glance")
+                        raw.copy(layers=raw.layers.map{it.copy(option="Week agenda")}) else raw
                     val x=i%3*620f+6;val y=i/3*244f+24
                     canvas.drawText("$id  "+design.title+"   /   "+design.category,x,y-7,labels)
                     sizes.forEachIndexed{n,(w,h)->
