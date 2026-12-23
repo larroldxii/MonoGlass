@@ -5,6 +5,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -63,17 +64,17 @@ internal object Atmosphere {
 @Composable internal fun MotionSample(p:Preset,size:String){
     val weather=p.layers.any{it.kind=="Weather" && !it.hidden}
     if(!weather && !p.layers.any{!it.hidden && (it.kind=="Album art" || it.kind=="Music bars" || it.kind=="Track title")})return
-    var open by remember(p.id){mutableStateOf(false)}
+    var open by rememberSaveable(p.id){mutableStateOf(false)}
     OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth().testTag("motion_sample")){
         Text(if(weather)"Preview weather effects" else "Preview playback")
     }
     if(!open)return
     val context=LocalContext.current
-    var sky by remember{mutableStateOf("Clear")}
+    var sky by rememberSaveable(p.id){mutableStateOf("Clear")}
     val allowed=motionAllowed()
-    var paused by remember{mutableStateOf(false)}
+    var paused by rememberSaveable(p.id){mutableStateOf(false)}
     val running=foregroundPreview() && allowed && !paused
-    var ms by remember{mutableLongStateOf(0L)}
+    var ms by rememberSaveable(p.id){mutableLongStateOf(0L)}
     LaunchedEffect(running){
         if(running)while(true){
             kotlinx.coroutines.delay(100)
