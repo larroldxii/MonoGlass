@@ -85,7 +85,7 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
 
 @Composable internal fun StylePanel(p:Preset,unfolded:Boolean=false,onLayout:(Boolean)->Unit={},change:(Preset)->Unit){
     val c=LocalContext.current
-    val prefs=remember{c.getSharedPreferences("personal_styles_v1",0)}
+
     var open by rememberSaveable(p.id){mutableStateOf(false)}
     OutlinedButton(onClick={open=!open},modifier=Modifier.fillMaxWidth().testTag("personal_styles")){
         Text(if(open)"Close personal styles" else "Personal styles")
@@ -176,6 +176,14 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
         }
         TextButton(onClick={set(LayoutStyle())}){Text("Reset content style")}
     }
+    SavedLooks(p,change)
+}
+
+@Composable internal fun SavedLooks(p:Preset,change:(Preset)->Unit){
+    val c=LocalContext.current
+    val live by rememberUpdatedState(p)
+    val edit by rememberUpdatedState(change)
+    val prefs=remember{c.getSharedPreferences("personal_styles_v1",0)}
     var name by rememberSaveable(p.id){mutableStateOf("")}
     var names by remember{mutableStateOf(prefs.all.keys.sorted())}
     var message by remember{mutableStateOf("")}

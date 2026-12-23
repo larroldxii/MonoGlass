@@ -5,6 +5,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun randomizedLooksPreserveContentAndStayWithinSliderRanges(){
+        var current=Preset(name="Desk",layers=listOf(CanvasLayer.create("Text").copy(value="Keep me")))
+        val rng=kotlin.random.Random(42)
+        repeat(100){
+            val next=randomLook(current,rng)
+            assertNotEquals(current.glassStyle,next.glassStyle)
+            assertEquals(current.layers,next.layers)
+            assertEquals(current.id,next.id)
+            assertEquals(current.layout,next.layout)
+            assertTrue(listOf(next.highlight,next.innerShade,next.frost,next.opacity,next.edgeGlow).all{it in 0..100})
+            current=next
+        }
+    }
+
     @Test fun shallowGalleryReflowPreservesEdgesAndSavedPositions(){
         val row=CanvasLayer.create("Text").copy(y=.08f,height=.84f)
         val saved=Preset(layers=listOf(row))

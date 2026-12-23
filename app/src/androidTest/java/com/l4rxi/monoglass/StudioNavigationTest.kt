@@ -958,6 +958,41 @@ class StudioNavigationTest {
             controls.forEachIndexed{i,a->check(controls.drop(i+1).none{android.graphics.RectF.intersects(a,it)}){d.title}}
         }
     }
+    @Test fun styleStudioComparesAndAppliesLooks(){
+        val store=Store(compose.activity)
+        val key="Studio-"+java.util.UUID.randomUUID().toString().take(6)
+        val target=Preset(name=key,layers=listOf(CanvasLayer.create("Text").copy(value="Keep")))
+        val prefs=compose.activity.getSharedPreferences("personal_styles_v1",0)
+        store.save(target)
+        try{
+            navigate("Gallery")
+            compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
+            waitForTag("style_studio")
+            fun tap(tag:String){compose.onNodeWithTag(tag).performScrollTo().performClick()}
+            tap("style_studio")
+            compose.onNodeWithTag("look_before").performClick().assertIsSelected()
+            tap("random_look")
+            compose.onNodeWithTag("look_after").assertIsSelected()
+            compose.onNodeWithTag("studio_Variations").performClick()
+            tap("variation_Frost")
+            compose.onNodeWithTag("studio_Saved").performClick()
+            compose.onNodeWithTag("style_name").performScrollTo().performTextReplacement(key)
+            compose.onNodeWithText("Save personal style").performScrollTo().performClick()
+            tap("studio_bulk")
+            compose.onNodeWithTag("studio_targets").performScrollToNode(hasText(key+" · Unfiled"))
+            compose.onNodeWithText(key+" · Unfiled").performClick()
+            compose.onNodeWithText("Apply (1)").performClick()
+            compose.onNodeWithTag("keep_look").performClick()
+            compose.waitForIdle()
+            val saved=store.presets().first{it.id==target.id}
+            check(saved.glassStyle=="Frost" && saved.layers.single().value=="Keep")
+            check(prefs.contains(key))
+        }finally{
+            prefs.edit().remove(key).apply()
+            store.moveToTrash(setOf(target.id))
+        }
+    }
+
     @Test fun savedStyleCanBeAppliedFromEditor(){
         val key="Test-"+java.util.UUID.randomUUID().toString().take(6)
         val prefs=compose.activity.getSharedPreferences("personal_styles_v1",0)
