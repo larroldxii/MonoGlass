@@ -49,7 +49,7 @@ object StudioLibrary {
             val labels=metrics.mapIndexed{i,(_,name)->
                 val x=.025f+i*.32f
                 layer("Text",x,.595f,.31f,.16f,13,name,align="Center")
-                    .copy(wideBox=LayerBox(x,.735f,.31f,.155f))
+                    .copy(wideBox=LayerBox(x,.765f,.31f,.155f))
             }
             design("System monitor",gauges+labels).copy(wideAt=360)
         },

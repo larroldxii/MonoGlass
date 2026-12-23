@@ -19,6 +19,12 @@ class StudioRegressionTest {
             val wide=StudioParts.forWidth(card,440).layers
             assertEquals(cover.map{it.id},wide.map{it.id})
             assertNotEquals(cover,wide)
+            for(layout in listOf(cover,wide))layout.forEachIndexed{i,a->
+                for(b in layout.drop(i+1)){
+                    assertTrue(card.name,a.x+a.width<=b.x || b.x+b.width<=a.x ||
+                        a.y+a.height<=b.y || b.y+b.height<=a.y)
+                }
+            }
             for(l in cover+wide){
                 assertTrue(l.x>=0 && l.y>=0 && l.x+l.width<=1.001f && l.y+l.height<=1.001f)
             }
