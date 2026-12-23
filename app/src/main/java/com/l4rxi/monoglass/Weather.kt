@@ -25,11 +25,21 @@ object Weather {
         val field=when(l.option){"Feels like"->"feels";"Condition"->"condition";"Humidity"->"humidity";"Wind"->"wind";"Today high / low"->"highlow";"Rain chance"->"rain";else->"temp"}
         return data.optString(field,"—")
     }
+    internal fun curve(c:Context,l:CanvasLayer,sample:Boolean):List<ForecastPoint>{
+        if(sample)return listOf(68,69,71,72,70,68).mapIndexed { i,temp ->
+            ForecastPoint("${10+i}:00",temp,listOf(2,0,0,2,3,61)[i])
+        }
+        val points=data(c,l.latitude,l.longitude)?.optJSONArray("curve")?:return emptyList()
+        return (0 until minOf(6,points.length())).mapNotNull { i->
+            val point=points.optJSONObject(i)?:return@mapNotNull null
+            ForecastPoint(point.optString("time"),point.optInt("degrees"),point.optInt("code",3))
+        }
+    }
     private fun condition(code:Int)=when(code){0->"Clear";1,2,3->"Cloudy";45,48->"Fog";51,53,55,56,57->"Drizzle";61,63,65,66,67,80,81,82->"Rain";71,73,75,77,85,86->"Snow";95,96,99->"Thunderstorm";else->"Weather"}
     private fun fetch(c:Context,lat:String,lon:String,force:Boolean=false):Boolean {
         val (a,b)=coordinates(lat,lon)?:return false
         val old=data(c,lat,lon);if(!force&&old!=null&&old.has("Sunrise")&&System.currentTimeMillis()-old.optLong("updated") in 0L until 25*60000L)return true
-        val conn=URL("https://api.open-meteo.com/v1/forecast?latitude=$a&longitude=$b&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&hourly=temperature_2m&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph").openConnection() as HttpURLConnection
+        val conn=URL("https://api.open-meteo.com/v1/forecast?latitude=$a&longitude=$b&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph").openConnection() as HttpURLConnection
         conn.connectTimeout=6000;conn.readTimeout=6000
         try{
             val root=JSONObject(conn.inputStream.bufferedReader().use{it.readText()});val j=root.getJSONObject("current");val daily=root.getJSONObject("daily")
@@ -43,6 +53,17 @@ object Weather {
             val hourly = root.getJSONObject("hourly")
             val times = hourly.getJSONArray("time")
             val start = (0 until times.length()).firstOrNull { times.getString(it) >= j.getString("time") }
+            if(start!=null){
+                val points=org.json.JSONArray()
+                val codes=hourly.optJSONArray("weather_code")
+                for(i in start until minOf(start+6,times.length())){
+                    val temperature=hourly.getJSONArray("temperature_2m").optDouble(i)
+                    if(!temperature.isFinite())continue
+                    points.put(JSONObject().put("time",times.getString(i).takeLast(5))
+                        .put("degrees",temperature.toInt()).put("code",codes?.optInt(i,3)?:3))
+                }
+                payload.put("curve",points)
+            }
             if (start != null) payload.put("Hourly", (start until minOf(start+6,times.length())).joinToString("\n") {
                 times.getString(it).takeLast(5) + "   " + deg(hourly.getJSONArray("temperature_2m").getDouble(it))
             })

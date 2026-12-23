@@ -200,7 +200,8 @@ object CanvasArt {
             if(l.kind=="Shape"&&l.glow>0)c.drawPath(Contour.path(l,r,scale),Paint(paint).apply{maskFilter=BlurMaskFilter((l.glow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.OUTER)})
             c.clipRect(r)
             when(l.kind) {
-                "Shape"->if(l.option=="Steel bezel" || l.option=="Black bezel")BlackDetails.bezel(c,r,l) else {val path=Contour.path(l,r,scale)
+                "Shape"->if(l.option=="Moonrise")SignatureArt.scene(c,r,p,scale,l.opacity)
+                else if(l.option=="Steel bezel" || l.option=="Black bezel")BlackDetails.bezel(c,r,l) else {val path=Contour.path(l,r,scale)
                     if(l.fillEnd.isNotEmpty()){
                         val rad=Math.toRadians(l.fillAngle.toDouble())
                         val x=kotlin.math.cos(rad).toFloat();val y=kotlin.math.sin(rad).toFloat()
@@ -238,22 +239,31 @@ object CanvasArt {
                     }else if(l.spin && l.mask=="Circle"){
                         val radius=min(r.width(),r.height())*.5f
                         val vinyl=Paint(Paint.ANTI_ALIAS_FLAG)
-                        vinyl.shader=SweepGradient(r.centerX(),r.centerY(),intArrayOf(0xff111111.toInt(),0xff444444.toInt(),0xff131313.toInt(),0xff393939.toInt(),0xff111111.toInt()),null)
+                        val groove=l.option=="Groove"
+                        vinyl.shader=if(groove)SweepGradient(r.centerX(),r.centerY(),
+                            intArrayOf(0xff080808.toInt(),0xff777777.toInt(),0xff1a1a1a.toInt(),0xff090909.toInt(),
+                                0xff626262.toInt(),0xff101010.toInt(),0xff080808.toInt()),null)
+                        else SweepGradient(r.centerX(),r.centerY(),intArrayOf(0xff111111.toInt(),0xff444444.toInt(),0xff131313.toInt(),0xff393939.toInt(),0xff111111.toInt()),null)
                         vinyl.alpha=l.opacity*255/100
                         c.drawCircle(r.centerX(),r.centerY(),radius,vinyl)
                         vinyl.shader=null;vinyl.style=Paint.Style.STROKE;vinyl.strokeWidth=.7f
                         vinyl.color=Color.argb(l.opacity*36/100,255,255,255)
-                        for(i in 1..8)c.drawCircle(r.centerX(),r.centerY(),radius*(.60f+i*.045f),vinyl)
-                        val d=radius*.6f
+                        if(groove){
+                            vinyl.color=Color.argb(l.opacity*95/100,0,0,0)
+                            vinyl.strokeWidth=(radius/85f).coerceAtLeast(.6f)
+                            for(i in 1..26)c.drawCircle(r.centerX(),r.centerY(),radius*(.345f+i*.024f),vinyl)
+                        }else for(i in 1..8)c.drawCircle(r.centerX(),r.centerY(),radius*(.60f+i*.045f),vinyl)
+                        val d=radius*(if(groove).345f else .6f)
                         val label=RectF(r.centerX()-d,r.centerY()-d,r.centerX()+d,r.centerY()+d)
                         if(art!=null)image(c,label,l,scale,art,angle=angle)
                         else {
                             c.save();c.rotate(angle,r.centerX(),r.centerY())
                             text(ctx,c,label,l,scale,"♫");c.restore()
                         }
+                        if(groove)c.drawCircle(r.centerX(),r.centerY(),radius*.048f,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;alpha=l.opacity*255/100})
                         if(l.option=="Deck")BlackDetails.deck(c,r,l)
-                    }else if(art!=null)image(c,r,l,scale,PhotoSoftener.apply(art,l.blur),angle=angle,fit=p.layout.fit)
-                    else text(ctx,c,r,l,scale,"♫")
+                    }else if(art!=null)image(c,r,if(l.option=="Sleeve")l.copy(radius=p.radius) else l,scale,PhotoSoftener.apply(art,l.blur),angle=angle,fit=p.layout.fit)
+                    else if(l.option!="Sleeve")text(ctx,c,r,l,scale,"♫")
                 }
                 "Icon","App shortcut"->{
                     if(l.iconBackground)c.drawPath(GlassEffects.shape(r,l.mask,l.radius*scale),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(l.opacity*45/100,255,255,255)})
@@ -287,8 +297,12 @@ object CanvasArt {
                     else {paint.alpha=l.opacity*60/100;c.drawRoundRect(bar,corner,corner,paint);paint.alpha=l.opacity*255/100;if(part>0)c.drawRoundRect(RectF(bar.left,bar.top,bar.left+bar.width()*part,bar.bottom),corner,corner,paint);if(l.progressStyle=="Dot"&&(musicFraction!=null||l.meter.isNotBlank()))c.drawCircle((bar.left+bar.width()*part).coerceIn(bar.left+half, max(bar.left+half,bar.right-half)),bar.centerY(),half*1.4f,paint)}
                 }
                 }
-                "Analog clock"->if(!nativeClock)AdvancedElements.analog(c,r,tint(l),if(sample)java.time.LocalTime.of(10,8) else java.time.LocalTime.now())
-                "Calendar"->AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
+                "Analog clock"->if(!nativeClock){
+                    val time=if(sample)java.time.LocalTime.of(10,8) else java.time.LocalTime.now()
+                    if(l.option=="Index")SignatureArt.index(ctx,c,r,tint(l),time)
+                    else AdvancedElements.analog(c,r,tint(l),time)
+                }
+                "Calendar"->if(l.option=="Paper")SignatureArt.paper(c,r,tint(l),face(ctx,l)) else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
                 "Countdown"->text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
                 "Ring"->{
                     val bounds=RectF(r)
@@ -297,7 +311,10 @@ object CanvasArt {
                         val gap=min(r.width(),r.height())*.085f
                         bounds.inset(gap,gap)
                     }
-                    AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
+                    if(l.value=="Precision"){
+                        val part=if(sample && l.option=="Battery").82f else AdvancedElements.fraction(ctx,l.option,musicFraction)
+                        SignatureArt.precision(c,bounds,tint(l),part,face(ctx,l),l.showValue)
+                    }else AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant()))
                 "Agenda" -> if(sample){
@@ -333,7 +350,9 @@ object CanvasArt {
                 "System info"->text(ctx,c,r,l,scale,AdvancedElements.system(ctx,l.option))
                 "Weather"->{
                     val field=if(sample)GallerySamples.weather(l.option) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
-                    if(l.action==HomePanels.weather && l.option!="Temperature" && '\n' in field){
+                    val points=if(l.value=="Curve" && l.option=="Hourly")Weather.curve(ctx,l,sample) else emptyList()
+                    if(points.size>=2)SignatureArt.curve(c,r,tint(l),points)
+                    else if(l.action==HomePanels.weather && l.option!="Temperature" && '\n' in field){
                         val lines=field.lines()
                         val columns=if(r.width()>r.height()*1.5f)2 else 1
                         val per=(lines.size+columns-1)/columns
@@ -436,7 +455,7 @@ object CanvasArt {
             val child=RemoteViews(ctx.packageName,when{
                 l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
                 l.kind=="Clock" && l.option=="Segments"->R.layout.clock_segments
-                clock->R.layout.custom_clock;analog->R.layout.custom_analog;else->R.layout.custom_hit})
+                clock->R.layout.custom_clock;analog && l.option=="Index"->R.layout.index_analog;analog->R.layout.custom_analog;else->R.layout.custom_hit})
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
             child.setViewPadding(bounds,r.left.roundToInt(),r.top.roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
             if(l.kind=="Checklist"){

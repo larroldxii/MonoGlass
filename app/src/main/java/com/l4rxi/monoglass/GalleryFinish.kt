@@ -81,6 +81,7 @@ internal object GalleryFinish {
     fun apply(source:Preset,category:String):Preset {
         val p=surface(responsive(source),category)
         val margin=when(category){
+            "Signature"->0f
             "Photo","Photography"->0f
             "Home","Smart Home","Productivity","Fold Exclusive","Hi-Fi","Black Series"->.006f
             "Clock","Calendar","Minimal","Minimalist","Ma"->.03f
