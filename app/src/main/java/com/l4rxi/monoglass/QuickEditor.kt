@@ -115,6 +115,8 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     var target by rememberSaveable{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
     val original=remember(p.id){p}
+    var studio by rememberSaveable(p.id){mutableStateOf(false)}
+    if(studio)StyleStudio(p,previewSize,{studio=false}){changed(it);studio=false}
     var tick by remember{mutableIntStateOf(0)}
     fun update(l:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==l.id)l else it}))}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){current.layers.find{it.id==target}?.let{l->runCatching{store.copyPhoto(uri)}.onSuccess{update(l.copy(photo=it,value=if(l.option=="Print")java.time.LocalDate.now().toString() else l.value));message="Photo updated"}.onFailure{message="Could not open photo"}}}}
@@ -153,10 +155,13 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Small","Medium","Wide","Large").forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(when(s){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";else->"4×4"})})}}
                 StylePanel(p,previewSize=="Wide",{onSize(if(it)"Wide" else "Large")}){changed(it)}
             }else if(tab=="Style"){
+                FilledTonalButton(onClick={studio=true},modifier=Modifier.fillMaxWidth().testTag("style_studio")){
+                    Text("Style studio")
+                }
                 SurfacePicker(p){changed(it)}
                 QuickSlider("Corner radius",p.radius,0..40){changed(current.copy(radius=it))}
                 FinishTuning(p){changed(it)}
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(QuickStyles.apply(current,QuickStyles.presets.random()));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(randomLook(current));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
                 OutlinedButton(onClick={WallpaperPreviewActivity.show(context,image)},modifier=Modifier.fillMaxWidth().testTag("wallpaper_preview")){Text("Preview on wallpaper")}
                 var classics by rememberSaveable(p.id){mutableStateOf(false)}
                 TextButton(onClick={classics=!classics}){Text(if(classics)"Hide classic looks" else "Classic looks")}
@@ -241,6 +246,6 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     }
     if(appTarget!=null){val apps=remember{context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0).distinctBy{it.activityInfo.packageName}.sortedBy{it.loadLabel(context.packageManager).toString().lowercase()}};AlertDialog(onDismissRequest={appTarget=null},title={Text("Choose an app")},text={Column{OutlinedTextField(appSearch,{appSearch=it},label={Text("Search apps")},singleLine=true);Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState())){apps.filter{it.loadLabel(context.packageManager).toString().contains(appSearch,true)}.forEach{a->TextButton(onClick={current.layers.find{it.id==appTarget}?.let{update(it.copy(app=a.activityInfo.packageName,action="Open app"))};appTarget=null},modifier=Modifier.fillMaxWidth()){Text(a.loadLabel(context.packageManager).toString())}}}}},confirmButton={TextButton(onClick={appTarget=null}){Text("Cancel")}})}
 }
-@Composable private fun QuickSlider(label:String,value:Int,range:IntRange,onChange:(Int)->Unit){
+@Composable internal fun QuickSlider(label:String,value:Int,range:IntRange,onChange:(Int)->Unit){
     Column{Row(Modifier.fillMaxWidth()){Text(label,Modifier.weight(1f));Text(value.toString(),color=MaterialTheme.colorScheme.secondary)};Slider(value=value.toFloat().coerceIn(range.first.toFloat(),range.last.toFloat()),onValueChange={onChange(it.toInt())},valueRange=range.first.toFloat()..range.last.toFloat())}
 }

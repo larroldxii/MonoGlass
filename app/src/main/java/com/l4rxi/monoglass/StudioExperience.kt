@@ -210,15 +210,25 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
     }
     val display=if(p.smart.mode=="Dawn / dusk")SmartRules.effective(context,p) else p
     return remember(display, size, revision, foreground, tick, playback) {
-        val ratio = when (size) {
-            "Wide" -> 2.2f
-            "Small", "Large" -> 1f
-            "Custom" -> p.canvasWidth.toFloat() / p.canvasHeight.coerceAtLeast(1)
-            else -> 1.5f
-        }.coerceIn(.25f, 6f)
-        val width = minOf(480, (700 * ratio).toInt())
-        CanvasArt.render(context, StudioParts.forWidth(display,when(size){"Wide"->maxOf(440,p.wideAt);"Custom"->p.canvasWidth;else->if(p.wideAt>0)minOf(300,p.wideAt-1)else 300}), width, (width / ratio).toInt().coerceIn(80,700), width / 370f,playback=playback,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L)
+        val (model,width,height)=previewFrame(display,size)
+        CanvasArt.render(context,model,width,height,width/370f,playback=playback,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L)
     }
+}
+
+internal fun previewFrame(p:Preset,size:String):Triple<Preset,Int,Int>{
+    val ratio = when (size) {
+        "Wide" -> 2.2f
+        "Small", "Large" -> 1f
+        "Custom" -> p.canvasWidth.toFloat() / p.canvasHeight.coerceAtLeast(1)
+        else -> 1.5f
+    }.coerceIn(.25f, 6f)
+    val width = minOf(480, (700 * ratio).toInt())
+    val dp=when(size){
+        "Wide"->maxOf(440,p.wideAt)
+        "Custom"->p.canvasWidth
+        else->if(p.wideAt>0)minOf(300,p.wideAt-1)else 300
+    }
+    return Triple(StudioParts.forSize(p,dp,(dp/ratio).toInt()),width,(width/ratio).toInt().coerceIn(80,700))
 }
 
 // Keep the latest edits across sessions. Group continuous slider movements and typing into a single edit.
