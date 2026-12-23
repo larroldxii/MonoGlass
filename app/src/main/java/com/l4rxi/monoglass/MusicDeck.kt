@@ -71,7 +71,7 @@ internal object MusicDeck {
     val active=foregroundPreview()
     val spin=p.layers.any{it.spin}
     val playback=rememberPlayback(p,active && !preview && !samples)
-    val motion=!LocalAppearance.current.reduced && !savingPower(c) && if(samples)p.motionLayers() else p.animatedNow(playback)
+    val motion=motionAllowed() && if(samples)p.motionLayers() else p.animatedNow(playback)
     var ms by remember{mutableLongStateOf(0L)}
     LaunchedEffect(motion,active,preview){if(motion&&active&&!preview)while(true){ms=android.os.SystemClock.elapsedRealtime();kotlinx.coroutines.delay(125)}}
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){

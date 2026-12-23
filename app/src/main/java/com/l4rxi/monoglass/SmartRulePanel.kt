@@ -17,11 +17,11 @@ import androidx.compose.ui.unit.sp
     if(!expanded)return
     Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Automatically change this widget",fontWeight=FontWeight.SemiBold)
-        val labels=SmartRule.modes.filterNot{it=="Wallpaper"}
+        val labels=SmartRule.modes
         labels.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{m->FilterChip(selected=rule.mode==m,onClick={onChange(p.copy(smart=if(m=="Home / work / night" && rule.mode!=m)rule.copy(mode=m,start=9,end=17) else rule.copy(mode=m)))},label={Text(m)},modifier=Modifier.weight(1f))};repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
         val profiles=rule.mode=="Home / work / night"
         if(profiles)Text("Home uses this widget. Set weekday work hours below. Night takes priority every day.")
-        if(profiles || rule.mode in listOf("Time range","Scheduled design","Day and night","Dawn / dusk")){
+        if(profiles || rule.mode in listOf("Time range","Scheduled design","Day and night","Dawn / dusk","Saved styles")){
             Text("Start hour: "+rule.start.toString().padStart(2,'0')+":00")
             Slider(value=rule.start.toFloat(),onValueChange={onChange(p.copy(smart=rule.copy(start=it.toInt())))},valueRange=0f..23f,steps=22)
             Text("End hour: "+rule.end.toString().padStart(2,'0')+":00")
@@ -29,6 +29,22 @@ import androidx.compose.ui.unit.sp
             if(rule.start==rule.end)Text("Choose different start and end hours.")
         }
         when(rule.mode){
+            "Wallpaper"->Text("Glass follows the primary wallpaper color on Android 8.1 and newer. Smoke is used if colors are unavailable.")
+            "Saved styles"->{
+                val names=context.getSharedPreferences("personal_styles_v1",0).all.keys.sorted()
+                Text("Night runs from the start hour until the end hour. Missing styles use the original look.")
+                if(names.isEmpty())Text("Save a look in Style studio first.")
+                for(night in listOf(false,true)){
+                    val selected=if(night)rule.nightLook else rule.dayLook
+                    Text(if(night)"Night style" else "Day style",fontWeight=FontWeight.Medium)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        (listOf("")+names).forEach{name->
+                            FilterChip(selected==name,{onChange(p.copy(smart=if(night)rule.copy(nightLook=name) else rule.copy(dayLook=name)))},
+                                {Text(name.ifEmpty{"Original"})})
+                        }
+                    }
+                }
+            }
             "Dawn / dusk"->Text("Obsidian during these hours, Frost for the rest of the day.")
             "Day and night"->Text("Use solid black during these hours and frosted black otherwise.")
             "Album artwork"->Text("Artwork brightness controls the glass and player ink.")
@@ -62,6 +78,6 @@ import androidx.compose.ui.unit.sp
             }
         }
         if(rule.mode=="Album artwork" || rule.mode=="Playing music")TextButton(onClick={context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Enable music access")}
-        Text("Rules change the installed widget on periodic refresh (roughly every 15 minutes, sometimes later). The editor keeps the original design.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+        Text("Rules change the installed widget on periodic refresh (roughly every 15 minutes, sometimes later). Wallpaper and saved styles preview the current look.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
     }}
 }

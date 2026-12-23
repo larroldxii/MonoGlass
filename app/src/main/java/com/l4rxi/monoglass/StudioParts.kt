@@ -35,6 +35,8 @@ internal object StudioParts {
         }.map { layer ->
             if(expanded && oriented.kit.flipCover && layer.kind=="Album art" && layer.action=="Toggle details" && layer.showWhen=="Always")
                 layer.copy(option="Track details")
+            else if (layer.kind=="Calendar" && layer.option=="Agenda switch")
+                layer.copy(option=if(expanded)"Week agenda" else "Sunday grid")
             else if (layer.kind=="Weather" && layer.option=="Forecast switch")
                 layer.copy(option=if (expanded) "Seven days" else "Hourly")
             else layer

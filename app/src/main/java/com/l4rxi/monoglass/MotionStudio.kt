@@ -16,7 +16,25 @@ internal fun Preset.habitProgress():Float {
 internal fun Preset.motionLayers()=layers.any { !it.hidden &&
     (it.kind=="GIF" || it.kind=="Music bars" || it.kind=="Album art" && (it.spin || it.option=="Track details") || it.kind=="Progress" && it.option=="Tape" || it.option=="Charging bar") }
 
-internal fun savingPower(c:Context)=c.getSharedPreferences("studio_power",0).getBoolean("save",false)
+internal fun manualSaver(c:Context)=c.getSharedPreferences("studio_power",0).getBoolean("save",false)
+internal fun savingPower(c:Context)=manualSaver(c) ||
+    c.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode==true
+
+@Composable internal fun motionAllowed():Boolean{
+    val c=androidx.compose.ui.platform.LocalContext.current
+    var power by remember(c){mutableStateOf(savingPower(c))}
+    DisposableEffect(c){
+        val receiver=object:android.content.BroadcastReceiver(){
+            override fun onReceive(context:Context,intent:android.content.Intent){power=savingPower(context)}
+        }
+        val filter=android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        if(android.os.Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED)
+        else c.registerReceiver(receiver,filter)
+        power=savingPower(c)
+        onDispose{c.unregisterReceiver(receiver)}
+    }
+    return !power && !LocalAppearance.current.reduced
+}
 
 internal class Spectrum {
     private var effect:Visualizer?=null

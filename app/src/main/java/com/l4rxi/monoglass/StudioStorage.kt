@@ -17,7 +17,7 @@ import org.json.JSONObject
 @Composable internal fun MaintenanceOptions(){
     val c=LocalContext.current
     val prefs=remember{c.getSharedPreferences("studio_power",0)}
-    var saver by remember{mutableStateOf(savingPower(c))}
+    var saver by remember{mutableStateOf(manualSaver(c))}
     var daily by remember{mutableStateOf(prefs.getBoolean("daily",false))}
     Row(Modifier.fillMaxWidth()){
         Text("Battery saver · hourly refresh",Modifier.weight(1f))
@@ -27,7 +27,7 @@ import org.json.JSONObject
             Weather.schedule(c)
         })
     }
-    Text("Slows playback updates and pauses automatic preview animations.",style=MaterialTheme.typography.bodySmall)
+    Text("Slows playback updates and pauses automatic previews. Android Battery Saver also reduces motion automatically.",style=MaterialTheme.typography.bodySmall)
     Row(Modifier.fillMaxWidth().padding(top=8.dp)){
         Text("Daily backup while charging",Modifier.weight(1f))
         Switch(daily,{enabled->

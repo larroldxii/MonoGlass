@@ -25,6 +25,24 @@ internal object WidgetHealth {
     fun periodic(p:Preset)=p.kit.home.agenda || p.kit.pages.isNotEmpty() || p.smart.mode!="Off" || p.type in setOf("Battery","Weather","Music") ||
         p.type=="Custom" && p.layers.any{l-> !l.hidden && (l.daily() || l.option=="Zone label" || l.kind in dynamic || l.accent || l.kind=="Progress" ||
             l.condition.isNotBlank() || l.meter.isNotBlank() || Expressions.token.containsMatchIn(l.value))}
+    // A static clock/date uses native launcher views. Refresh its scheduled finish
+    // at a boundary, or hourly as a fallback for time zone and clock changes.
+    fun samePhase(p:Preset,last:Long,now:Long,zone:java.time.ZoneId=java.time.ZoneId.systemDefault()):Boolean{
+        if(last<=0 || now-last !in 0L until 3600000L || p.smart.mode !in
+            setOf("Time range","Dawn / dusk","Day and night","Saved styles"))return false
+        if(periodic(p.copy(smart=SmartRule())))return false
+        fun night(ms:Long)=SmartRules.inRange(java.time.Instant.ofEpochMilli(ms).atZone(zone).hour,p.smart.start,p.smart.end)
+        return night(last)==night(now)
+    }
+    fun defer(c:Context,id:Int,p:Preset,now:Long):Boolean{
+        if(prefs(c).getBoolean("failed$id",false))return false
+        val last=last(c,id)
+        if(samePhase(p,last,now))return true
+        // Keep all data fetches, stack changes and automation checks on schedule.
+        return p.smart.mode=="Off" && p.kit.pages.isEmpty() && !p.kit.home.agenda &&
+            p.type!="Weather" && p.layers.none{it.kind=="Weather" || it.kind=="HA control" || it.option=="Bluetooth battery"} &&
+            last>0 && now-last in 0L until (if(savingPower(c))600000L else 90000L)
+    }
     fun musicExpression(p:Preset):Boolean{
         fun uses(s:String)=s.contains("playing")||s.contains("progress")||s.contains("remaining")||s.contains("elapsed")
         return uses(p.kit.vars)||p.layers.any{!it.hidden && (uses(it.condition)||uses(it.meter)||uses(it.value))}
