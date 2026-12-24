@@ -139,6 +139,7 @@ internal val LocalBackdrop = staticCompositionLocalOf<androidx.compose.ui.graphi
 }
 
 @Composable internal fun AppearancePanel(health:()->Unit,search:(String)->Unit) {
+    val c=androidx.compose.ui.platform.LocalContext.current
     val a=LocalAppearance.current
     var key by rememberSaveable { mutableStateOf("") }
     val entries=mapOf(
@@ -166,7 +167,7 @@ internal val LocalBackdrop = staticCompositionLocalOf<androidx.compose.ui.graphi
             if(android.os.Build.VERSION.SDK_INT>=27) ListItem(headlineContent={Text("Adaptive contrast")},
                 leadingContent={StudioIcon("Sun")},trailingContent={Switch(a.contrast,a::toggleContrast)})
             ListItem(headlineContent={Text("Reduce motion")},leadingContent={StudioIcon("Play")},
-                trailingContent={Switch(a.reduced,a::toggleMotion)})
+                trailingContent={Switch(a.reduced,{a.toggleMotion(it);LiveMotion.refresh(c)})})
         }
     }
     Text("Widgets",color=MaterialTheme.colorScheme.secondary)

@@ -191,10 +191,10 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
     }
 }
 
-@Composable internal fun liveCanvasImage(p: Preset, size: String, revision: Int = 0): android.graphics.Bitmap {
+@Composable internal fun liveCanvasImage(p: Preset, size: String, revision: Int = 0,spectrum:Spectrum?=null): android.graphics.Bitmap {
     val context = LocalContext.current
     val foreground = foregroundPreview()
-    val live = p.smart.mode in listOf("Saved styles","Wallpaper","Dawn / dusk") || p.layers.any { !it.hidden && (it.kind=="HA control" || Expressions.active(it) || it.accent || it.kind in listOf(
+    val live = p.smart.mode in listOf("Saved styles","Wallpaper","Dawn / dusk","Daily light") || p.layers.any { !it.hidden && (it.kind=="HA control" || Expressions.active(it) || it.accent || it.kind in listOf(
         "Clock","Date","Analog clock","Calendar","Countdown","Battery","Ring","Track title","Artist",
         "Album art","Progress","Play / pause","System info","Weather","Slideshow","World clock",
         "Agenda","Screen time","Network","Music bars")) }
@@ -203,7 +203,7 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
     val weather=remember(p,revision,foreground,tick/150){
         if(p.layers.any{it.kind=="Weather" && !it.hidden})Weather.conditionFor(context,p) else null
     }
-    val motion=motionAllowed() && (p.animatedNow(playback) || weather in Atmosphere.conditions)
+    val motion=motionAllowed() && (spectrum?.active==true || p.animatedNow(playback) || weather in Atmosphere.conditions)
     val interval=if(motion)160L else if(WidgetHealth.media(p)||WidgetHealth.musicExpression(p))2000L else 15000L
     LaunchedEffect(foreground, live,interval) {
         if (foreground && (live || motion)) while (true) {
@@ -211,10 +211,10 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
             tick++
         }
     }
-    val display=remember(p,if(motion)tick/100 else tick,foreground){if(p.smart.mode in listOf("Dawn / dusk","Saved styles","Wallpaper"))SmartRules.effective(context,p) else p}
+    val display=remember(p,if(motion)tick/100 else tick,foreground){if(p.smart.mode in listOf("Dawn / dusk","Saved styles","Wallpaper","Daily light"))SmartRules.effective(context,p) else p}
     return remember(display, size, revision, foreground, tick, playback,motion,weather) {
         val (model,width,height)=previewFrame(display,size)
-        CanvasArt.render(context,model,width,height,width/370f,sky=weather,playback=playback,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L)
+        CanvasArt.render(context,model,width,height,width/370f,sky=weather,playback=playback,spectrum=if(motion)spectrum?.read() else null,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L)
     }
 }
 

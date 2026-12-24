@@ -111,7 +111,7 @@ data class PlaybackFrame(val state:PlaybackState?,val metadata:MediaMetadata?,va
                 .getOrElse{PlaybackFrame(null,null,null)}
             val old=frame?.art
             val art=next.art
-            if(old!=null && art!=null && old!==art && !savingPower(context) && !old.sameAs(art)){
+            if(old!=null && art!=null && old!==art && !LiveMotion.reduced(context) && !savingPower(context) && !old.sameAs(art)){
                 for(i in 1..4){
                     val mix=Bitmap.createBitmap(art.width,art.height,Bitmap.Config.ARGB_8888)
                     val target=Rect(0,0,mix.width,mix.height)
@@ -131,7 +131,7 @@ data class PlaybackFrame(val state:PlaybackState?,val metadata:MediaMetadata?,va
 }
 
 internal fun Preset.animatedNow(frame:PlaybackFrame?)=motionLayers() &&
-    (frame?.state?.state==PlaybackState.STATE_PLAYING || layers.any{!it.hidden && (it.kind=="GIF" || it.option=="Charging bar")})
+    (frame?.state?.state==PlaybackState.STATE_PLAYING || layers.any{!it.hidden && (it.kind=="GIF" || it.option=="Charging bar" || kit.home.live && it.kind in listOf("Clock","Ring"))})
 
 @Composable internal fun PlayerAppearance(p:Preset,change:(Preset)->Unit){
     Text("Music player",style=MaterialTheme.typography.titleMedium)

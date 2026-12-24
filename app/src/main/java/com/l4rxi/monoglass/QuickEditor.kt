@@ -125,7 +125,8 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(if(l.kind=="Photo collage")6 else 20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
     var inspect by rememberSaveable(p.id){mutableStateOf(false)}
     if(inspect)InteractivePreview(p,previewSize,previewSize=="Wide",tick){inspect=false}
-    val image=liveCanvasImage(p,previewSize,tick)
+    val spectrum=remember(p.id){Spectrum()}
+    val image=liveCanvasImage(p,previewSize,tick,spectrum)
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick=onBack){Text("‹",fontSize=30.sp)}
@@ -177,7 +178,9 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 Row{TextButton(onClick={changed(QuickStyles.resetSurface(current,original))}){Text("Reset background")};TextButton(onClick=onAdvanced){Text("More styling ›")}}
             }else{
                 OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                LiveControls(p){changed(it)}
                 TapPanels(p){changed(it)}
+                if(p.layers.any{it.kind=="Music bars" && !it.hidden})SpectrumControl(foregroundPreview() && motionAllowed() && !inspect,spectrum)
                 if(p.kit.home.agenda && p.layers.none{it.kind=="Agenda"}){
                     OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
                 }

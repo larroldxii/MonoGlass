@@ -14,11 +14,12 @@ internal fun Preset.habitProgress():Float {
     return tasks.count(UtilityElements::checked).toFloat()/tasks.size.coerceAtLeast(1)
 }
 internal fun Preset.motionLayers()=layers.any { !it.hidden &&
-    (it.kind=="GIF" || it.kind=="Music bars" || it.kind=="Album art" && (it.spin || it.option=="Track details") || it.kind=="Progress" && it.option=="Tape" || it.option=="Charging bar") }
+    (kit.home.live && LiveMotion.supports(it) || it.kind=="GIF" || it.kind=="Music bars" || it.kind=="Album art" && (it.spin || it.option=="Track details") || it.kind=="Progress" && it.option=="Tape" || it.option=="Charging bar") }
 
 internal fun manualSaver(c:Context)=c.getSharedPreferences("studio_power",0).getBoolean("save",false)
 internal fun savingPower(c:Context)=manualSaver(c) ||
-    c.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode==true
+    c.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode==true ||
+    LiveMotion.low(AdvancedElements.battery(c),c.getSystemService(android.os.BatteryManager::class.java)?.isCharging==true)
 
 @Composable internal fun motionAllowed():Boolean{
     val c=androidx.compose.ui.platform.LocalContext.current
@@ -27,7 +28,9 @@ internal fun savingPower(c:Context)=manualSaver(c) ||
         val receiver=object:android.content.BroadcastReceiver(){
             override fun onReceive(context:Context,intent:android.content.Intent){power=savingPower(context)}
         }
-        val filter=android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        val filter=android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED).apply{
+            addAction(android.content.Intent.ACTION_BATTERY_CHANGED)
+        }
         if(android.os.Build.VERSION.SDK_INT>=33)c.registerReceiver(receiver,filter,Context.RECEIVER_NOT_EXPORTED)
         else c.registerReceiver(receiver,filter)
         power=savingPower(c)
@@ -37,15 +40,18 @@ internal fun savingPower(c:Context)=manualSaver(c) ||
 }
 
 internal class Spectrum {
+    var active by mutableStateOf(false)
+        private set
     private var effect:Visualizer?=null
     fun start():Boolean=runCatching {
         val v=Visualizer(0)
         effect=v
         v.captureSize=Visualizer.getCaptureSizeRange().last()
         check(v.setEnabled(true)==Visualizer.SUCCESS)
+        active=true
         true
     }.getOrElse { stop();false }
-    fun stop(){runCatching{effect?.release()};effect=null}
+    fun stop(){active=false;runCatching{effect?.release()};effect=null}
     fun read():FloatArray?=runCatching {
         val v=effect ?: return null
         val data=ByteArray(v.captureSize)

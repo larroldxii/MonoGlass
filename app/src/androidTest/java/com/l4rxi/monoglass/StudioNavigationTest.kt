@@ -14,6 +14,66 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class StudioNavigationTest {
+    @Test fun liveFramesAndStaticFallback(){
+        val c=compose.activity
+        val clock=LiveGallery.designs.first().build()
+        val frames=LiveMotion.loop(c,clock,440,200,1f)
+        if(savingPower(c) || LiveMotion.reduced(c))check(frames.isEmpty())
+        else check(frames.size==LiveMotion.frames)
+        compose.runOnUiThread{
+            val parent=android.widget.FrameLayout(c)
+            val view=GlassWidget.views(c,-1,clock,440,200).apply(c,parent)
+            val loop=view.findViewById<android.widget.ViewFlipper>(R.id.live_loop)
+            check((loop?.childCount?:0)==frames.size)
+            val still=clock.copy(kit=clock.kit.copy(home=clock.kit.home.copy(live=false)))
+            val plain=GlassWidget.views(c,-1,still,440,200).apply(c,parent)
+            check(plain.findViewById<android.view.View>(R.id.live_loop)==null)
+        }
+    }
+
+    @Test fun liveHostCyclesAndPauses(){
+        assumeTrue(InstrumentationRegistry.getArguments().getString("hostManager")=="true")
+        val c=compose.activity
+        val manager=android.appwidget.AppWidgetManager.getInstance(c)
+        val host=android.appwidget.AppWidgetHost(c,68021)
+        val id=host.allocateAppWidgetId()
+        val store=Store(c)
+        val prefs=c.getSharedPreferences("studio_power",0)
+        val previous=manualSaver(c)
+        try{
+            check(manager.bindAppWidgetIdIfAllowed(id,android.content.ComponentName(c,GlassWidget::class.java)))
+            lateinit var view:android.appwidget.AppWidgetHostView
+            compose.runOnUiThread{
+                host.startListening()
+                view=host.createView(c,id,manager.getAppWidgetInfo(id))
+                c.addContentView(view,android.view.ViewGroup.LayoutParams(680,340))
+            }
+            store.bind(id,LiveGallery.designs.first().build())
+            GlassWidget.render(c,id)
+            fun loop()=view.findViewById<android.widget.ViewFlipper>(R.id.live_loop)
+            compose.waitUntil(10000){compose.runOnUiThread{(loop()?.displayedChild?:0)>0}}
+            val dash=LiveGallery.designs.last().build()
+            store.bind(id,dash)
+            GlassWidget.render(c,id)
+            compose.waitUntil(10000){compose.runOnUiThread{view.findViewById<android.view.View>(R.id.layer_hit)!=null}}
+            compose.runOnUiThread{check(view.findViewById<android.view.View>(R.id.layer_hit).performClick())}
+            compose.waitUntil(10000){HomePanels.current(c,id,dash)[HomePanels.stats]==1}
+            store.bind(id,LiveGallery.designs.first().build())
+            GlassWidget.render(c,id)
+            compose.waitUntil(10000){compose.runOnUiThread{loop()!=null}}
+            prefs.edit().putBoolean("save",true).apply()
+            LiveMotion.refresh(c)
+            compose.waitUntil(10000){compose.runOnUiThread{loop()==null && view.findViewById<android.view.View>(R.id.custom_bitmap)!=null}}
+        }finally{
+            prefs.edit().putBoolean("save",previous).apply()
+            host.stopListening()
+            host.deleteHost()
+            store.remove(id)
+            WidgetHealth.remove(c,id)
+            StackEngine.clear(c,id)
+        }
+    }
+
     @Test fun openWidgetManager(){
         navigate("Library")
         compose.onNodeWithTag("widget_manager").performScrollTo().performClick()
@@ -1407,6 +1467,11 @@ class StudioNavigationTest {
         val vinyl=StudioLibrary.designs.first{it.title=="Vinyl player"}.build()
         fun image(p:Preset,t:Long,sky:String?)=CanvasArt.render(ctx,StudioParts.forWidth(p,440),440,200,1f,
             sample=true,animationMs=t,sky=sky)
+        for(design in LiveGallery.designs){
+            val p=design.build()
+            val condition=if(p.layers.any{it.kind=="Weather"})"Rain" else null
+            check(!image(p,200,condition).sameAs(image(p,1550,condition))){design.title}
+        }
         for(sky in Atmosphere.conditions)check(!image(weather,200,sky).sameAs(image(weather,1550,sky))){sky}
         check(!image(vinyl,200,null).sameAs(image(vinyl,1550,null)))
         val key="Look-"+java.util.UUID.randomUUID()

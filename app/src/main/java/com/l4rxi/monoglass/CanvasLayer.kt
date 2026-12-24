@@ -513,13 +513,24 @@ object CanvasArt {
                 else->text(ctx,c,r,l,scale,l.value,overflow)
             };c.restore()
         }
+        if(!nativeClock && p.kit.home.live && animationMs>0){
+            val charging=sample || ctx.getSystemService(BatteryManager::class.java)?.isCharging==true
+            LiveMotion.draw(c,p,w,h,(animationMs%LiveMotion.period).toFloat()/LiveMotion.period,charging,playing,art,false)
+        }
         if(p.layout.alpha<100)c.restore()
         return bitmap
     }
     fun views(ctx:Context,id:Int,p:Preset,wdp:Int,hdp:Int,previewOnly:Boolean=false):RemoteViews {
         val p=BlackStyle.display(Expressions.resolve(ctx,p),ctx)
         val density=ctx.resources.displayMetrics.density;val scale=min(density,480f/max(wdp,hdp));val w=(wdp*scale).roundToInt().coerceAtLeast(1);val h=(hdp*scale).roundToInt().coerceAtLeast(1)
-        val v=RemoteViews(ctx.packageName,R.layout.custom_widget);v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,w,h,scale,true))
+        val frames=runCatching{LiveMotion.loop(ctx,p,w,h,scale)}
+            .onFailure{StudioDiagnostics.record(ctx,"Motion unavailable",it)}.getOrDefault(emptyList())
+        val v=RemoteViews(ctx.packageName,if(frames.isEmpty())R.layout.custom_widget else R.layout.live_widget)
+        v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,w,h,scale,true))
+        if(frames.isNotEmpty()){
+            v.removeAllViews(R.id.live_loop)
+            frames.forEach{v.addView(R.id.live_loop,it)}
+        }
         val edit=Intent(ctx,WidgetEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("editing",true).setData(Uri.parse("monoglass://edit/$id"))
         val editPending=PendingIntent.getActivity(ctx,id,edit,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         v.setOnClickPendingIntent(R.id.custom_root,editPending)
@@ -576,7 +587,7 @@ object CanvasArt {
                 in PlayerTools.modes->WidgetActions.pending(ctx,id,"mode:"+p.id+":"+l.id+":"+l.action)
                 "Back 10s"->WidgetActions.pending(ctx,id,"seekBack")
                 "Forward 10s"->WidgetActions.pending(ctx,id,"seekForward")
-                HomePanels.events,HomePanels.weather,HomePanels.art->WidgetActions.pending(ctx,id,"panel:"+p.id+":"+l.action)
+                HomePanels.stats,HomePanels.events,HomePanels.weather,HomePanels.art->WidgetActions.pending(ctx,id,"panel:"+p.id+":"+l.action)
                 "Toggle details"->WidgetActions.pending(ctx,id,"details:"+p.id)
                 "Refresh"->WidgetActions.pending(ctx,id,"weather")
                 "Home Assistant"->HomeAssistant.pending(ctx,id,l.id)
@@ -592,6 +603,7 @@ object CanvasArt {
             if(pending!=null){
                 child.setOnClickPendingIntent(target,pending)
                 if(!clock&&!analog)child.setContentDescription(target,when(l.kind){
+                    "System info"->if(l.action==HomePanels.stats)l.option+" · Show next statistic" else l.label
                     "Switch"->l.label+", "+l.value
                     "Button"->l.value.ifBlank{l.action}
                     else->l.label+" · "+l.action

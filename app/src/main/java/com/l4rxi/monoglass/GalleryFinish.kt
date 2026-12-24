@@ -85,7 +85,7 @@ internal object GalleryFinish {
                 "Previous","Play / pause","Next"->placed.copy(option="Transport")
                 "Track title"->placed.copy(weight=600,color="#FFFFFF",size=placed.size.coerceIn(17,22))
                 "Clock"->when{
-                    p.name=="Time / mono" || category=="Signature" || category=="Lumen"->placed.copy(bold=false,weight=300)
+                    p.name=="Time / mono" || category=="Signature" || category=="Lumen" || category=="Live"->placed.copy(bold=false,weight=300)
                     placed.option in listOf("Matrix","Segments","Hours","Minutes")->placed
                     category in listOf("Ma","Minimal","Minimalist")->placed.copy(weight=300,size=placed.size.coerceAtMost(50))
                     else->placed.copy(size=placed.size.coerceAtMost(54))
