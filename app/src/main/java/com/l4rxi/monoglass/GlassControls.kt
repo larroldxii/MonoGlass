@@ -41,9 +41,9 @@ import kotlin.math.roundToInt
         listOf("Liquid","Smoke","Ice","Clear").forEach{look->
             TextButton(contentPadding=PaddingValues(horizontal=1.dp),modifier=Modifier.weight(1f).testTag("look_"+look),onClick={change(when(look){
                 "Clear"->QuickStyles.apply(p,"Transparent").copy(borderWidth=0)
-                "Smoke"->p.copy(finish=p.finish.copy(depth=""),glassStyle="Glass",opacity=86,highlight=18,innerShade=58,edgeGlow=9,frost=20)
-                "Ice"->p.copy(finish=p.finish.copy(depth=""),glassStyle="Glass",opacity=47,highlight=70,innerShade=14,edgeGlow=48,frost=31,glowColor="#CCCCCC")
-                else->p.copy(finish=p.finish.copy(depth=""),glassStyle="Glass",opacity=63,highlight=58,innerShade=31,edgeGlow=34,frost=6,gradientAngle=230,glowColor="#FFFFFF")
+                "Smoke"->p.copy(glassStyle="Glass",opacity=86,highlight=18,innerShade=58,edgeGlow=9,frost=20)
+                "Ice"->p.copy(glassStyle="Glass",opacity=47,highlight=70,innerShade=14,edgeGlow=48,frost=31,glowColor="#CCCCCC")
+                else->p.copy(glassStyle="Glass",opacity=63,highlight=58,innerShade=31,edgeGlow=34,frost=6,gradientAngle=230,glowColor="#FFFFFF")
             })}){Text(look)}
         }
     }
@@ -74,10 +74,10 @@ import kotlin.math.roundToInt
     }
     if(p.finish.corners.isEmpty()){
         Text("Corner radius · "+p.radius+" dp",fontSize=13.sp)
-        Slider(p.radius.toFloat(),{edit(live.copy(radius=it.roundToInt(),finish=live.finish.copy(adaptiveCorners=false,pill=false)))},valueRange=0f..40f)
+        Slider(p.radius.toFloat(),{edit(live.copy(radius=it.roundToInt(),finish=live.finish.copy(pill=false)))},valueRange=0f..40f)
     }
     FilterChip(selected=p.finish.corners.isNotEmpty(),onClick={
-        change(p.copy(finish=p.finish.copy(adaptiveCorners=false,pill=false,corners=if(p.finish.corners.isEmpty())List(4){p.radius}else emptyList())))
+        change(p.copy(finish=p.finish.copy(pill=false,corners=if(p.finish.corners.isEmpty())List(4){p.radius}else emptyList())))
     },label={Text("Individual corners")},modifier=Modifier.testTag("corners"))
     if(p.finish.corners.size==4){
         var corner by rememberSaveable(p.id){mutableIntStateOf(0)}

@@ -80,7 +80,7 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
                     }
                     val controls:@Composable ()->Unit={
                         Column(Modifier.fillMaxSize()){
-                            listOf("Glass","Layout","Variations","Saved","Type","Align","Screens","Depth").chunked(4).forEach{labels->
+                            listOf("Glass","Layout","Variations","Saved","Type","Align","Screens").chunked(4).forEach{labels->
                               Row(Modifier.fillMaxWidth()){
                                 labels.forEach{label->
                                     Tab(tab==label,{tab=label},Modifier.weight(1f).testTag("studio_"+label),
@@ -96,7 +96,7 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
                                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                                     .padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                                        Text((if(before)"Editing " else "")+look.finish.depth.ifBlank{look.glassStyle},Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                                        Text(if(before)"Editing "+look.glassStyle else look.glassStyle,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                                         TextButton(onClick={change(randomLook(look))},modifier=Modifier.testTag("random_look")){Text("Randomize")}
                                         TextButton(onClick={look=source;before=false;notice=""}){Text("Reset")}
                                     }
@@ -105,7 +105,6 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
                                     }
                                     when(tab){
                                         "Glass"->SurfaceTuning(look,source,::change)
-                                        "Depth"->DepthControls(look,source,::change)
                                         "Type"->TypeTuning(look,source,wide,::change)
                                         "Align"->AlignmentTuning(look,wide,selected,{selected=it;before=false;compare=false},::change)
                                         "Screens"->ScreenTuning(look,source,wide){selected=emptyList();change(it)}

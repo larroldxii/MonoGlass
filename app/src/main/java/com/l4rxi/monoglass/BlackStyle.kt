@@ -14,7 +14,7 @@ internal object BlackStyle {
     }
     fun darkInk(p:Preset,wallpaperGray:Int):Boolean{
         val light=QuickStyles.light(p.glassStyle)
-        if(!p.finish.contrast && !(light && p.finish.depth.isNotEmpty() && p.finish.intensity<100))return light
+        if(!p.finish.contrast)return light
         val gray=when(p.glassStyle){"Silver"->200;"Frost"->238;"Graphite"->53;"Smoke"->24;else->0}
         val opacity=if(p.glassStyle=="Clear")0 else p.opacity*p.finish.intensity/100
         return (gray*opacity+wallpaperGray*(100-opacity))>=12500

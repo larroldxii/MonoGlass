@@ -7,38 +7,6 @@ import org.junit.Test
 import java.io.File
 
 class GalleryAudit {
-    @Test fun depthSheet(){
-        val c=InstrumentationRegistry.getInstrumentation().targetContext
-        val clock=StudioLibrary.designs.first{it.title=="Time / mono"}.build()
-        val sheet=Bitmap.createBitmap(1000,1190,Bitmap.Config.ARGB_8888)
-        val canvas=Canvas(sheet)
-        canvas.drawColor(Color.BLACK)
-        val bg=landscape(0)
-        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;textSize=22f}
-        val faces=mutableSetOf<Int>()
-        (DepthStyles.names+listOf("Adaptive corners","Intensity · 50%")).forEachIndexed{i,name->
-            val x=12+i%2*498
-            val y=10+i/2*236
-            val base=DepthStyles.apply(clock,if(i>7)"Smoked glass" else name)
-            val p=base.copy(finish=base.finish.copy(adaptiveCorners=i==8,intensity=if(i==9)50 else 100))
-            canvas.drawText(name,x+4f,y+23f,paint)
-            canvas.drawBitmap(bg,null,Rect(x,y+34,x+476,y+226),null)
-            val w=if(i==8)220 else 440
-            val image=CanvasArt.render(c,StudioParts.forSize(p,w,168),w,168,1f,sample=true)
-            canvas.drawBitmap(image,x+18f,y+46f,null)
-            if(i==8)canvas.drawBitmap(CanvasArt.render(c,StudioParts.forSize(p,200,94),200,94,1f,sample=true),x+252f,y+83f,null)
-            if(i<8){
-                val pixels=IntArray(440*168)
-                image.getPixels(pixels,0,440,0,0,440,168)
-                check(faces.add(pixels.contentHashCode()))
-                val empty=GlassArt.background(160,80,1f,p.copy(finish=p.finish.copy(intensity=0)))
-                check(empty.getPixel(80,40)==0)
-            }
-        }
-        if(InstrumentationRegistry.getArguments().getString("sheets")=="true")
-            File(c.getExternalFilesDir(null),"Depth.png").outputStream().use{sheet.compress(Bitmap.CompressFormat.PNG,100,it)}
-    }
-
     // Explicitly enabled on a disposable emulator. Artifacts stay in app-specific storage.
     @Test fun contactSheets(){
         val args=InstrumentationRegistry.getArguments()
