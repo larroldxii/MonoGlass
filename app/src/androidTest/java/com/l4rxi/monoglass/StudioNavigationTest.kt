@@ -1161,20 +1161,6 @@ class StudioNavigationTest {
         compose.onNodeWithTag("keep_look").performClick()
     }
 
-    @Test fun depthStudio(){
-        navigate("Gallery")
-        fun tap(tag:String){compose.onNodeWithTag(tag).performScrollTo().performClick()}
-        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
-        waitForTag("style_studio")
-        tap("style_studio")
-        compose.onNodeWithTag("studio_Depth").performClick()
-        tap("depth_corners")
-        compose.onNodeWithTag("depth_corners").assertIsSelected()
-        for(name in DepthStyles.names)tap("depth_"+name)
-        compose.onNodeWithTag("keep_look").performClick()
-        waitForTag("quick_preview")
-    }
-
     @Test fun fineTuneStudio(){
         navigate("Gallery")
         fun tap(tag:String){compose.onNodeWithTag(tag).performScrollTo().performClick()}

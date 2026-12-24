@@ -5,24 +5,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
-    @Test fun depthIsOptionalAndReusable(){
-        assertEquals(GlassFinish(),GlassFinish.parse(JSONObject()))
-        assertEquals("",GlassFinish.parse(JSONObject().put("depth","unknown")).depth)
-        assertEquals(DepthStyles.corner(200f,100f)*2,DepthStyles.corner(400f,200f),.001f)
-        for((index,d) in StudioLibrary.designs.withIndex()){
-            val p=d.build()
-            val name=DepthStyles.names[index%DepthStyles.names.size]
-            val next=DepthStyles.apply(p,name)
-            assertEquals(p.layers,next.layers)
-            assertEquals(p.id,next.id)
-            assertEquals(p.kit,next.kit)
-            assertEquals(name,Preset.parse(next.json()).finish.depth)
-            assertEquals("",QuickStyles.apply(next,"Smoke").finish.depth)
-            assertEquals(p.finish,QuickStyles.resetSurface(next,p).finish)
+    @Test fun previousFinishMetadataFallsBackWithoutLosingWidgetContent(){
+        val clock=StudioLibrary.designs.first{it.title=="Time / mono"}.build()
+        for(style in QuickStyles.presets){
+            val base=QuickStyles.apply(clock,style)
+            val saved=base.json()
+            saved.getJSONObject("finish").put("depth","Liquid glass").put("adaptiveCorners",true)
+            assertEquals(Preset.parse(base.json()),Preset.parse(saved))
         }
-        val sample=DepthStyles.apply(Preset(),"Titanium")
-        val saved=sample.copy(finish=sample.finish.copy(adaptiveCorners=true,intensity=65))
-        assertEquals(saved.finish,PersonalStyle.apply(PersonalStyle.encode(saved),Preset()).finish)
     }
 
     @Test fun liveProjectionPreservesDashboardAndFallbacks(){
