@@ -29,15 +29,28 @@ internal object WidgetHealth {
     // at a boundary, or hourly as a fallback for time zone and clock changes.
     fun samePhase(p:Preset,last:Long,now:Long,zone:java.time.ZoneId=java.time.ZoneId.systemDefault()):Boolean{
         if(last<=0 || now-last !in 0L until 3600000L || p.smart.mode !in
-            setOf("Time range","Dawn / dusk","Day and night","Saved styles"))return false
+            setOf("Time range","Dawn / dusk","Day and night","Saved styles","Daily light"))return false
         if(periodic(p.copy(smart=SmartRule())))return false
+        if(p.smart.mode=="Daily light"){
+            fun phase(ms:Long)=StackEngine.dayPeriod(java.time.Instant.ofEpochMilli(ms).atZone(zone).hour)
+            return phase(last)==phase(now)
+        }
         fun night(ms:Long)=SmartRules.inRange(java.time.Instant.ofEpochMilli(ms).atZone(zone).hour,p.smart.start,p.smart.end)
         return night(last)==night(now)
     }
+    fun localStatsOnly(p:Preset)=p.type=="Custom" && p.smart.mode=="Off" &&
+        p.kit.pages.isEmpty() && !p.kit.home.live && !p.kit.home.agenda &&
+        p.layers.filterNot{it.hidden}.all{
+            it.condition.isBlank() && it.meter.isBlank() && !it.accent && !Expressions.token.containsMatchIn(it.value) &&
+                (it.kind in listOf("Clock","Date","World clock","Text","Shape","Battery") ||
+                    it.kind in listOf("Ring","System info") && it.option in HomePanels.readings+"Battery")
+        }
     fun defer(c:Context,id:Int,p:Preset,now:Long):Boolean{
         if(prefs(c).getBoolean("failed$id",false))return false
         val last=last(c,id)
         if(samePhase(p,last,now))return true
+        // Local, non-interactive statistics can refresh half as often on low power.
+        if(last>0 && now-last in 0L until 1800000L && localStatsOnly(p) && savingPower(c))return true
         // Keep all data fetches, stack changes and automation checks on schedule.
         return p.smart.mode=="Off" && p.kit.pages.isEmpty() && !p.kit.home.agenda &&
             p.type!="Weather" && p.layers.none{it.kind=="Weather" || it.kind=="HA control" || it.option=="Bluetooth battery"} &&

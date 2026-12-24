@@ -59,25 +59,33 @@ object StudioLayout {
 // Gallery thumbnails are bounded and reused across page changes and display resizing.
 // They are snapshots, not live background rendering loops.
 object StudioThumbnails{
+    fun sampleKey(p:Preset,wide:Boolean,style:String,contrast:Boolean)=
+        p.name+"|"+wide+(if(style=="Original" && !contrast)"" else "|"+style+"|"+contrast)+
+            (if(Runtime.getRuntime().maxMemory()<256L*1024*1024)"|compact" else "")
     private val rendering=kotlinx.coroutines.sync.Semaphore(2)
     @Composable internal fun warmNext(context:Context,items:List<StudioLibrary.Design>,format:String){
         val foreground=foregroundPreview()
-        LaunchedEffect(items,format,foreground){
+        val appearance=LocalAppearance.current
+        val style=appearance.style
+        val contrast=appearance.contrast
+        LaunchedEffect(items,format,foreground,style,contrast){
             if(!foreground || items.isEmpty() || savingPower(context))return@LaunchedEffect
             kotlinx.coroutines.delay(800)
             withContext(Dispatchers.Default){
                 for(item in items.take(3)){
                     rendering.withPermit {
                         runCatching{
-                            val p=item.build()
+                            val raw=item.build()
+                            val styled=QuickStyles.apply(raw,style)
+                            val p=if(contrast)styled.copy(finish=styled.finish.copy(contrast=true)) else styled
                             val sizes=when{
                                 p.wideAt<=0->listOf(item.wide)
                                 format=="Both"->listOf(false,true)
-                                else->listOf(format=="Unfolded")
+                                else->listOf(format=="Unfolded" || format=="Auto" && item.wide)
                             }
                             for(wide in sizes){
-                                val key=item.title+"|"+wide
-                                if(cache.get(key)==null)get(context.applicationContext,key,StudioParts.forWidth(p,if(wide)440 else 240),wide)
+                                val key=sampleKey(p,wide,style,contrast)
+                                if(cache.get(key)==null)get(context.applicationContext,key,StudioParts.forSize(p,if(wide)440 else 240,if(wide)200 else 220),wide)
                             }
                         }
                     }
@@ -130,7 +138,9 @@ object StudioThumbnails{
     fun clearCache()=cache.evictAll()
     fun get(context:Context,key:String,p:Preset,wide:Boolean):Bitmap{
         cache.get(key)?.let{return it}
-        val image=CanvasArt.render(context,p,480,if(wide)218 else 440,if(wide)480f/440 else 2f,sample=true)
+        val width=if(Runtime.getRuntime().maxMemory()<256L*1024*1024 && key.endsWith("|compact"))360 else 480
+        val image=CanvasArt.render(context,p,width,if(wide)width*218/480 else width*440/480,
+            width/(if(wide)440f else 240f),sample=true)
         cache.put(key,image)
         return image
     }

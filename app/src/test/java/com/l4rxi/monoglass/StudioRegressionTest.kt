@@ -5,6 +5,37 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun discoveryAndPreviewEdits(){
+        assertEquals("2x2 clock",GalleryIndex.normalize("2 × 2 CLOCK"))
+        val index=GalleryIndex.Cache().entries(StudioAppearance(null))
+        assertEquals(310,index.size)
+        assertTrue(index.values.all{entry->entry.tags.any{it in GalleryIndex.groups}})
+        assertTrue(index.values.any{it.matches(listOf("wide","music"),GalleryQuery())})
+        val player=StudioLibrary.designs.first{it.title=="Now playing"}.build()
+        val edited=adjustedPreview(player,"#C0C0C0","Serif","Compact")
+        assertEquals(player.layers.map{it.action},edited.layers.map{it.action})
+        assertEquals("Serif",edited.layout.heading)
+        assertEquals(1,edited.layout.horizontal)
+        assertEquals(player,adjustedPreview(player,"","",""))
+    }
+
+    @Test fun adaptiveInsetsAndRefreshBoundaries(){
+        val original=Preset(type="Custom",layout=LayoutStyle(horizontal=15,vertical=15,adaptive=true),
+            layers=listOf(CanvasLayer.create("Clock")))
+        val small=StudioParts.forSize(original,180,90)
+        assertTrue(small.layout.vertical<15 && small.layout.horizontal<15)
+        val manual=original.copy(layout=original.layout.copy(adaptive=false))
+        assertEquals(manual.layout,StudioParts.forSize(manual,180,90).layout)
+        val zone=java.time.ZoneOffset.UTC
+        val start=java.time.Instant.parse("2026-01-01T08:40:00Z").toEpochMilli()
+        val daily=original.copy(smart=SmartRule(mode="Daily light"))
+        assertTrue(WidgetHealth.samePhase(daily,start,start+600000,zone))
+        assertFalse(WidgetHealth.samePhase(daily,start,start+1200000,zone))
+        assertFalse(WidgetHealth.localStatsOnly(daily))
+        assertFalse(WidgetHealth.localStatsOnly(original.copy(layers=listOf(CanvasLayer.create("Weather")))))
+        assertTrue(WidgetHealth.localStatsOnly(original.copy(layers=listOf(CanvasLayer.create("Battery")))))
+    }
+
     @Test fun previousFinishMetadataFallsBackWithoutLosingWidgetContent(){
         val clock=StudioLibrary.designs.first{it.title=="Time / mono"}.build()
         for(style in QuickStyles.presets){

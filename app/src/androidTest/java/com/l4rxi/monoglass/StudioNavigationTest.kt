@@ -1079,6 +1079,22 @@ class StudioNavigationTest {
             controls.forEachIndexed{i,a->check(controls.drop(i+1).none{android.graphics.RectF.intersects(a,it)}){d.title}}
         }
     }
+    @Test fun quickEditsAndCollectionSearch(){
+        navigate("Gallery")
+        fun tap(tag:String){compose.onNodeWithTag(tag,useUnmergedTree=true).performScrollTo().performClick()}
+        tap("category_Music & media")
+        compose.onNodeWithContentDescription("Search templates").performClick()
+        compose.onNodeWithTag("template_search").performTextReplacement("playing wide music")
+        waitForTag("detail_Now playing")
+        tap("detail_Now playing")
+        waitForTag("quick_adjust")
+        tap("quick_adjust")
+        compose.onNodeWithText("Serif").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Spacious").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Use design").performClick()
+        waitForTag("quick_preview")
+    }
+
     @Test fun galleryFiltersGroupsAndFinishSelection(){
         navigate("Gallery")
         fun tap(tag:String){

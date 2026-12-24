@@ -117,15 +117,13 @@ internal object StudioBundle {
 @Composable internal fun GalleryBoard(p:Preset,wide:Boolean,both:Boolean,modifier:Modifier=Modifier,live:Boolean=false,paired:Boolean=false){
     val context=LocalContext.current
     val appearance=LocalAppearance.current
-    val suffix=if(appearance.style=="Original" && !appearance.contrast)"" else
-        "|${p.glassStyle}|${p.finish.contrast}|${p.opacity}|${p.finish.material}"
     PreviewScene(modifier.fillMaxWidth()){
     Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=14.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically){
         for(isWide in if(both)listOf(false,true) else listOf(wide)){
-            val model=remember(p,isWide){StudioParts.forWidth(p,if(isWide)440 else 240)}
+            val model=remember(p,isWide){StudioParts.forSize(p,if(isWide)440 else 240,if(isWide)200 else 220)}
             val image=if(live)StudioThumbnails.device(context,model,isWide)
-                else StudioThumbnails.preview(context,p.name+"|"+isWide+suffix,model,isWide)
+                else StudioThumbnails.preview(context,StudioThumbnails.sampleKey(p,isWide,appearance.style,appearance.contrast),model,isWide)
             Column(Modifier.weight(if(isWide && both)1.6f else 1f),horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.fillMaxWidth().heightIn(min=124.dp,max=380.dp).aspectRatio(if(paired)1.09f else if(isWide)2.2f else 240f/220),contentAlignment=Alignment.Center){
                     if(image!=null)Image(image.asImageBitmap(),if(both)p.name+if(isWide)" unfolded" else " cover" else p.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)

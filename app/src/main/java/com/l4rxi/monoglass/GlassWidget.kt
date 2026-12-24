@@ -17,7 +17,7 @@ import android.service.notification.StatusBarNotification
 
 class GlassWidget: AppWidgetProvider() {
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){val store=Store(c);val unbound=ids.filter{store.pendingToken()==null&&store.widget(it)==null&&store.pendingForNew(it)!=null};if(unbound.size==1){val id=unbound.first();store.pendingForNew(id)?.let{store.bind(id,it);store.clearPending()}};ids.forEach{runCatching{render(c,it)}.onFailure{e->StudioDiagnostics.record(c,"Launcher update failed",e)}}; Weather.schedule(c);ids.forEach{id->store.widget(id)?.let{if(HomeAssistant.needsRefresh(SmartRules.effective(c,it)))Weather.refreshOne(c,id)}}}
-    override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){runCatching{render(c,id)}.onFailure{StudioDiagnostics.record(c,"Widget resize failed",it)}}
+    override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){runCatching{render(c,id)}.onFailure{StudioDiagnostics.record(c,"Widget resize failed",it);RestoreWidgets.retryResize(c,id)}}
     override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Store(c).remove(it);WidgetHealth.remove(c,it);StackEngine.clear(c,it)};Weather.schedule(c)}
     override fun onDisabled(c:Context){Weather.schedule(c)}
     companion object {

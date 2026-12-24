@@ -118,7 +118,7 @@ class WidgetRecovery:BroadcastReceiver(){
     override fun onReceive(context:Context,intent:Intent){
         if(intent.action !in listOf(Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_MY_PACKAGE_REPLACED))return
         val c=context.applicationContext
-        if(GlassWidget.ids(c).isEmpty())return
+        if(GlassWidget.ids(c).isEmpty() && QuietWidget.ids(c).isEmpty())return
         Weather.schedule(c)
         WorkManager.getInstance(c).enqueueUniqueWork("restore-widgets",ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<RestoreWidgets>().build())
@@ -126,11 +126,30 @@ class WidgetRecovery:BroadcastReceiver(){
 }
 
 class RestoreWidgets(c:Context,params:WorkerParameters):Worker(c,params){
+    companion object{
+        fun retryResize(c:Context,id:Int){
+            val request=OneTimeWorkRequestBuilder<RestoreWidgets>()
+                .setInputData(workDataOf("resize" to id))
+                .setInitialDelay(2,TimeUnit.SECONDS).build()
+            WorkManager.getInstance(c).enqueueUniqueWork("resize-retry-$id",ExistingWorkPolicy.KEEP,request)
+        }
+    }
     override fun doWork():Result{
         val c=applicationContext
         val store=Store(c)
         var failed=false
+        val target=inputData.getInt("resize",-1)
+        if(target<0){
+            val manager=android.appwidget.AppWidgetManager.getInstance(c)
+            for(id in QuietWidget.ids(c)){
+                runCatching{QuietWidget.update(c,manager,id)}.onFailure{
+                    failed=true
+                    StudioDiagnostics.record(c,"Quiet widget recovery failed",it)
+                }
+            }
+        }
         for(id in GlassWidget.ids(c)){
+            if(target>=0 && id!=target)continue
             if(store.widget(id)==null)continue
             runCatching{GlassWidget.render(c,id)}.onFailure{
                 failed=true
