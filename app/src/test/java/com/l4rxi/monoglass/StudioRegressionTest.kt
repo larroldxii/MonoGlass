@@ -5,6 +5,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun pairedTypeRoundTripsWithoutChangingContent(){
+        val layout=LayoutStyle(heading="Serif",caption="Mono",weight=600,tracking=3)
+        val copy=PersonalStyle.apply(PersonalStyle.encode(Preset(layout=layout)),Preset())
+        assertEquals(layout,copy.layout)
+        val layer=CanvasLayer(size=22,value="Title",fontFile="local.ttf")
+        assertEquals("Serif",layout.typography(layer).font)
+        assertEquals("Mono",layout.typography(layer.copy(size=14)).font)
+        assertEquals(layer,LayoutStyle().typography(layer))
+        assertEquals("local.ttf",layout.typography(layer.copy(kind="Clock")).fontFile)
+        assertEquals("",LayoutStyle.parse(JSONObject().put("caption","unknown")).caption)
+    }
+    @Test fun independentScreenSpacingKeepsCoverAndLockedLayers(){
+        val layers=listOf(.1f,.3f,.8f,.23f).mapIndexed{i,x->CanvasLayer(x=x,width=.1f,locked=i==3)}
+        val base=Preset(wideAt=360,layers=layers)
+        val ids=layers.map{it.id}.toSet()
+        val wide=positionLayers(base,true,ids,true,"Space")!!
+        assertEquals(.45f,wide.layers[1].wideBox!!.x,.001f)
+        assertEquals(.3f,wide.layers[1].x,.001f)
+        assertEquals(.23f,wide.layers.last().wideBox!!.x,.001f)
+        assertEquals(0,wide.withFrame(false,LayoutStyle(horizontal=7)).wideLayout!!.horizontal)
+        val snap=positionLayers(base,false,setOf(layers.first().id),true,"Center")!!
+        assertEquals(.45f,snap.layers.first().x,.001f)
+        assertEquals(.1f,snap.layers.first().wideBox!!.x,.001f)
+    }
+
     @Test fun linkedFinishPreservesDesignAndCopyIsIndependent(){
         val month=StudioLibrary.designs.first{it.title=="Month at a glance"}.build()
         val source=QuickStyles.apply(Preset(),"Frost")

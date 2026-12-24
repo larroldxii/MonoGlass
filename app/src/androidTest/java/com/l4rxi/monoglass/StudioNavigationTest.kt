@@ -1089,6 +1089,25 @@ class StudioNavigationTest {
         compose.onNodeWithTag("keep_look").performClick()
     }
 
+    @Test fun fineTuneStudio(){
+        navigate("Gallery")
+        fun tap(tag:String){compose.onNodeWithTag(tag).performScrollTo().performClick()}
+        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("style_studio")
+        tap("style_studio")
+        tap("compare_looks")
+        waitForTag("comparison_slider")
+        tap("compare_looks")
+        compose.onNodeWithTag("studio_Screens").performClick()
+        val toggle=compose.onNodeWithTag("separate_layouts")
+        if(!toggle.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Selected])tap("separate_layouts")
+        compose.onNodeWithTag("studio_Type").performClick()
+        compose.onAllNodesWithText("Serif").onFirst().performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("studio_Align").performClick()
+        compose.onNodeWithText("Snap").performScrollTo().assertExists()
+        compose.onNodeWithTag("keep_look").performClick()
+    }
+
     @Test fun styleStudioComparesAndAppliesLooks(){
         val store=Store(compose.activity)
         val key="Studio-"+java.util.UUID.randomUUID().toString().take(6)
