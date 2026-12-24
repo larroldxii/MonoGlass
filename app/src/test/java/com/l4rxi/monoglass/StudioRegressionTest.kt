@@ -5,6 +5,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun lumenPreservesOriginalsAndResponsiveActions(){
+        assertEquals(8,Lumen.designs.size)
+        Lumen.designs.zip(Lumen.classics).forEach{(entry,classic)->
+            val old=StudioLibrary.designs.single{it.title==classic}.build()
+            val card=Preset.parse(entry.build().json())
+            assertNotEquals(old.name,card.name)
+            assertTrue(card.layers.all{it.wideBox!=null})
+            for(width in listOf(240,440)){
+                val layers=StudioParts.forWidth(card,width).layers
+                if(classic=="Now playing")for(action in listOf("Previous","Play / pause","Next"))
+                    assertEquals(action,layers.single{it.kind==action}.action)
+                if(classic=="Weather station")assertEquals(3,layers.count{it.kind=="Weather" && it.action=="Refresh"})
+                if(classic=="System monitor")assertEquals(3,layers.count{it.kind=="Ring" && it.value=="Halo"})
+            }
+        }
+    }
+
     @Test fun pairedTypeRoundTripsWithoutChangingContent(){
         val layout=LayoutStyle(heading="Serif",caption="Mono",weight=600,tracking=3)
         val copy=PersonalStyle.apply(PersonalStyle.encode(Preset(layout=layout)),Preset())
@@ -55,7 +72,7 @@ class StudioRegressionTest {
         assertTrue(GalleryQuery(opacity="Transparent").accepts(false,QuickStyles.apply(weather,"Invisible")))
         assertTrue(GalleryQuery(look="OLED",opacity="Opaque").accepts(false,QuickStyles.apply(weather,"Pure OLED")))
         val all=StudioLibrary.designs.map{it.build()}
-        assertEquals(297,all.size)
+        assertEquals(305,all.size)
         for(look in listOf("Textured","Reflective","OLED"))
             assertTrue(all.any{GalleryQuery(look=look).accepts(true,it)})
         assertTrue(all.any{GalleryQuery(opacity="Translucent").accepts(true,it)})
@@ -368,7 +385,7 @@ class StudioRegressionTest {
     }
 
     @Test fun newCollectionsAndIndependentContent() {
-        assertEquals(297,StudioLibrary.designs.distinctBy{it.title}.size)
+        assertEquals(305,StudioLibrary.designs.distinctBy{it.title}.size)
         assertEquals(30,PremiumGallery.additions.size)
         assertEquals(40,PremiumGallery.studio.size)
         PremiumGallery.studioGroups.forEach{assertEquals(6,StudioBundle.build(it,false).size)}

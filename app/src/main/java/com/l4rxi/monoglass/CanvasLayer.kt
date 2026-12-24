@@ -236,7 +236,7 @@ object CanvasArt {
                     if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
                 }
                 "Photo"->{val b=if(sample)GallerySamples.art(p.name.hashCode()+p.layers.indexOf(layer)) else if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(b!=null && l.option=="Print")EditionArt.print(c,r,l,PhotoSoftener.apply(b,l.blur))
-                    else if(b!=null)image(c,r,l,scale,PhotoSoftener.apply(b,l.blur),fit=p.layout.fit)else text(ctx,c,r,l,scale,"Choose photo")}
+                    else if(b!=null)image(c,if(l.option=="Floating")LumenArt.mount(c,r,l,scale) else r,l,scale,PhotoSoftener.apply(b,l.blur),fit=p.layout.fit)else text(ctx,c,r,l,scale,"Choose photo")}
                 "Album art"->{
                     val angle=if(l.spin&&!nativeClock && playing)(animationMs%12000)*.03f else 0f
                     if(l.option=="Track details"){
@@ -353,14 +353,16 @@ object CanvasArt {
                         val gap=min(r.width(),r.height())*.085f
                         bounds.inset(gap,gap)
                     }
-                    if(l.value=="Precision" || l.value=="Gauge"){
+                    if(l.value=="Precision" || l.value=="Gauge" || l.value=="Segments" || l.value=="Halo"){
                         val part=when{
                             l.option=="Habits"->p.habitProgress()
                             l.meter.toFloatOrNull()!=null->l.meter.toFloatOrNull()
                             sample && l.option=="Battery"->.82f
                             else->AdvancedElements.fraction(ctx,l.option,musicFraction)
                         }
-                        if(l.value=="Gauge")WidgetDetails.gauge(c,bounds,tint(l),part,face(ctx,l),l.showValue)
+                        if(l.value=="Halo")LumenArt.halo(c,bounds,tint(l),part,face(ctx,l),l.showValue)
+                        else if(l.value=="Segments")LumenArt.dial(c,bounds,tint(l),part,face(ctx,l),l.showValue)
+                        else if(l.value=="Gauge")WidgetDetails.gauge(c,bounds,tint(l),part,face(ctx,l),l.showValue)
                         else SignatureArt.precision(c,bounds,tint(l),part,face(ctx,l),l.showValue)
                     }else AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
@@ -410,8 +412,13 @@ object CanvasArt {
                 }
                 "Weather"->{
                     val field=if(sample && sky!=null && l.option=="Condition")sky else if(sample)GallerySamples.weather(l.option) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
-                    val points=if(l.value=="Curve" && l.option=="Hourly")Weather.curve(ctx,l,sample) else emptyList()
-                    if(l.value=="Sky" && l.option=="Condition"){
+                    val points=if((l.value=="Curve" || l.value=="Lumen hours") && l.option=="Hourly")Weather.curve(ctx,l,sample) else emptyList()
+                    if(l.value=="Lumen sky" && l.option=="Condition"){
+                        val night=field=="Clear" && Weather.daylight(ctx,l,sample).let{it.fraction==null && it.rise!="—"}
+                        if(field in listOf("Clear","Cloudy","Rain","Snow","Fog","Drizzle","Thunderstorm"))LumenArt.icon(c,r,tint(l),if(night)"Moon" else field)
+                        else text(ctx,c,r,l,scale,"—")
+                    }else if(l.value=="Lumen hours" && points.isNotEmpty())LumenArt.hours(c,r,tint(l),points,face(ctx,l))
+                    else if(l.value=="Sky" && l.option=="Condition"){
                         val night=sunlight?.let{it.fraction==null && it.rise!="—"}?:false
                         EditionArt.sky(c,r,field,night,tint(l))
                     }else if(l.value=="Condition icon" && l.option=="Condition"){
@@ -495,7 +502,8 @@ object CanvasArt {
                 "Artist"->text(ctx,c,r,l,scale,if(sample)"North Shore" else meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?:meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?:if(l.option=="Record")"—" else "Artist")
                 "Previous","Play / pause","Next"->{
                     val l=if(PlaybackStyle.supports(l.kind,state?.actions?:0L))l else l.copy(opacity=l.opacity*38/100)
-                    if(l.option=="Transport")BlackDetails.transport(c,r,l,playing,tint(l))
+                    if(l.kind=="Play / pause" && l.value=="Lumen")LumenArt.play(c,r,tint(l),playing)
+                    else if(l.option=="Transport")BlackDetails.transport(c,r,l,playing,tint(l))
                     else text(ctx,c,r,l,scale,when(l.kind){"Previous"->"|◀";"Next"->"▶|";else->if(playing)"Ⅱ" else "▶"})
                 }
                 "Text"->if(l.option in listOf("Arc","Circle")){

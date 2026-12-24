@@ -987,6 +987,18 @@ class StudioNavigationTest {
             check(loaded.last().smart.night==loaded.first().id && loaded.last().smart.alternate==loaded.first().id)
         }finally{file.delete()}
     }
+    @Test fun lumenAndClassicGallery(){
+        navigate("Gallery")
+        fun pick(name:String)=compose.onNodeWithTag("category_"+name).performScrollTo().performClick()
+        pick("Lumen")
+        waitForTag("template_Time / mono · Lumen")
+        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).assertDoesNotExist()
+        pick("Classic")
+        waitForTag("template_Time / mono")
+        compose.onNodeWithTag("template_Time / mono · Lumen",useUnmergedTree=true).assertDoesNotExist()
+        pick("All")
+    }
+
     @Test fun compareNewGalleryCards(){
         navigate("Gallery")
         compose.onNodeWithTag("category_Meridian").performScrollTo().performClick()

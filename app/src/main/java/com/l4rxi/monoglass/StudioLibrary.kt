@@ -133,7 +133,7 @@ object StudioLibrary {
         Design("Home controls","Two configurable smart-home actions","Home",true){
             design("Home controls",listOf(layer("HA control",.04f,.12f,.44f,.76f,16,"light.example",option="Toggle light",align="Center").copy(label="Lights"),layer("HA control",.52f,.12f,.44f,.76f,16,"switch.example",option="Toggle switch",align="Center").copy(label="Switch")))
         }
-    ) + Signature.designs + PremiumGallery.designs + BlackSeries.designs + DesignLibrary.designs + CollectionsGallery.items + MusicDeck.designs + InteractiveCards.designs + BlackEdition.designs + OledGallery.designs + PremiumGallery.additions + PremiumGallery.studio + PremiumGallery.edition + listOf("Evening lights","Room overview").mapIndexed{i,name->
+    ) + Lumen.designs + Signature.designs + PremiumGallery.designs + BlackSeries.designs + DesignLibrary.designs + CollectionsGallery.items + MusicDeck.designs + InteractiveCards.designs + BlackEdition.designs + OledGallery.designs + PremiumGallery.additions + PremiumGallery.studio + PremiumGallery.edition + listOf("Evening lights","Room overview").mapIndexed{i,name->
         Design(name,"Fold layout · choose your devices in the editor","Home",false){
             val tiles=if(i==0)listOf("Color" to "Light color","Dimmer" to "Brightness","Lights" to "Toggle light","Relax" to "Activate scene")
                 else listOf("Room" to "Temperature","Humidity" to "Humidity","Fan" to "Toggle switch","Light" to "Brightness")

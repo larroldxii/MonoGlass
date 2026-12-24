@@ -200,14 +200,14 @@ internal class GallerySession(context:Context){
             val featured=listOf("Time / mono","Turntable","Weather station")
             StudioLibrary.designs.sortedBy{featured.indexOf(it.title).let{index->if(index<0)featured.size else index}}
         }else StudioLibrary.designs
-        catalog.filter{(galleryCategory=="Recent"||galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}.let{filtered->
+        catalog.filter{(galleryCategory=="Recent"||galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||(galleryCategory=="Classic" && it.title in Lumen.classics)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}.let{filtered->
             if(browse.query==GalleryQuery())filtered else filtered.filter{browse.query.accepts(it.wide,templates.getValue(it))}
         }
     }
 }
 
 @Composable internal fun GalleryCategories(galleryCategory:String,pick:(String)->Unit){
-    val categories=(listOf("All","Signature","Favorites","Clock","Hi-Fi","Recent","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()
+    val categories=(listOf("All","Signature","Favorites","Lumen","Classic","Clock","Hi-Fi","Recent","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         CategoryJump(categories,galleryCategory){pick(it)}
         key(galleryCategory){
