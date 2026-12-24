@@ -189,7 +189,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 if(p.layers.isEmpty())Text("Start adding clocks, text or images in Advanced.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
                 p.layers.filter{it.kind in listOf("Photo","Photo collage","Calendar")}.forEach { l->
                     val choices=when(l.kind){
-                        "Photo"->listOf("Print" to "Instant print","" to "Frameless")
+                        "Photo"->listOf("Print" to "Instant print","" to "Frameless","Floating" to "Floating glass")
                         "Photo collage"->listOf("Filmstrip" to "Filmstrip","" to "Grid")
                         else->listOf("Sunday grid" to "Month","Week agenda" to "Week + agenda","Agenda switch" to "Tap to switch")
                     }
