@@ -14,6 +14,55 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class StudioNavigationTest {
+    @Test fun openWidgetManager(){
+        navigate("Library")
+        compose.onNodeWithTag("widget_manager").performScrollTo().performClick()
+        waitForTag("installed_widgets")
+        if(GlassWidget.ids(compose.activity).isEmpty())
+            compose.onNodeWithText("No home widgets yet",substring=true).assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+    }
+
+    // Opt in only on disposable emulators with appwidget grantbind for the test host.
+    @Test fun installedWidgetManagement(){
+        assumeTrue(InstrumentationRegistry.getArguments().getString("hostManager")=="true")
+        val c=compose.activity
+        val manager=android.appwidget.AppWidgetManager.getInstance(c)
+        val host=android.appwidget.AppWidgetHost(c,65021)
+        val store=Store(c)
+        val ids=List(2){host.allocateAppWidgetId()}
+        val (a,b)=ids
+        try{
+            ids.forEach{check(manager.bindAppWidgetIdIfAllowed(it,android.content.ComponentName(c,GlassWidget::class.java)))}
+            compose.waitForIdle()
+            store.bind(a,QuickStyles.apply(StudioLibrary.designs.first{it.title=="Time / mono"}.build(),"Invisible"))
+            store.bind(b,StudioLibrary.designs.first{it.title=="Month at a glance"}.build())
+            val first=store.widget(a)!!
+            val second=store.widget(b)!!
+            check(InstalledWidgets.link(c,a,setOf(b))==1)
+            val next=QuickStyles.apply(first,"Frost")
+            store.bind(a,next)
+            GlassWidget.render(c,a)
+            check(InstalledWidgets.afterEdit(c,a,first,next)==0)
+            check(store.widget(b)!!.glassStyle==next.glassStyle)
+            check(store.widget(b)!!.layers==second.layers)
+            check(InstalledWidgets.replace(c,a,store.widget(a)!!,second))
+            check(InstalledWidgets.peers(c,b).isEmpty())
+            val previous=InstalledWidgets.history(c,a).first().preset
+            check(previous.id==first.id)
+            check(InstalledWidgets.replace(c,a,store.widget(a)!!,previous))
+            check(store.widget(a)!!.id==first.id)
+            navigate("Library")
+            compose.onNodeWithTag("widget_manager").performScrollTo().performClick()
+            waitForTag("installed_$a")
+            compose.onAllNodesWithText("Health").onFirst().performScrollTo().performClick()
+            waitForTag("widget_health")
+        }finally{
+            host.deleteHost()
+            ids.forEach{store.remove(it);WidgetHealth.remove(c,it);StackEngine.clear(c,it)}
+        }
+    }
+
     @get:Rule val compose = createAndroidComposeRule<StudioHomeActivity>()
 
     @Before fun dismissWelcome() {
