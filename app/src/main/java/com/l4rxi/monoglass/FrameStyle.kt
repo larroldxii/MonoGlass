@@ -20,7 +20,7 @@ internal object FrameStyle {
         return spacing(p){it.copy(horizontal=gap,vertical=gap,edge=false,readable=true)}
     }
     fun corner(p:Preset,name:String)=p.copy(radius=corners.getValue(name),
-        finish=p.finish.copy(corners=emptyList(),pill=name=="Pill"))
+        finish=p.finish.copy(corners=emptyList(),adaptiveCorners=false,pill=name=="Pill"))
 
     // Only the resolved view sees negative margins. Bound the centered expansion by
     // the nearest visible edge so the same transform works for content and actions.

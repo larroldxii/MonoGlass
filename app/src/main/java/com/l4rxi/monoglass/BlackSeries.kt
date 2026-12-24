@@ -2,7 +2,7 @@ package com.l4rxi.monoglass
 
 internal object BlackSeries {
     fun finish(p:Preset,name:String):Preset {
-        val base=p.copy(glassStyle="Glass",opacity=100,borderWidth=1,border=0,
+        val base=p.copy(finish=p.finish.copy(depth=""),glassStyle="Glass",opacity=100,borderWidth=1,border=0,
             highlight=0,innerShade=0,frost=0,edgeGlow=0,glowColor="#FFFFFF",
             gradientStart="#000000",gradientEnd="#000000")
         return when(name){

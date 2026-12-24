@@ -207,7 +207,10 @@ object CanvasArt {
         val flipped=p.layers.filter{!it.hidden && (it.kind=="Album art" && it.spin && it.option=="Track details" || it.action==HomePanels.art && !it.spin)}
         p.layers.filterNot{it.hidden}.forEach{layer->
             if(flipped.any{PlaybackStyle.spindle(it,layer)})return@forEach
-            val l=p.layout.typography(layer)
+            val styled=p.layout.typography(layer)
+            val l=if(DepthStyles.needsShadow(p) && styled.shadow==0 &&
+                (styled.kind in LayoutStyle.textKinds || styled.kind in listOf("Clock","Date","World clock")))
+                styled.copy(shadow=4,shadowY=1) else styled
             val r=p.layout.box(l,w.toFloat(),h.toFloat())
             if(l.kind in listOf("Icon","App shortcut","Previous","Next","Play / pause","Settings shortcut") && p.layout.icons!=100){
                 val factor=p.layout.icons/100f
@@ -539,7 +542,12 @@ object CanvasArt {
         p.layers.filterNot{it.hidden}.forEach{l->
             val r=hitBounds(p,l,wp,hp,density);val clock=l.kind in listOf("Clock","Date","World clock");val analog=l.kind=="Analog clock"
             if(previewOnly && !clock && !analog)return@forEach
+            val shadow=clock && DepthStyles.needsShadow(p)
             val child=RemoteViews(ctx.packageName,when{
+                shadow && l.kind=="Clock" && l.option=="Matrix"->R.layout.shadow_clock_matrix
+                shadow && l.kind=="Clock" && l.option=="Segments"->R.layout.shadow_clock_segments
+                shadow && l.kind=="Clock" && l.weight==300->R.layout.shadow_light_clock
+                shadow->R.layout.shadow_custom_clock
                 l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
                 l.kind=="Clock" && l.option=="Segments"->R.layout.clock_segments
                 l.kind=="Clock" && l.weight==300->R.layout.light_clock
