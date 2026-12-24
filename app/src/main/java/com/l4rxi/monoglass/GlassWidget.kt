@@ -56,7 +56,15 @@ class GlassWidget: AppWidgetProvider() {
                     }
                 }catch(e:RuntimeException){StudioDiagnostics.record(c,"Responsive widget update failed; trying single layout",e)}
             }
-            m.updateAppWidget(id,layout())
+            try{
+                m.updateAppWidget(id,layout())
+            }catch(e:RuntimeException){
+                if(!p.kit.home.live)throw e
+                StudioDiagnostics.record(c,"Retrying widget without motion",e)
+                val still=p.copy(kit=p.kit.copy(home=p.kit.home.copy(live=false)))
+                val h=m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140)
+                m.updateAppWidget(id,StackEngine.wrap(c,id,page,views(c,id,still,null,if(page.total>1)h-36 else h,preview!=null)))
+            }
         }
         fun views(c:Context,id:Int,p:Preset,overrideW:Int?=null,overrideH:Int?=null,previewOnly:Boolean=false):RemoteViews {
             val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val density=c.resources.displayMetrics.density; val wdp=(overrideW?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200).takeIf{it>0}?:200).coerceIn(36,1200); val hdp=(overrideH?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140).takeIf{it>0}?:140).coerceIn(24,1200)

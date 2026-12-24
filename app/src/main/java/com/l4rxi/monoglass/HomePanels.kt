@@ -13,10 +13,11 @@ import org.json.JSONArray
 
 data class HomeOptions(
     val agenda:Boolean=false,val forecast:Boolean=false,val record:Boolean=false,
-    val wideStyle:String="",val landscape:Boolean=false,val threshold:Int=20,val hours:List<Int> = listOf(6,9,17,22)
+    val wideStyle:String="",val landscape:Boolean=false,val threshold:Int=20,val hours:List<Int> = listOf(6,9,17,22),
+    val live:Boolean=false,val stats:Boolean=false
 ){
     fun json()=JSONObject().put("agenda",agenda).put("forecast",forecast).put("record",record)
-        .put("wideStyle",wideStyle).put("landscape",landscape).put("threshold",threshold).put("hours",JSONArray(hours))
+        .put("wideStyle",wideStyle).put("landscape",landscape).put("threshold",threshold).put("hours",JSONArray(hours)).put("live",live).put("stats",stats)
     companion object{
         fun parse(o:JSONObject?):HomeOptions{
             if(o==null)return HomeOptions()
@@ -25,18 +26,22 @@ data class HomeOptions(
             return HomeOptions(o.optBoolean("agenda"),o.optBoolean("forecast"),o.optBoolean("record"),
                 o.optString("wideStyle").takeIf{it in QuickStyles.presets}.orEmpty(),
                 o.optBoolean("landscape"),o.optInt("threshold",20).coerceIn(5,50),
-                starts.takeIf{it.all{h->h in 0..23} && it.zipWithNext().all{(a,b)->a<b}}?:HomeOptions().hours)
+                starts.takeIf{it.all{h->h in 0..23} && it.zipWithNext().all{(a,b)->a<b}}?:HomeOptions().hours,
+                o.optBoolean("live"),o.optBoolean("stats"))
         }
     }
 }
 
 internal object HomePanels {
+    const val stats="Device statistics"
+    val readings=listOf("RAM used","Storage used","Battery temperature","Charging status")
     const val events="Clock agenda"
     const val weather="Forecast panel"
     const val art="Cover views"
     fun action(l:CanvasLayer):String?{
         if(l.hidden || l.rotation!=0 || l.locked)return null
         return when{
+            l.kind=="System info" && l.action=="None" && l.option in readings->stats
             l.kind=="Clock" && l.action=="None" && l.option !in listOf("Hours","Minutes")->events
             l.kind=="Weather" && l.option=="Temperature" && l.action in listOf("None","Refresh")->weather
             PlaybackStyle.eligible(l) && l.action=="None"->art
@@ -44,20 +49,22 @@ internal object HomePanels {
         }
     }
     fun enabled(p:Preset,kind:String):Boolean=when(kind){
+        stats->p.kit.home.stats
         events->p.kit.home.agenda
         weather->p.kit.home.forecast
         art->p.kit.home.record && !p.kit.flipCover
         else->false
     }
-    fun count(kind:String)=if(kind==events)2 else 3
+    fun count(kind:String)=when(kind){events->2;stats->readings.size;else->3}
     fun project(p:Preset,steps:Map<String,Int>):Preset{
-        if(!p.kit.home.run{agenda||forecast||record})return p
+        if(!p.kit.home.run{agenda||forecast||record||stats})return p
         return p.copy(layers=p.layers.map{l->
             val kind=action(l)?:return@map l
             if(!enabled(p,kind))return@map l
             val step=(steps[kind]?:0).coerceIn(0,count(kind)-1)
             val layer=l.copy(action=kind)
             when(kind){
+                stats->layer.copy(value="Metric",option=readings[(readings.indexOf(l.option)+step)%readings.size])
                 events->if(step==0)layer else layer.copy(kind="Agenda",option="Compact",size=14,font="Sans",bold=false)
                 weather->if(step==0)layer else layer.copy(option=if(step==1)"Hourly" else "Seven days",size=14)
                 else->when(step){
@@ -71,9 +78,9 @@ internal object HomePanels {
     private fun prefs(c:Context,id:Int)=c.getSharedPreferences("stack_"+id,Context.MODE_PRIVATE)
     private fun key(p:Preset,kind:String)="panel:"+p.id+":"+kind
     fun current(c:Context,id:Int,p:Preset):Map<String,Int>{
-        if(!p.kit.home.run{agenda||forecast||record})return emptyMap()
+        if(!p.kit.home.run{agenda||forecast||record||stats})return emptyMap()
         val sp=prefs(c,id)
-        return listOf(events,weather,art).associateWith{sp.getInt(key(p,it),0)}
+        return listOf(events,weather,art,stats).associateWith{sp.getInt(key(p,it),0)}
     }
     fun advance(c:Context,id:Int,p:Preset,kind:String):Boolean{
         if(!enabled(p,kind) || p.layers.none{action(it)==kind})return false
@@ -89,6 +96,11 @@ internal object HomePanels {
     val options=p.kit.home
     if(available.isEmpty())return
     fun update(next:HomeOptions)=change(p.copy(kit=p.kit.copy(home=next)))
+    if(HomePanels.stats in available){
+        FilterChip(options.stats,{update(options.copy(stats=!options.stats))},
+            {Text("Tap to cycle statistics")},modifier=Modifier.testTag("tap_stats"))
+        if(options.stats)Text("Tap a reading to rotate memory, storage, battery temperature and charging status together.",fontSize=12.sp)
+    }
     if(HomePanels.events in available){
         FilterChip(options.agenda,{update(options.copy(agenda=!options.agenda))},
             {Text("Tap clock for agenda")},modifier=Modifier.testTag("tap_agenda"))

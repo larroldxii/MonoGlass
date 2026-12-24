@@ -77,6 +77,7 @@ internal object DeviceChanges {
                             intent.getIntExtra(BatteryManager.EXTRA_SCALE,100).coerceAtLeast(1)
                         val previous=level
                         level=next
+                        if(previous>=0 && (next<=20)!=(previous<=20))LiveMotion.refresh(c)
                         if(previous!=next && previous>=0 && minOf(next,previous)<=50){
                             val store=Store(c)
                             GlassWidget.ids(c).forEach{id->
@@ -96,12 +97,13 @@ internal object DeviceChanges {
                             if(WidgetHealth.periodic(p) && !WidgetHealth.defer(c,id,p,now) && now-WidgetHealth.last(c,id) !in 0L..(if(savingPower(c))900000L else 120000L))
                                 runCatching{GlassWidget.render(c,id)}.onFailure{StudioDiagnostics.record(c,"Unlock refresh failed",it)}
                         }
-                    }else queue()
+                    }else {queue();LiveMotion.refresh(c)}
                 }
             }
             val filter=IntentFilter(BatteryManager.ACTION_CHARGING).apply{
                 addAction(BatteryManager.ACTION_DISCHARGING)
                 addAction(Intent.ACTION_BATTERY_CHANGED)
+                addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
                 addAction(Intent.ACTION_BATTERY_LOW)
                 addAction(Intent.ACTION_BATTERY_OKAY)
                 addAction(Intent.ACTION_USER_PRESENT)

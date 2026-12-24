@@ -25,6 +25,7 @@ import org.json.JSONObject
             saver=enabled
             prefs.edit().putBoolean("save",enabled).apply()
             Weather.schedule(c)
+            LiveMotion.refresh(c)
         })
     }
     Text("Slows playback updates and pauses automatic previews. Android Battery Saver also reduces motion automatically.",style=MaterialTheme.typography.bodySmall)
