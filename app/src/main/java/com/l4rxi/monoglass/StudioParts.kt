@@ -48,7 +48,13 @@ internal object StudioParts {
         val spacing=view.layout
         val sized=if(!landscape)view else view.copy(layout=spacing.copy(
             vertical=spacing.vertical.coerceAtMost(4),horizontal=spacing.horizontal.coerceAtMost(8)))
-        val resolved=FrameStyle.readable(sized,width,height)
+        // Preserve manual insets. Adaptive frames trade spare padding for readable labels.
+        val fitted=if(sized.layout.adaptive && !sized.layout.edge && width>0 && height>0)
+            sized.copy(layout=sized.layout.copy(
+                horizontal=minOf(sized.layout.horizontal,(width/30).coerceAtLeast(1)),
+                vertical=minOf(sized.layout.vertical,(height/23).coerceAtLeast(1))))
+        else sized
+        val resolved=FrameStyle.readable(fitted,width,height)
         // Recover up to 16% more height on shallow hosts. Transform the whole group
         // together, preserving alignment and leaving full-bleed artwork in place.
         if(spacing.edge || !spacing.adaptive || height>=200 || height<=0 || width<height*1.6f)return resolved

@@ -88,7 +88,12 @@ internal object MusicDeck {
     var styleKey by rememberSaveable(design.title){mutableStateOf(GalleryLook.original.joinToString(","))}
     val style=GalleryLook.decode(styleKey)?:GalleryLook.original
     var finish by rememberSaveable(design.title){mutableStateOf("")}
-    val styled=remember(base,styleKey){GalleryLook.apply(base,style)}
+    var tone by rememberSaveable(design.title){mutableStateOf("")}
+    var family by rememberSaveable(design.title){mutableStateOf("")}
+    var spacing by rememberSaveable(design.title){mutableStateOf("")}
+    val styled=remember(base,styleKey,tone,family,spacing){
+        adjustedPreview(GalleryLook.apply(base,style),tone,family,spacing)
+    }
     val p=remember(styled,finish){QuickStyles.apply(styled,finish)}
     var wide by rememberSaveable(design.title){mutableStateOf(if(base.wideAt>0)startWide else design.wide)}
     val size=if(wide)"Wide" else "Large"
@@ -112,7 +117,7 @@ internal object MusicDeck {
                     Options(listOf("Square","Wide"),if(wide)"Wide" else "Square"){wide=it=="Wide"}
                     FilterChip(samples,{samples=!samples},{Text(if(samples)"Sample content" else "Device content")})
                     val projected=remember(p,wide,samples,playback){
-                        StudioParts.forWidth(if(samples)p else SmartRules.effective(c,p),if(wide)440 else 280)
+                        StudioParts.forSize(if(samples)p else SmartRules.effective(c,p),if(wide)440 else 280,if(wide)200 else 280)
                     }
                     val image=remember(projected,ms,samples,playback){
                         CanvasArt.render(c,projected,640,if(wide)292 else 640,if(wide)1.45f else 2.25f,animationMs=if(motion)ms else 0L,sample=samples,playback=if(samples)null else playback)
@@ -121,6 +126,7 @@ internal object MusicDeck {
                         Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=520.dp).padding(10.dp),contentScale=ContentScale.Fit)
                     }
                 },controls={
+                    PreviewAdjustments(base,tone,family,spacing){t,f,s->tone=t;family=f;spacing=s}
                     FinishComparison(styled,wide,samples,finish){finish=it}
                     OutlinedButton(onClick={preview=true},modifier=Modifier.fillMaxWidth().testTag("try_template")){Text("Try on wallpaper")}
                     OutlinedButton(onClick={edit(p.copy(id=java.util.UUID.randomUUID().toString(),name=(p.name.take(32)+" copy")),size)},

@@ -28,7 +28,7 @@ internal data class GalleryQuery(val size:String="",val look:String="",val funct
             "Music"->WidgetHealth.media(p)
             "Weather"->"Weather" in kinds
             "Calendar"->kinds.any{it in listOf("Calendar","Agenda","Countdown")}
-            "Power"->"Battery" in kinds || p.layers.any{it.meter.contains("battery",true)}
+            "Power"->"Battery" in kinds || p.layers.any{!it.hidden && (it.meter.contains("battery",true) || it.option.contains("Battery",true))}
             "Interactive"->p.layers.any{!it.hidden && it.action!="None" && it.action!="Edit widget"}
             else->true
         }
@@ -56,6 +56,7 @@ internal data class GalleryQuery(val size:String="",val look:String="",val funct
 
 internal class GallerySession(context:Context){
     private val prefs=context.getSharedPreferences("gallery_groups",0)
+    val index=GalleryIndex.Cache()
     var live by mutableStateOf(false)
     var query by mutableStateOf(GalleryQuery())
     var selected by mutableStateOf("")
@@ -83,10 +84,9 @@ internal class GallerySession(context:Context){
     if(open){
         val appearance=LocalAppearance.current
         val choices=remember(appearance.style,appearance.contrast){
-            val all=StudioLibrary.designs.map{appearance.template(it.build())}
-            fun available(query:GalleryQuery)=all.any{query.accepts(false,it)}
-            listOf("OLED","Light","Textured","Reflective").filter{available(GalleryQuery(look=it))} to
-                listOf("Transparent","Translucent","Opaque").filter{available(GalleryQuery(opacity=it))}
+            val all=session.index.entries(appearance).values
+            GalleryIndex.looks.filter{tag->all.any{tag in it.tags}} to
+                GalleryIndex.backgrounds.filter{tag->all.any{tag in it.tags}}
         }
         @Composable fun line(label:String,items:List<String>,value:String,set:(String)->Unit){
             Row(Modifier.horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,
@@ -187,27 +187,32 @@ internal class GallerySession(context:Context){
 @Composable internal fun galleryMatches(galleryCategory:String,gallerySearch:String,preferences:StudioPreferences,
     recentTitles:List<String>,browse:GallerySession):List<StudioLibrary.Design>{
     val appearance=LocalAppearance.current
-    val filtering=browse.query!=GalleryQuery()
-    val templates=remember(filtering,appearance.style,appearance.contrast){
-        if(filtering)StudioLibrary.designs.associateWith{appearance.template(it.build())} else emptyMap()
-    }
+    val indexed=browse.query!=GalleryQuery() || gallerySearch.isNotBlank() || galleryCategory in GalleryIndex.groups
+    val templates=if(indexed)browse.index.entries(appearance) else emptyMap()
     return remember(galleryCategory,gallerySearch,preferences.favorites,preferences.favoriteOrder,recentTitles,
         browse.query,browse.selected,browse.groups,appearance.style,appearance.contrast){
         val catalog=if (galleryCategory=="Favorites") {
             val byTitle = StudioLibrary.designs.associateBy { it.title }
             preferences.favoriteOrder.filter{browse.selected=="" || it in browse.groups[browse.selected].orEmpty()}.mapNotNull { byTitle[it] }
-        } else if(galleryCategory=="Recent")recentTitles.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else if(galleryCategory=="All"){
+        } else if(galleryCategory=="Recent" || galleryCategory=="Recent favorites")recentTitles.filter{galleryCategory=="Recent" || it in preferences.favorites}.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else if(galleryCategory=="All"){
             val featured=listOf("Time / mono","Turntable","Weather station")
             StudioLibrary.designs.sortedBy{featured.indexOf(it.title).let{index->if(index<0)featured.size else index}}
         }else StudioLibrary.designs
-        catalog.filter{(galleryCategory=="Recent"||galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||(galleryCategory=="Classic" && it.title in Lumen.classics)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}.let{filtered->
-            if(browse.query==GalleryQuery())filtered else filtered.filter{browse.query.accepts(it.wide,templates.getValue(it))}
+        val terms=GalleryIndex.normalize(gallerySearch).split(Regex("""\s+"""))
+        catalog.filter{design->
+            val inCategory=when(galleryCategory){
+                "All","Favorites","Recent","Recent favorites"->true
+                "Classic"->design.title in Lumen.classics
+                in GalleryIndex.groups->galleryCategory in templates.getValue(design).tags
+                else->design.category==galleryCategory
+            }
+            inCategory && (!indexed || templates.getValue(design).matches(terms,browse.query))
         }
     }
 }
 
 @Composable internal fun GalleryCategories(galleryCategory:String,pick:(String)->Unit){
-    val categories=(listOf("All","Signature","Favorites","Live","Lumen","Classic","Clock","Hi-Fi","Recent","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()
+    val categories=(listOf("All","Signature","Favorites","Recent","Recent favorites","Live","Lumen","Classic")+GalleryIndex.groups+listOf("Clock","Hi-Fi","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         CategoryJump(categories,galleryCategory){pick(it)}
         key(galleryCategory){

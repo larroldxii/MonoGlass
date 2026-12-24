@@ -344,7 +344,7 @@ open class MainActivity:ComponentActivity(){
                 val pages=((matches.size+limit-1)/limit).coerceAtLeast(1)
                 val currentPage=catalogPage.coerceIn(0,pages-1)
                 val cards=matches.drop(currentPage*limit).take(limit)
-                StudioThumbnails.warmNext(this@MainActivity,matches.drop((currentPage+1)*limit).take(3),galleryFormat)
+                if(page=="Gallery" && !browse.live)StudioThumbnails.warmNext(this@MainActivity,matches.drop((currentPage+1)*limit).take(3),galleryFormat)
                 val stage=cards.find{it.title==selectedTemplate}?:cards.firstOrNull()
                 Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)){
                 StudioPageColumn(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll)){
@@ -371,7 +371,7 @@ open class MainActivity:ComponentActivity(){
                         }
                     }
                     GalleryRefine(browse,filtersVisible,matches.size){filtersVisible=false;scope.launch{scroll.scrollTo(0)}}
-                    if(searchVisible)OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    if(searchVisible)OutlinedTextField(gallerySearch,{gallerySearch=it},label={Text("Search templates")},placeholder={Text("Try wide music or 2×2 clock")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("template_search"))
                     val latestDraft = if(browse.query==GalleryQuery())drafts.firstOrNull()?.preset else null
                     latestDraft?.let { preset ->
                         OutlinedButton(onClick = { openDesign(preset) }, modifier = Modifier.fillMaxWidth()) {
@@ -390,7 +390,7 @@ open class MainActivity:ComponentActivity(){
                         recentTitles=emptyList()
                         recentPrefs.edit().remove("titles").apply()
                     }){Text("Clear recent templates")}
-                    if(matches.isEmpty()) Text(if(galleryCategory=="Recent" && recentTitles.isEmpty())"Templates you open for editing appear here." else if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the heart on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
+                    if(matches.isEmpty()) Text(if(galleryCategory=="Recent favorites" && recentTitles.none{it in preferences.favorites})"Star a template and open it for editing to see it here." else if(galleryCategory=="Recent" && recentTitles.isEmpty())"Templates you open for editing appear here." else if(galleryCategory=="Favorites"&&preferences.favorites.isEmpty()) "Tap the heart on a template to save it here." else "No matching templates.",color=MaterialTheme.colorScheme.secondary)
                     if(galleryCategory in PremiumGallery.collections)OutlinedButton(onClick={bundle=galleryCategory},
                         modifier=Modifier.fillMaxWidth().testTag("open_bundle")){Text("Preview set or build a stack · 6 designs")}
                     if(galleryCategory in PremiumGallery.collections)TextButton(onClick={saveSet(StudioBundle.build(galleryCategory,false))}){Text("Save matching set")}
