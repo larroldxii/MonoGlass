@@ -32,7 +32,7 @@ object QuickStyles {
     private fun surface(p:Preset,style:String):Preset{
         val base=p.copy(glassStyle=style,opacity=100,border=0,borderWidth=0,
             highlight=0,frost=0,innerShade=0,edgeGlow=0,gradientAngle=225,glowColor="#FFFFFF",
-            finish=p.finish.copy(material="Plain",texture=48,relief="Flat",bevel=40,intensity=100))
+            finish=p.finish.copy(depth="",material="Plain",texture=48,relief="Flat",bevel=40,intensity=100))
         return when(style){
             "Crystal"->base.copy(opacity=24,border=65,borderWidth=1,highlight=54,edgeGlow=13)
             "Frost"->base.copy(opacity=87,border=48,borderWidth=1,highlight=34,frost=56)
@@ -49,10 +49,11 @@ object QuickStyles {
         frost=original.frost,innerShade=original.innerShade,edgeGlow=original.edgeGlow,glowColor=original.glowColor,
         gradientAngle=original.gradientAngle,finish=p.finish.copy(material=original.finish.material,
             texture=original.finish.texture,relief=original.finish.relief,bevel=original.finish.bevel,
+            depth=original.finish.depth,adaptiveCorners=original.finish.adaptiveCorners,
             intensity=original.finish.intensity,contrast=original.finish.contrast,pill=original.finish.pill,corners=original.finish.corners))
     fun apply(p:Preset,style:String):Preset=when(style){
         in presets->surface(p,style)
-        in classic->classicLook(p.copy(finish=p.finish.copy(intensity=100,
+        in classic->classicLook(p.copy(finish=p.finish.copy(depth="",intensity=100,
             material=if(p.glassStyle=="Silver")"Plain" else p.finish.material)),style)
         else->p
     }
@@ -160,7 +161,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                     Text("Style studio")
                 }
                 SurfacePicker(p){changed(it)}
-                QuickSlider("Corner radius",p.radius,0..40){changed(current.copy(radius=it,finish=current.finish.copy(pill=false)))}
+                QuickSlider("Corner radius",p.radius,0..40){changed(current.copy(radius=it,finish=current.finish.copy(adaptiveCorners=false,pill=false)))}
                 FinishTuning(p){changed(it)}
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(randomLook(current));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
                 OutlinedButton(onClick={WallpaperPreviewActivity.show(context,image)},modifier=Modifier.fillMaxWidth().testTag("wallpaper_preview")){Text("Preview on wallpaper")}

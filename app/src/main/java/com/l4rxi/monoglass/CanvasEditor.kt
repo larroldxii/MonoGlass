@@ -794,7 +794,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         EditorGroup("Surface controls"){
             GlassControls(p){changed(it)}
             LayerSlider("Background opacity",p.opacity,0..100,true,{changed(current.copy(opacity=it))},{})
-            LayerSlider("Rounded corners",p.radius,0..40,true,{changed(current.copy(radius=it,finish=current.finish.copy(pill=false)))},{})
+            LayerSlider("Rounded corners",p.radius,0..40,true,{changed(current.copy(radius=it,finish=current.finish.copy(adaptiveCorners=false,pill=false)))},{})
         }
         TextButton(onClick={effectsMore=!effectsMore}){Text(if(effectsMore)"Hide advanced background options" else "More background options")}
         if(effectsMore){Text("Custom canvas size · preview ratio",fontWeight=FontWeight.Medium)
