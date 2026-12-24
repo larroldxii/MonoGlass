@@ -197,7 +197,7 @@ internal class GallerySession(context:Context){
             val byTitle = StudioLibrary.designs.associateBy { it.title }
             preferences.favoriteOrder.filter{browse.selected=="" || it in browse.groups[browse.selected].orEmpty()}.mapNotNull { byTitle[it] }
         } else if(galleryCategory=="Recent")recentTitles.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else if(galleryCategory=="All"){
-            val featured=listOf("Time / mono","Turntable","Weather station")+Lumen.designs.map{it.title}
+            val featured=listOf("Time / mono","Turntable","Weather station")
             StudioLibrary.designs.sortedBy{featured.indexOf(it.title).let{index->if(index<0)featured.size else index}}
         }else StudioLibrary.designs
         catalog.filter{(galleryCategory=="Recent"||galleryCategory=="All"||(galleryCategory=="Favorites"&&it.title in preferences.favorites)||(galleryCategory=="Classic" && it.title in Lumen.classics)||it.category==galleryCategory)&&(it.title+" "+it.description+" "+it.category).contains(gallerySearch.trim(),true)}.let{filtered->
