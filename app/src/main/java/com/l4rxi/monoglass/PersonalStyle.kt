@@ -1,5 +1,8 @@
 package com.l4rxi.monoglass
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+
 import android.graphics.RectF
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -16,10 +19,11 @@ import kotlin.math.roundToInt
 
 data class LayoutStyle(val alpha:Int=100,val icons:Int=100,val horizontal:Int=0,val vertical:Int=0,
     val weight:Int=0,val tracking:Int=-6,val fit:Boolean=false,val adaptive:Boolean=false,
-    val edge:Boolean=false,val readable:Boolean=false){
+    val edge:Boolean=false,val readable:Boolean=false,
+    val heading:String="",val caption:String=""){
     fun json()=JSONObject().put("alpha",alpha).put("icons",icons).put("horizontal",horizontal)
         .put("vertical",vertical).put("weight",weight).put("tracking",tracking).put("fit",fit).put("adaptive",adaptive)
-        .put("edge",edge).put("readable",readable)
+        .put("edge",edge).put("readable",readable).put("heading",heading).put("caption",caption)
     fun box(l:CanvasLayer,w:Float,h:Float):RectF{
         val x=w*horizontal/100f
         val y=h*vertical/100f
@@ -28,16 +32,19 @@ data class LayoutStyle(val alpha:Int=100,val icons:Int=100,val horizontal:Int=0,
         return RectF(x+l.x*cw,y+l.y*ch,x+(l.x+l.width)*cw,y+(l.y+l.height)*ch)
     }
     fun typography(l:CanvasLayer):CanvasLayer{
-        if(weight==0 && tracking== -6)return l
         if(l.kind !in textKinds)return l
-        return l.copy(weight=if(weight==0)l.weight else weight,tracking=if(tracking== -6)l.tracking else tracking)
+        val family=if(l.kind=="Track title" || (l.kind!="Artist" && l.size>=20))heading else caption
+        if(weight==0 && tracking== -6 && family.isEmpty())return l
+        return l.copy(font=family.ifEmpty{l.font},fontFile=if(family.isEmpty())l.fontFile else "",weight=if(weight==0)l.weight else weight,tracking=if(tracking== -6)l.tracking else tracking)
     }
     companion object{
+        val families=listOf("Sans","Serif","Mono","Condensed")
         val textKinds=setOf("Text","Button","Battery","Weather","Track title","Artist","System info","Network","Screen time","Countdown","Settings shortcut")
         fun parse(j:JSONObject?)=if(j==null)LayoutStyle() else LayoutStyle(
             j.optInt("alpha",100).coerceIn(0,100),j.optInt("icons",100).coerceIn(40,100),
             j.optInt("horizontal").coerceIn(0,20),j.optInt("vertical").coerceIn(0,20),
-            j.optInt("weight").takeIf{it in 100..900}?:0,j.optInt("tracking",-6).coerceIn(-6,30),j.optBoolean("fit"),j.optBoolean("adaptive"),j.optBoolean("edge"),j.optBoolean("readable"))
+            j.optInt("weight").takeIf{it in 100..900}?:0,j.optInt("tracking",-6).coerceIn(-6,30),j.optBoolean("fit"),j.optBoolean("adaptive"),j.optBoolean("edge"),j.optBoolean("readable"),
+            j.optString("heading").takeIf{it in families}.orEmpty(),j.optString("caption").takeIf{it in families}.orEmpty())
     }
 }
 
@@ -199,18 +206,27 @@ internal fun hitBounds(p:Preset,l:CanvasLayer,w:Float,h:Float,density:Float):Rec
         message="Saved "+key
     }){Text("Save personal style")}
     if(key in names)Text("Choose another name.")
-    names.forEach{k->
+    val stars=remember{c.getSharedPreferences("style_favorites",0)}
+    var favorites by remember{mutableStateOf(stars.getStringSet("names",emptySet()).orEmpty().toSet())}
+    if(names.isNotEmpty())Text("Star a style to keep it at the top.",style=MaterialTheme.typography.bodySmall)
+    names.sortedByDescending{it in favorites}.forEach{k->
         Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
             val sample=remember(k,prefs.getString(k,null)){runCatching{
                 val style=PersonalStyle.apply(prefs.getString(k,"").orEmpty(),Preset())
                 GlassArt.background(112,72,1f,style).asImageBitmap()
             }.getOrNull()}
+            IconToggleButton(k in favorites,{checked->
+                favorites=if(checked)favorites+k else favorites-k
+                stars.edit().putStringSet("names",favorites).apply()
+            },Modifier.semantics{contentDescription="Favorite $k"}){
+                Text(if(k in favorites)"★" else "☆",style=MaterialTheme.typography.titleLarge)
+            }
             if(sample!=null)Image(sample,null,Modifier.size(56.dp,36.dp).background(androidx.compose.ui.graphics.Color.Gray))
             TextButton(onClick={
                 val next=runCatching{PersonalStyle.apply(prefs.getString(k,"").orEmpty(),live)}.getOrNull()
                 if(next!=null){edit(next);message="Applied "+k}else message="Unable to load "+k
             },modifier=Modifier.weight(1f)){Text("Apply · "+k)}
-            TextButton(onClick={prefs.edit().remove(k).apply();Vault.changed(c);names=prefs.all.keys.sorted();message="Removed "+k}){Text("Remove")}
+            TextButton(onClick={favorites=favorites-k;stars.edit().putStringSet("names",favorites).apply();prefs.edit().remove(k).apply();Vault.changed(c);names=prefs.all.keys.sorted();message="Removed "+k}){Text("Remove")}
         }
     }
     val saved=remember(p.id){Store(c).presets().filter{it.id!=p.id}}

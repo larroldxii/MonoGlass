@@ -25,10 +25,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-internal fun wallpaperGray(c:Context):Int {
-    if(android.os.Build.VERSION.SDK_INT<27)return 36
+internal fun wallpaperGray(c:Context):Int=wallpaperTone(c)?:36
+internal fun wallpaperTone(c:Context):Int? {
+    if(android.os.Build.VERSION.SDK_INT<27)return null
     val color=runCatching{WallpaperManager.getInstance(c)
-        .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor}.getOrNull()?:return 36
+        .getWallpaperColors(WallpaperManager.FLAG_SYSTEM)?.primaryColor}.getOrNull()?:return null
     return ((color.red()*.30f+color.green()*.59f+color.blue()*.11f)*255).roundToInt().coerceIn(0,255)
 }
 

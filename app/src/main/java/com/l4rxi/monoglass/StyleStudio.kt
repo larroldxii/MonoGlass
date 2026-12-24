@@ -32,7 +32,7 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
 @Composable internal fun StyleStudio(source:Preset,size:String,close:()->Unit,accept:(Preset)->Unit){
     val context=LocalContext.current
     val saver=androidx.compose.runtime.saveable.Saver<Preset,String>(
-        save={PersonalStyle.encode(it)},restore={PersonalStyle.apply(it,source)})
+        save={it.json().toString()},restore={Preset.parse(org.json.JSONObject(it))})
     var look by rememberSaveable(source.id,stateSaver=saver){mutableStateOf(source)}
     var before by rememberSaveable{mutableStateOf(false)}
     var tab by rememberSaveable{mutableStateOf("Glass")}
@@ -43,7 +43,13 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
         before=false
         notice=""
     }
-    val frame=liveCanvasImage((if(before)source else look).copy(smart=SmartRule()),size)
+    var compare by rememberSaveable{mutableStateOf(false)}
+    var screen by rememberSaveable{mutableStateOf(if(size=="Wide")"Unfolded" else "Cover")}
+    var selected by rememberSaveable{mutableStateOf(listOf<String>())}
+    val wide=look.wideAt>0 && screen=="Unfolded"
+    val mode=if(look.wideAt==0)size else if(wide)"Wide" else "Medium"
+    val shown=(if(before)source else look).copy(smart=SmartRule())
+    val frame=liveCanvasImage(shown,mode)
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(Modifier.fillMaxSize()){
             Column(Modifier.systemBarsPadding().imePadding().padding(horizontal=14.dp)){
@@ -59,27 +65,32 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
                     val preview:@Composable ()->Unit={
                         Column(horizontalAlignment=Alignment.CenterHorizontally){
                             PreviewScene(Modifier.fillMaxWidth().height(previewHeight)){
-                                Image(frame.asImageBitmap(),if(before)"Before styling" else "After styling",
+                                if(compare)CompareFrame(source,mode,frame)
+                                else Image(frame.asImageBitmap(),if(before)"Before styling" else "After styling",
                                     Modifier.fillMaxSize().padding(10.dp))
+                                if(tab=="Align" && !compare && !before)GuideOverlay(look,mode,selected)
                             }
                             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                FilterChip(before,{before=true},{Text("Before")},Modifier.testTag("look_before"))
-                                FilterChip(!before,{before=false},{Text("After")},Modifier.testTag("look_after"))
+                                FilterChip(before,{before=true;compare=false},{Text("Before")},Modifier.testTag("look_before"))
+                                FilterChip(!before && !compare,{before=false;compare=false},{Text("After")},Modifier.testTag("look_after"))
+                                FilterChip(compare,{before=false;compare=!compare},{Text("Compare")},Modifier.testTag("compare_looks"))
                                 TextButton(onClick={WallpaperPreviewActivity.show(context,frame)}){Text("Wallpaper")}
                             }
                         }
                     }
                     val controls:@Composable ()->Unit={
                         Column(Modifier.fillMaxSize()){
-                            Row(Modifier.fillMaxWidth()){
-                                listOf("Glass","Layout","Variations","Saved").forEach{label->
+                            listOf("Glass","Layout","Variations","Saved","Type","Align","Screens").chunked(4).forEach{labels->
+                              Row(Modifier.fillMaxWidth()){
+                                labels.forEach{label->
                                     Tab(tab==label,{tab=label},Modifier.weight(1f).testTag("studio_"+label),
                                         content={
-                                            Text(if(label=="Variations")"Looks" else label,Modifier.padding(vertical=12.dp),maxLines=1)
+                                            Text(if(label=="Variations")"Looks" else label,Modifier.padding(vertical=9.dp),maxLines=1)
                                             HorizontalDivider(thickness=2.dp,color=if(tab==label)
                                                 MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant)
                                         })
                                 }
+                              }
                             }
                             key(tab){
                                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -89,15 +100,14 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
                                         TextButton(onClick={change(randomLook(look))},modifier=Modifier.testTag("random_look")){Text("Randomize")}
                                         TextButton(onClick={look=source;before=false;notice=""}){Text("Reset")}
                                     }
+                                    if(tab in listOf("Type","Align","Screens") && look.wideAt>0){
+                                        Options(listOf("Cover","Unfolded"),screen){screen=it;selected=emptyList()}
+                                    }
                                     when(tab){
-                                        "Glass"->{
-                                            val base=if(look.glassStyle=="Clear")look.copy(glassStyle="Glass") else look
-                                            QuickSlider("Opacity",if(look.glassStyle=="Clear")0 else look.opacity,0..100){change(base.copy(opacity=it))}
-                                            QuickSlider("Reflection",look.highlight,0..100){change(base.copy(highlight=it))}
-                                            QuickSlider("Frost grain",look.frost,0..100){change(base.copy(frost=it))}
-                                            QuickSlider("Inner shadow",look.innerShade,0..100){change(base.copy(innerShade=it))}
-                                            Text("Frost adds texture. Use Wallpaper to check the current preview against your home screen.",style=MaterialTheme.typography.bodySmall)
-                                        }
+                                        "Glass"->SurfaceTuning(look,source,::change)
+                                        "Type"->TypeTuning(look,source,wide,::change)
+                                        "Align"->AlignmentTuning(look,wide,selected,{selected=it;before=false;compare=false},::change)
+                                        "Screens"->ScreenTuning(look,source,wide){selected=emptyList();change(it)}
                                         "Layout"->FrameControls(look,::change)
                                         "Variations"->LookVariations(look,size,::change)
                                         else->SavedLooks(look,::change)
