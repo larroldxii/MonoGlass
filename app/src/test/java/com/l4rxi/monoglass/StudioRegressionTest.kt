@@ -5,6 +5,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun linkedFinishPreservesDesignAndCopyIsIndependent(){
+        val month=StudioLibrary.designs.first{it.title=="Month at a glance"}.build()
+        val source=QuickStyles.apply(Preset(),"Frost")
+        val changed=InstalledWidgets.styled(source,month)
+        assertEquals(source.glassStyle,changed.glassStyle)
+        assertEquals(month.layers,changed.layers)
+        assertEquals(month.layout,changed.layout)
+        assertEquals(month.id,changed.id)
+        assertTrue(InstalledWidgets.recommendation(month).startsWith("4 × 4"))
+        val copy=InstalledWidgets.duplicate(month)
+        assertNotEquals(month.id,copy.id)
+        assertEquals(month,copy.copy(id=month.id,name=month.name))
+    }
+
     @Test fun combinedGalleryFiltersRespectContentAndFinish(){
         val weather=StudioLibrary.designs.first{it.title=="Weather station"}.build()
         val query=GalleryQuery("Wide","Light","Weather","Translucent")

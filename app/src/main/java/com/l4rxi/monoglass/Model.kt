@@ -187,7 +187,7 @@ class Store(private val ctx: Context) {
         return snapshot
     }
     fun clearPending(){prefs.edit().remove("pinToken").remove("pendingPin").remove("pendingTime").remove("pendingExisting").apply()}
-    fun remove(id: Int) { prefs.edit().remove("widget:$id").apply() }
+    fun remove(id: Int) { prefs.edit().remove("widget:$id").remove("layouts:$id").remove("link:$id").apply() }
     fun copyPhoto(uri: Uri): String {
         val image = if(android.os.Build.VERSION.SDK_INT>=28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver,uri)) { decoder, info, _ -> val scale=minOf(1f,1000f/maxOf(info.size.width,info.size.height)); decoder.setTargetSize((info.size.width*scale).toInt().coerceAtLeast(1),(info.size.height*scale).toInt().coerceAtLeast(1)); decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE } else {
             val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}; ctx.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,opts)}; var sample=1; while(maxOf(opts.outWidth,opts.outHeight)/sample>1200) sample*=2; ctx.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply{inSampleSize=sample})} ?: error("Cannot decode image")

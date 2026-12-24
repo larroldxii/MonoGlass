@@ -108,6 +108,7 @@ internal object MusicDeck {
                     Text(design.category.uppercase(),color=MaterialTheme.colorScheme.primary,letterSpacing=2.sp)
                     Text(design.title,style=MaterialTheme.typography.headlineLarge,modifier=Modifier.testTag("template_detail"))
                     Text(design.description)
+                    Text("Suggested size · "+InstalledWidgets.recommendation(p),style=MaterialTheme.typography.bodySmall)
                     Options(listOf("Square","Wide"),if(wide)"Wide" else "Square"){wide=it=="Wide"}
                     FilterChip(samples,{samples=!samples},{Text(if(samples)"Sample content" else "Device content")})
                     val projected=remember(p,wide,samples,playback){

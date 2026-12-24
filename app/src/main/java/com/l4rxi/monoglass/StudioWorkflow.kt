@@ -167,6 +167,7 @@ internal fun updateCopy(design: Preset, installed: Preset): Preset {
                 store.bind(id,next)
                 try {
                     GlassWidget.render(context,id)
+                    InstalledWidgets.afterEdit(context,id,previous,next)
                     updated++
                 } catch (error: Exception) {
                     store.bind(id,previous)

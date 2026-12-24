@@ -130,7 +130,7 @@ internal object WidgetHealth {
 private fun stamp(time:Long)=if(time<=0L)"None yet" else
     DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(time))
 
-@Composable internal fun WidgetHealthDialog(close:()->Unit){
+@Composable internal fun WidgetHealthDialog(only:Int?=null,close:()->Unit){
     val c=LocalContext.current
     val foreground=foregroundPreview()
     var now by remember{mutableLongStateOf(System.currentTimeMillis())}
@@ -139,7 +139,7 @@ private fun stamp(time:Long)=if(time<=0L)"None yet" else
         if(foreground)while(true){now=System.currentTimeMillis();delay(3000)}
     }
     val store=remember(c){Store(c)}
-    val ids=remember(now){GlassWidget.ids(c)}
+    val ids=remember(now,only){GlassWidget.ids(c).filter{only==null || it==only}}
     fun launch(intent:Intent){
         runCatching{c.startActivity(intent)}.onFailure{message="Could not open this setting on your phone."}
     }
