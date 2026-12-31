@@ -65,6 +65,8 @@ internal object GalleryFinish {
     }
 
     fun apply(source:Preset,category:String):Preset {
+        // Nocturne layouts are composed as finished sheets with their own type scale.
+        if(category==Nocturne.group)return BlackStyle.display(source)
         val base=surface(responsive(source),category)
         val p=base.copy(layout=base.layout.copy(adaptive=true,readable=true),wideLayout=base.wideLayout?.copy(adaptive=true,readable=true))
         val margin=when(category){

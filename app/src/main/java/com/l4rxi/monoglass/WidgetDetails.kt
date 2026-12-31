@@ -10,6 +10,8 @@ internal object WidgetDetails {
     fun datePattern(option:String)=when(option){
         "Weekday"->"EEEE"
         "Month day"->"MMM d"
+        "Day"->"d"
+        "Month"->"MMMM"
         else->"EEE, MMM d"
     }
 

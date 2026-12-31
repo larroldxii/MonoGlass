@@ -9,7 +9,9 @@ Use the filter button beside Search to change gallery density or preview cover a
 
 Settings lets you choose a preview wallpaper, default gallery style, adaptive contrast for new templates and a preferred Fold display. Original keeps each template’s finish. Preview scenes stay inside the app. Your saved designs and installed widgets keep their existing settings.
 
-The quick editor groups the eight surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
+Choose Nocturne in the gallery for eight widgets on deep black glass, each with separate square and wide layouts. Nocturne is also a surface preset, so you can apply it to any design.
+
+The quick editor groups the nine surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
 
 ## Editor
 Templates for clocks, photos, battery, weather, music, app lists and grids. Custom canvas with up to 24 movable/resizable layers, undo/redo, zoom, pan, snapping, alignment, grouping, independent properties and local font/icon imports. Save, duplicate, import/export and manage installed widgets. If direct adding fails, long-press your launcher home screen, choose Widgets → MonoGlass and select a saved preset.

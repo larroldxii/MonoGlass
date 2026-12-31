@@ -17,28 +17,29 @@ internal object PremiumGallery {
                 weight=when(group){"Minimal"->300;"Stealth"->600;else->400})
             layers+=edit(layer).fitted()
         }
-        fun label(side:Int,t:String,y:Int=9)=put(side,"Text",5,y,90,20,12,value=t){
-            it.copy(tracking=8,color="#BDBDBD",weight=500)
+        fun label(side:Int,t:String,y:Int=9)=put(side,"Text",5,y,90,20,14,value=t){
+            // Keep a heading close to its reading when the panel has its full height.
+            it.copy(tracking=8,color="#BDBDBD",weight=500,wideBox=it.wideBox?.let{b->if(y<=17)b.copy(y=.17f) else b})
         }
         fun time(face:String="",side:Int=0)=put(side,"Clock",4,12,92,76,64,face)
-        fun date(side:Int,y:Int=10)=put(side,"Date",4,y,92,26,16)
+        fun date(side:Int,y:Int=10)=put(side,"Date",4,y,92,26,21)
         fun dial(side:Int,source:String)=put(side,"Ring",4,5,92,90,19,source,"Dial"){it.copy(stroke=4)}
-        fun power(side:Int,y:Int=30)=put(side,"Battery",6,y,88,38,30)
+        fun power(side:Int,y:Int=30)=put(side,"Battery",6,y,88,38,44)
         fun meter(side:Int,source:String,y:Int=75)=put(side,"Progress",9,y,82,13){
             it.copy(meter=source,progressStyle=if(group=="Minimal")"Rounded" else "Segments",stroke=if(group=="Minimal")2 else 5)
         }
-        fun stat(side:Int,field:String,y:Int=34)=put(side,"System info",4,y,92,32,18,field)
+        fun stat(side:Int,field:String,y:Int=34)=put(side,"System info",4,y,92,32,20,field)
         fun transport(side:Int,y:Int=50){
             listOf("Previous","Play / pause","Next").forEachIndexed{i,k->put(side,k,5+i*30,y,30,42,22,"Transport")}
         }
         fun art(disc:Boolean=false)=put(0,"Album art",6,6,88,88){
             it.copy(radius=13,mask=if(disc)"Circle" else "Rounded",spin=disc)
         }
-        fun title(side:Int,y:Int=7)=put(side,"Track title",5,y,90,23,18){it.copy(weight=600)}
-        fun artist(side:Int,y:Int=30)=put(side,"Artist",6,y,88,18,13,"Record"){it.copy(color="#BCBCBC")}
-        fun countdown(side:Int)=put(side,"Countdown",5,33,90,50,28)
-        fun tasks(side:Int)=put(side,"Checklist",5,5,90,90,16,value="[ ] Plan\n[ ] Make\n[ ] Review")
-        fun weather(side:Int,field:String)=put(side,"Weather",5,33,90,49,29,field)
+        fun title(side:Int,y:Int=7)=put(side,"Track title",5,y,90,23,22){it.copy(weight=600)}
+        fun artist(side:Int,y:Int=30)=put(side,"Artist",6,y,88,18,15,"Record"){it.copy(color="#BCBCBC")}
+        fun countdown(side:Int)=put(side,"Countdown",5,33,90,50,38)
+        fun tasks(side:Int)=put(side,"Checklist",5,5,90,90,18,value="[ ] Plan\n[ ] Make\n[ ] Review")
+        fun weather(side:Int,field:String)=put(side,"Weather",5,33,90,49,40,field)
     }
     private fun card(group:String,name:String,info:String,split:Int=50,build:Panel.()->Unit)=
         StudioLibrary.Design(name,info,group,true){
@@ -102,9 +103,9 @@ internal object PremiumGallery {
     private fun Panel.analog(i:Int)=put(i,"Analog clock",5,5,90,90)
     private fun Panel.agenda(i:Int)=put(i,"Agenda",5,5,90,90,14)
     private fun Panel.routine(i:Int,items:String="[ ] Water\n[ ] Walk\n[ ] Read") =
-        put(i,"Checklist",5,5,90,90,16,"Daily habit",items)
+        put(i,"Checklist",5,5,90,90,18,"Daily habit",items)
     private fun Panel.spectrum(i:Int,style:String="")=put(i,"Music bars",6,12,88,76,opt=style)
-    private fun Panel.charge(i:Int)=put(i,"Battery",7,10,86,80,28,"Charging bar")
+    private fun Panel.charge(i:Int)=put(i,"Battery",7,10,86,80,42,"Charging bar")
     private fun Panel.capsule(i:Int) {
         put(i,"Weather",5,8,90,84,19,"Live capsule"){it.copy(action="Toggle details",showWhen="Collapsed")}
         put(i,"Clock",5,5,90,58,38,"Matrix"){it.copy(action="Toggle details",showWhen="Expanded")}

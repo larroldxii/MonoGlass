@@ -212,7 +212,7 @@ internal class GallerySession(context:Context){
 }
 
 @Composable internal fun GalleryCategories(galleryCategory:String,pick:(String)->Unit){
-    val categories=(listOf("All","Signature","Favorites","Recent","Recent favorites","Live","Lumen","Classic")+GalleryIndex.groups+listOf("Clock","Hi-Fi","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()
+    val categories=(listOf("All",Nocturne.group,"Signature","Favorites","Recent","Recent favorites","Live","Lumen","Classic")+GalleryIndex.groups+listOf("Clock","Hi-Fi","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         CategoryJump(categories,galleryCategory){pick(it)}
         key(galleryCategory){

@@ -199,7 +199,10 @@ object GlassArt {
     fun background(w:Int,h:Int,density:Float,p:Preset): Bitmap {
         val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888); val c=Canvas(b); val paint=Paint(Paint.ANTI_ALIAS_FLAG); val r=p.radius*density; val a=if(p.glassStyle=="Clear")0 else p.opacity*255/100
         val rect=RectF(1f,1f,w-1f,h-1f)
-        if(p.glassStyle=="Gradient"){
+        val nocturne=p.glassStyle==NocturneArt.surface
+        if(nocturne){
+            NocturneArt.panel(c,rect,r,density,p)
+        }else if(p.glassStyle=="Gradient"){
             val angle=Math.toRadians(p.gradientAngle.toDouble());val dx=kotlin.math.cos(angle).toFloat()*w/2;val dy=kotlin.math.sin(angle).toFloat()*h/2
             fun tint(opacity:Int)=(a*opacity/100) shl 24
             paint.shader=LinearGradient(w/2f-dx,h/2f-dy,w/2f+dx,h/2f+dy,intArrayOf(tint(p.finish.start),tint(p.finish.end)),null,Shader.TileMode.CLAMP)
@@ -217,10 +220,12 @@ object GlassArt {
             }
             paint.color=Color.argb(a,gray,gray,gray)
         }
-        c.drawPath(p.finish.outline(rect,r,density),paint)
+        if(!nocturne)c.drawPath(p.finish.outline(rect,r,density),paint)
         paint.shader=null
-        GlassEffects.decorate(c,rect,r,density,p)
-        paint.style=Paint.Style.STROKE; paint.strokeWidth=(density*p.borderWidth).coerceAtLeast(1f); paint.color=Color.argb(p.border*255/100,255,255,255); if(p.borderWidth>0)c.drawPath(p.finish.outline(rect,r,density),paint)
+        // Nocturne brings its own light. Texture, frost, shade and glow controls still apply.
+        GlassEffects.decorate(c,rect,r,density,if(nocturne)p.copy(highlight=0) else p)
+        if(nocturne)NocturneArt.rim(c,rect,r,density,p)
+        paint.style=Paint.Style.STROKE; paint.strokeWidth=(density*p.borderWidth).coerceAtLeast(1f); paint.color=Color.argb(p.border*255/100,255,255,255); if(p.borderWidth>0 && !nocturne)c.drawPath(p.finish.outline(rect,r,density),paint)
         if(p.finish.intensity<100)c.drawColor(Color.argb(p.finish.intensity*255/100,0,0,0),PorterDuff.Mode.DST_IN)
         return b
     }

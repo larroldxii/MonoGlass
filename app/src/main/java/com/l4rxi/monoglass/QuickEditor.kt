@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 object QuickStyles {
-    val presets=listOf("Crystal","Frost","Smoke","Obsidian","Pure OLED","Graphite","Silver","Invisible")
+    val presets=listOf("Nocturne","Crystal","Frost","Smoke","Obsidian","Pure OLED","Graphite","Silver","Invisible")
     val classic=listOf("Black glass","Frosted","Solid black","Transparent","Soft glow")
     val names=classic+presets
     fun light(style:String)=style=="Frost" || style=="Silver"
@@ -34,6 +34,7 @@ object QuickStyles {
             highlight=0,frost=0,innerShade=0,edgeGlow=0,gradientAngle=225,glowColor="#FFFFFF",
             finish=p.finish.copy(material="Plain",texture=48,relief="Flat",bevel=40,intensity=100))
         return when(style){
+            NocturneArt.surface->base.copy(opacity=94,border=50,borderWidth=1,highlight=55)
             "Crystal"->base.copy(opacity=24,border=65,borderWidth=1,highlight=54,edgeGlow=13)
             "Frost"->base.copy(opacity=87,border=48,borderWidth=1,highlight=34,frost=56)
             "Smoke"->base.copy(opacity=70,border=14,borderWidth=1,innerShade=18)
@@ -79,7 +80,7 @@ internal fun PresetPanel(p:Preset,change:(Preset)->Unit){
 @Composable
 internal fun SurfacePicker(p:Preset,change:(Preset)->Unit){
     val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
-    val count=if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.25f)2 else 4
+    val count=if(androidx.compose.ui.platform.LocalDensity.current.fontScale>1.25f)2 else 3
     QuickStyles.presets.chunked(count).forEach{row->
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             row.forEach{style->
