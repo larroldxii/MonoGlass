@@ -309,7 +309,8 @@ object CanvasArt {
                     }else if(art!=null)image(c,r,if(l.option=="Sleeve")l.copy(radius=p.radius) else l,scale,PhotoSoftener.apply(art,l.blur),angle=angle,fit=p.layout.fit)
                     else if(l.option!="Sleeve")text(ctx,c,r,l,scale,"♫")
                 }
-                "Icon","App shortcut"->if(l.option=="Tile" && l.glyph.isNotBlank() && l.iconFile.isBlank()){
+                "Icon","App shortcut"->if(AppPicks.drawn(l))AppPicks.draw(ctx,c,r,l,tint(l),scale){box,name->text(ctx,c,box,l.copy(align="Left"),scale,name)}
+                else if(l.option=="Tile" && l.glyph.isNotBlank() && l.iconFile.isBlank()){
                     FlatArt.tile(c,r,tint(l)){box,ink->FlatArt.glyph(c,box,l.glyph,ink)}
                 }else{
                     if(l.iconBackground)c.drawPath(GlassEffects.shape(r,l.mask,l.radius*scale),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(l.opacity*45/100,255,255,255)})
@@ -661,6 +662,7 @@ object CanvasArt {
                     "System info"->if(l.action==HomePanels.stats)l.option+" · Show next statistic" else l.label
                     "Switch"->l.label+", "+l.value
                     "Button"->l.value.ifBlank{l.action}
+                    "App shortcut"->"Open "+AppPicks.name(ctx,l)
                     else->l.label+" · "+l.action
                 })
             }

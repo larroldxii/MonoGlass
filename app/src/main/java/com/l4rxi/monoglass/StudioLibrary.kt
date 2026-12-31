@@ -45,6 +45,8 @@ object StudioLibrary {
         Design("Photo mosaic","Grid or filmstrip of up to six images","Photo",false){ FirstPage.film() },
         Design("Usage today","Approximate daily foreground app usage","System",true){ FirstPage.usage() },
         Design("Quick controls","Open Wi-Fi, Bluetooth and display settings","System",true){ FirstPage.controls() },
+        Design("App list","Four apps with their names · choose them in Content","Productivity",false){ FirstPage.appList() },
+        Design("App grid","Nine app icons, or ten on wide widgets · choose them in Content","Productivity",false){ FirstPage.appGrid() },
         Design("Room dashboard","Brightness, climate and a scene · set four entity IDs","Home",true){ FirstPage.room() },
         Design("Home controls","Two configurable smart-home actions","Home",true){
             design("Home controls",listOf(layer("HA control",.04f,.12f,.44f,.76f,16,"light.example",option="Toggle light",align="Center").copy(label="Lights"),layer("HA control",.52f,.12f,.44f,.76f,16,"switch.example",option="Toggle switch",align="Center").copy(label="Switch")))

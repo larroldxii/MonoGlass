@@ -11,9 +11,11 @@ Settings lets you choose a preview wallpaper, default gallery style, adaptive co
 
 Choose Nocturne in the gallery for eight widgets on deep black glass, each with separate square and wide layouts. Nocturne is also a surface preset, so you can apply it to any design.
 
-The 18 main gallery widgets use the Flat look: plain near-black cards with small corners, one bold reading, white line icons and open space. Flat is also a surface preset.
+The main gallery widgets use the Flat look: plain near-black cards with small corners, one bold reading, white line icons and open space. Flat is also a surface preset.
 
-The gallery opens on 80 selected designs. The rest are in Archive, the last category, and search looks through every template. Collections stay complete, and your favorites and recent templates still include archived designs.
+App list shows four apps with their names, and App grid shows nine icons, or ten when the widget is wide. Choose the apps together under Content. Apps with a themed icon show it in white, and other icons are shown without color.
+
+The gallery opens on 82 selected designs. The rest are in Archive, the last category, and search looks through every template. Collections stay complete, and your favorites and recent templates still include archived designs.
 
 New widgets choose their layout by shape. A wide, short widget uses the wide layout at ordinary phone widths, and a widget one row tall gets a one-row layout with full-size text. Widgets you already placed keep their layout. To change this for a widget, open Compare layouts in the quick editor and use Fit short landscape widgets or One-row layout.
 

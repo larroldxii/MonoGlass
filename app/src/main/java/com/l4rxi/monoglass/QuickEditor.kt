@@ -215,7 +215,9 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                         }
                     }
                 }
-                p.layers.filter{QuickStyles.needsSetup(it)&&it.kind!="Weather"}.forEach{l->
+                val picks=AppPicks.grouped(p)
+                if(picks)AppPicker(p){changed(it)}
+                p.layers.filter{QuickStyles.needsSetup(it)&&it.kind!="Weather"&&!(picks && it.kind=="App shortcut")}.forEach{l->
                     Text(l.label,fontWeight=FontWeight.Medium)
                     when(l.kind){
                         "Text","Countdown"->OutlinedTextField(l.value,{update(if(l.kind=="Countdown")l.withTarget(it) else l.copy(value=it.take(250)))},label={Text(if(l.kind=="Countdown")"Date (YYYY-MM-DD)" else "Text")},modifier=Modifier.fillMaxWidth())

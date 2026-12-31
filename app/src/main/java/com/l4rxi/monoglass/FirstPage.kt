@@ -157,6 +157,21 @@ internal object FirstPage {
         }
     }
 
+    fun appList()=sheet("App list"){
+        repeat(4){i->
+            put("App shortcut",b(9,8+i*21,82,21),b(7+i%2*46,14+i/2*38,42,32),16,AppPicks.row){it.copy(label="App ${i+1}")}
+        }
+    }
+
+    /** Nine icons on square cards. Wide ones have room for a tenth. */
+    fun appGrid()=sheet("App grid"){
+        repeat(10){i->
+            put("App shortcut",if(i<9)b(8+i%3*31,8+i/3*31,22,22) else b(39,39,22,22),b(6+i%5*19,14+i/5*40,12,32),14,AppPicks.tile){
+                it.copy(label="App ${i+1}",displayOn=if(i<9)"Both" else "Unfolded")
+            }
+        }
+    }
+
     fun room()=sheet("Room dashboard"){
         listOf("Lights" to "Brightness","Scene" to "Activate scene","Temperature" to "Temperature","Humidity" to "Humidity")
             .forEachIndexed{i,(name,option)->

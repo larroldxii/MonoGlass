@@ -346,7 +346,7 @@ internal object Strip {
             if(icons){
                 val d=minOf(each,inner-4,52f)
                 val start=if(led)right-shown.size*d-(shown.size-1)*gap else (w-shown.size*d-(shown.size-1)*gap)/2
-                shown.forEachIndexed{i,l->put(l,start+i*(d+gap),(h-d)/2,d,d)}
+                shown.forEachIndexed{i,l->put(l,start+i*(d+gap),(h-d)/2,d,d){if(it.option==AppPicks.row)it.copy(option=AppPicks.tile) else it}}
             }else shown.forEachIndexed{i,l->put(l,left+i*(each+gap),pad,each,inner)}
         }
 
