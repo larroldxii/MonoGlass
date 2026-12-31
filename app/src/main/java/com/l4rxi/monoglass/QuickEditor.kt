@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 object QuickStyles {
-    val presets=listOf("Nocturne","Crystal","Frost","Smoke","Obsidian","Pure OLED","Graphite","Silver","Invisible")
+    val presets=listOf("Flat","Nocturne","Crystal","Frost","Smoke","Obsidian","Pure OLED","Graphite","Silver","Invisible")
     val classic=listOf("Black glass","Frosted","Solid black","Transparent","Soft glow")
     val names=classic+presets
     fun light(style:String)=style=="Frost" || style=="Silver"

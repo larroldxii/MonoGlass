@@ -67,7 +67,7 @@ internal object SignatureArt {
         if(show)c.drawText(count?.let{"$it%"}?:"—",0f,-(paint.ascent()+paint.descent())/2,paint)
     }
 
-    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface,sunday:Boolean=false){
+    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface,sunday:Boolean=false,heading:Typeface?=null){
         val date=LocalDate.now()
         val first=date.withDayOfMonth(1)
         val offset=if(sunday)first.dayOfWeek.value%7 else first.dayOfWeek.value-1
@@ -82,7 +82,10 @@ internal object SignatureArt {
         val locale=Locale.getDefault()
         val month=date.month.getDisplayName(TextStyle.FULL,locale)
         paint.textSize*=min(1f,r.width()*.73f/paint.measureText(month).coerceAtLeast(1f))
+        if(heading!=null)paint.typeface=heading
         c.drawText(month,r.left+width*.2f,r.top+r.height()*.115f,paint)
+        paint.typeface=face
+        if(heading!=null)paint.alpha=Color.alpha(color)*66/100
         paint.textAlign=Paint.Align.RIGHT
         c.drawText(date.year.toString(),r.right-width*.2f,r.top+r.height()*.115f,paint)
         paint.textSize=min(width*.46f,height*.57f)

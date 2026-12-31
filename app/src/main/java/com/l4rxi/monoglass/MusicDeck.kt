@@ -9,23 +9,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.*
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 
 internal object MusicDeck {
     private val originals=listOf("Afterglow","Turntable","Midnight radio").mapIndexed{index,name->
         StudioLibrary.Design(name,listOf("Soft album backdrop and fading glass","Spinning record in preview","Minimal player with a waveform")[index],"Hi-Fi",false){
-            val disc=index==1
+            if(index==1)return@Design FirstPage.turntable()
             fun layer(kind:String,compact:LayerBox,wide:LayerBox,size:Int=16)=CanvasLayer.create(kind)
                 .copy(x=compact.x,y=compact.y,width=compact.width,height=compact.height,wideBox=wide,size=size)
             val art=layer("Album art",LayerBox(.27f,.04f,.46f,.46f),LayerBox(.035f,.10f,.36f,.8f))
-                .copy(spin=disc,mask=if(disc)"Circle" else "Rounded",radius=18)
+                .copy(radius=18)
             val items=buildList{
                 if(index!=2)add(CanvasLayer.create("Album art").copy(x=0f,y=0f,width=1f,height=1f,blur=13,opacity=34,radius=24))
                 add(art)
-                if(disc)add(layer("Shape",LayerBox(.47f,.24f,.06f,.06f),LayerBox(.185f,.435f,.06f,.13f)).copy(shapeStyle="Circle",color="#121214"))
                 add(layer("Track title",LayerBox(.06f,.51f,.88f,.095f),LayerBox(.43f,.09f,.53f,.17f),19).copy(weight=700))
                 add(layer("Artist",LayerBox(.06f,.61f,.88f,.07f),LayerBox(.43f,.265f,.53f,.13f),13).copy(opacity=80))
                 add(layer(if(index==2)"Music bars" else "Progress",LayerBox(.08f,.69f,.63f,.075f),LayerBox(.45f,.42f,.34f,.11f)).copy(stroke=4,progressStyle="Dot"))
@@ -83,37 +80,10 @@ internal object MusicDeck {
     }
 }
 
-/** The original layout and its alternatives, drawn at the shape being previewed. */
-@Composable private fun VariationPicker(cards:List<StudioLibrary.Design>,chosen:Int,wide:Boolean,pick:(Int)->Unit){
-    val c=LocalContext.current
-    val appearance=LocalAppearance.current
-    Text("Variations",style=MaterialTheme.typography.titleMedium)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("variation_row"),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        cards.forEachIndexed{i,card->
-            val name=if(i==0)"Original" else card.title.substringAfterLast(" · ")
-            val image=remember(card.title,wide,appearance.style,appearance.contrast){
-                val view=StudioParts.forSize(appearance.template(card.build()),if(wide)350 else 220,if(wide)160 else 220)
-                CanvasArt.render(c,view,if(wide)350 else 220,if(wide)160 else 220,1f,sample=true).asImageBitmap()
-            }
-            OutlinedCard(onClick={pick(i)},modifier=Modifier.width(if(wide)190.dp else 124.dp).testTag("variation_pick_"+i)
-                    .semantics{selected=i==chosen},
-                border=BorderStroke(1.dp,if(i==chosen)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)){
-                PreviewScene(Modifier.fillMaxWidth().height(if(wide)88.dp else 118.dp)){
-                    Image(image,null,Modifier.fillMaxSize().padding(6.dp),contentScale=ContentScale.Fit)
-                }
-                Text(if(i==chosen)"✓ "+name else name,Modifier.padding(8.dp),maxLines=1)
-            }
-        }
-    }
-}
-
 @Composable internal fun TemplatePage(design:StudioLibrary.Design,close:()->Unit,startWide:Boolean,live:Boolean=false,edit:(Preset,String)->Unit){
     val c=LocalContext.current
     val appearance=LocalAppearance.current
-    val variations=remember(design.title){listOf(design)+Variations.of(design.title)}
-    var chosen by rememberSaveable(design.title){mutableIntStateOf(0)}
-    val card=variations.getOrElse(chosen){design}
-    val base=remember(card.title,appearance.style,appearance.contrast){appearance.template(card.build())}
+    val base=remember(design.title,appearance.style,appearance.contrast){appearance.template(design.build())}
     var styleKey by rememberSaveable(design.title){mutableStateOf(GalleryLook.original.joinToString(","))}
     val style=GalleryLook.decode(styleKey)?:GalleryLook.original
     var finish by rememberSaveable(design.title){mutableStateOf("")}
@@ -141,7 +111,7 @@ internal object MusicDeck {
                 AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
                     Text(design.category.uppercase(),color=MaterialTheme.colorScheme.primary,letterSpacing=2.sp)
                     Text(design.title,style=MaterialTheme.typography.headlineLarge,modifier=Modifier.testTag("template_detail"))
-                    Text(card.description)
+                    Text(design.description)
                     Text("Suggested size · "+InstalledWidgets.recommendation(p),style=MaterialTheme.typography.bodySmall)
                     Options(listOf("Square","Wide"),if(wide)"Wide" else "Square"){wide=it=="Wide"}
                     FilterChip(samples,{samples=!samples},{Text(if(samples)"Sample content" else "Device content")})
@@ -154,7 +124,6 @@ internal object MusicDeck {
                     PreviewScene(Modifier.fillMaxWidth()){
                         Image(image.asImageBitmap(),design.title,Modifier.fillMaxWidth().heightIn(max=520.dp).padding(10.dp),contentScale=ContentScale.Fit)
                     }
-                    if(variations.size>1)VariationPicker(variations,chosen,wide){chosen=it;finish="";styleKey=GalleryLook.original.joinToString(",")}
                 },controls={
                     PreviewAdjustments(base,tone,family,spacing){t,f,s->tone=t;family=f;spacing=s}
                     FinishComparison(styled,wide,samples,finish){finish=it}

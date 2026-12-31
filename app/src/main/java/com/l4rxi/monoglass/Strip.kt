@@ -62,6 +62,8 @@ internal object Strip {
         private fun all(kind:String)=content.filter{it.kind==kind}
 
         fun compose():Boolean {
+            val named=all("Icon").filter{it.option=="Tile"}
+            if(named.size>=2)return tileColumns(named)
             val rings=all("Ring").ifEmpty{content.filter{it.kind=="Progress" && it.option=="Dots"}}
             val zones=all("World clock")
             val cells=content.filter{it.kind=="System info" && it.value=="Metric"}
@@ -192,7 +194,7 @@ internal object Strip {
         private fun pairs(items:List<CanvasLayer>):List<List<CanvasLayer>>{
             val out=mutableListOf<List<CanvasLayer>>()
             var i=0
-            fun caption(n:Int)=items[n].kind=="Text" && '{' !in items[n].value && items.getOrNull(n+1)?.let{it.kind!="Text"}==true
+            fun caption(n:Int)=items[n].kind=="Text" && '{' !in items[n].value && items.getOrNull(n+1)?.let{it.kind!="Text" || '{' in it.value}==true
             while(i<items.size){
                 val size=if(caption(i))2 else if(i+1<items.size && !caption(i+1))2 else 1
                 out+=items.subList(i,i+size)
@@ -370,6 +372,25 @@ internal object Strip {
                     put(l,x+(each-d)/2,if(below)pad-1 else (h-d)/2,d,d)
                     if(below)put(labels[i],x,h-pad-16,each,18f){it.copy(size=12,align="Center",tracking=0)}
                 }
+            }
+            return true
+        }
+
+        /** Icon rows turn into columns that keep each icon with its reading and name. */
+        private fun tileColumns(icons:List<CanvasLayer>):Boolean {
+            fun beside(icon:CanvasLayer)=all("Text").filter{it.y+it.height/2 in icon.y..(icon.y+icon.height)}
+            val columns=icons.map{icon->icon to beside(icon)}
+            if(columns.any{it.second.isEmpty()})return false
+            val each=(right-left)/columns.size
+            val side=if(each>=88)minOf(inner,34f) else 0f
+            columns.forEachIndexed{i,(icon,texts)->
+                val x=left+i*each
+                if(side>0)put(icon,x,(h-side)/2,side,side)
+                val start=x+if(side>0)side+8 else 0f
+                val (value,name)=texts.partition{'{' in it.value}
+                val span=x+each-start
+                value.firstOrNull()?.let{put(it,start,h/2-21,span,23f){l->l.copy(size=17,align="Left")}}
+                name.firstOrNull()?.let{put(it,start,h/2+2,span,18f){l->l.copy(size=12,align="Left",opacity=66)}}
             }
             return true
         }

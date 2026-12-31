@@ -17,7 +17,7 @@ object StudioIcons {
         return tile
     }
     fun bitmap(name:String):Bitmap? {
-        if(name !in names && name !in listOf("Grid","Filters","Bulb","Thermometer","Drop"))return null
+        if(name !in names && name !in listOf("Grid","Filters","Bulb","Thermometer","Drop","Calendar","Image","Memory"))return null
         cache.get(name)?.let{return it}
         val b=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);val c=Canvas(b);c.scale(5.333333f,5.333333f)
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=STROKE;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
@@ -29,6 +29,12 @@ object StudioIcons {
             if(fill)p.style=Paint.Style.FILL;c.drawPath(shape,p);p.style=Paint.Style.STROKE
         }
         when(name){
+            "Calendar"->{rect(3f,5f,21f,21f);line(3f,10f,21f,10f);line(8f,2.5f,8f,6f);line(16f,2.5f,16f,6f)}
+            "Image"->{rect(3f,3f,21f,21f);path(6f,17f,10f,12f,13f,15f,15f,13f,18f,17f,closed=true,fill=true)}
+            "Memory"->{
+                rect(6f,6f,18f,18f);rect(10f,10f,14f,14f,.5f)
+                for(n in listOf(9f,15f)){line(n,2.5f,n,6f);line(n,18f,n,21.5f);line(2.5f,n,6f,n);line(18f,n,21.5f,n)}
+            }
             "Bulb"->{
                 c.drawPath(Path().apply{moveTo(9f,18f);cubicTo(9f,14f,5f,14f,5f,9f);cubicTo(5f,0f,19f,0f,19f,9f);cubicTo(19f,14f,15f,14f,15f,18f);close()},p)
                 line(10f,21f,14f,21f)

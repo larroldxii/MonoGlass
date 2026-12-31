@@ -1,128 +1,157 @@
 package com.l4rxi.monoglass
 
-/** Layouts for the original templates that open the gallery. Titles stay stable for favorites and history. */
+/**
+ * Layouts for the templates that open the gallery: flat near-black cards with one bold reading, a shared left
+ * edge and open space around it. Titles stay stable for favorites and history.
+ */
 internal object FirstPage {
-    private fun sheet(name:String,draw:Nocturne.Sheet.()->Unit)=Nocturne.sheet(name,"Gallery",draw)
+    private fun sheet(name:String,draw:Nocturne.Sheet.()->Unit)=
+        QuickStyles.apply(Nocturne.sheet(name,"Gallery",draw),FlatArt.surface).copy(radius=FlatArt.radius)
     private val transport=listOf("Previous","Play / pause","Next")
+    private fun b(vararg v:Int)=v.toList()
+
+    // The shared column: icon, reading, name, detail. Square boxes first, then wide.
+    private fun Nocturne.Sheet.icon(name:String)=put("Icon",b(12,11,12,12),b(7,13,7,14)){it.copy(glyph=name,iconTint=true)}
+    private fun Nocturne.Sheet.hero(kind:String,size:Int=42,option:String="",value:String="",edit:(CanvasLayer)->CanvasLayer={it})=
+        put(kind,b(12,28,84,26),b(7,31,50,30),size,option,value,weight=700,edit=edit)
+    private fun Nocturne.Sheet.name(kind:String,option:String="",value:String="",wide:Int=50)=
+        put(kind,b(12,56,82,12),b(7,63,wide,13),17,option,value,weight=500)
+    private fun Nocturne.Sheet.detail(kind:String,option:String="",value:String="",wide:Int=50)=
+        put(kind,b(12,69,82,11),b(7,76,wide,13),15,option,value,opacity=66)
 
     fun time()=sheet("Time / mono"){
-        put("Clock",listOf(4,12,92,50),listOf(3,12,60,76),100,align="Center",weight=300)
-        put("Date",listOf(6,66,88,14),listOf(64,29,32,20),21,"Weekday",align="Center",weight=500)
-        put("Date",listOf(6,80,88,12),listOf(64,50,32,17),17,"Month day",align="Center",opacity=66)
+        icon("Clock")
+        put("Clock",b(12,28,86,26),b(7,30,66,32),46,weight=700)
+        name("Date","Weekday")
+        detail("Date","Month day")
     }
 
     fun orbit()=sheet("Orbit"){
-        put("Analog clock",listOf(13,4,74,74),listOf(4,7,42,86),option="Index")
-        put("Battery",listOf(8,81,22,13),listOf(54,24,42,36),14,weight=500){it.copy(displayOn="Cover")}
-        put("Progress",listOf(32,84,60,7),listOf(55,66,37,6)){it.copy(meter="battery",stroke=4)}
-        put("Battery",listOf(8,81,22,13),listOf(54,22,42,38),62,weight=300){it.copy(displayOn="Unfolded")}
+        put("Analog clock",b(12,11,50,50),b(7,14,33,72))
+        put("Battery",b(12,66,82,12),b(48,28,46,30),17,weight=600){it.copy(displayOn="Cover")}
+        put("Battery",b(12,66,82,12),b(48,28,46,30),42,weight=700){it.copy(displayOn="Unfolded")}
+        put("System info",b(12,78,82,11),b(48,59,46,14),15,"Charging status",opacity=66)
     }
 
+    /** Artwork inset in the card with a caption bar underneath. */
     fun playing()=sheet("Now playing"){
-        put("Album art",listOf(7,6,42,42),listOf(3,7,40,86),align="Center"){it.copy(radius=16)}
-        put("Text",listOf(56,8,37,10),listOf(74,82,22,10),13,value="{remaining}",align="Right",opacity=66){it.copy(displayOn="Cover")}
-        put("Track title",listOf(7,51,86,13),listOf(48,10,48,18),21,weight=600)
-        put("Artist",listOf(7,63,86,10),listOf(48,28,48,13),15,"Record",opacity=72)
-        put("Progress",listOf(8,73,84,5),listOf(48,45,47,6)){it.copy(stroke=3)}
+        put("Album art",b(2,2,96,56),b(2,4,43,92)){it.copy(radius=8)}
+        put("Track title",b(8,61,84,11),b(50,14,45,17),17,weight=600)
+        put("Artist",b(8,71,84,9),b(50,31,45,13),14,"Record",opacity=66)
+        put("Progress",b(8,57,84,2),b(50,49,44,5)){it.copy(stroke=3,displayOn="Unfolded")}
         transport.forEachIndexed{i,kind->
-            put(kind,listOf(10+i*27,79,26,18),listOf(47+i*17,58,16,34),option="Transport",align="Center")
+            put(kind,b(8+i*29,81,26,17),b(48+i*16,60,15,30),option="Plain",align="Center")
         }
+    }
+
+    fun turntable()=sheet("Turntable"){
+        put("Album art",b(17,5,66,66),b(5,8,38,84),option="Groove",align="Center"){it.copy(mask="Circle",spin=true)}
+        put("Track title",b(8,75,60,12),b(50,26,45,17),17,weight=600)
+        put("Artist",b(8,86,60,9),b(50,43,45,13),14,"Record",opacity=66)
+        put("Previous",b(12,40,10,10),b(48,62,15,28),option="Plain",align="Center"){it.copy(displayOn="Unfolded")}
+        put("Play / pause",b(74,76,20,19),b(64,62,15,28),option="Plain",align="Center")
+        put("Next",b(12,40,10,10),b(80,62,15,28),option="Plain",align="Center"){it.copy(displayOn="Unfolded")}
     }
 
     fun system()=sheet("System monitor"){
-        listOf("Battery" to "Battery","RAM used" to "Memory","Storage used" to "Storage").forEachIndexed{i,(source,name)->
-            val y=4+i*31
-            val x=3+i*32
-            put("Ring",listOf(6,y,31,30),listOf(x,8,30,66),17,source,"Gauge","Center")
-            put("Text",listOf(40,y,53,30),listOf(x,77,30,14),17,value=name,align="Center",weight=500,opacity=82)
-        }
+        listOf(Triple("Battery","Battery","battery"),Triple("Memory","Memory","ram"),Triple("Folder","Storage","storage"))
+            .forEachIndexed{i,(glyph,name,source)->
+                val y=12+i*27
+                put("Icon",b(10,y,20,20),b(7,y,10,22),option="Tile"){it.copy(glyph=glyph)}
+                put("Text",b(34,y,33,20),b(21,y,40,22),14,value=name,weight=500)
+                put("Text",b(67,y,24,20),b(70,y,23,22),16,value="{$source}%",align="Right",weight=700)
+            }
     }
 
     fun month()=sheet("Month at a glance"){
-        put("Calendar",listOf(5,4,90,91),listOf(4,5,92,90),option="Sunday grid")
+        put("Calendar",b(8,8,84,86),b(5,7,90,88),option="Sunday grid")
     }
 
     fun countdown()=sheet("Until then"){
         val today=java.time.LocalDate.now()
-        put("Countdown",listOf(4,4,92,92),listOf(4,5,92,90),36,"Deadline",today.plusDays(7).toString(),"Center"){
-            it.copy(countdownStart=today.toString())
-        }
+        icon("Star")
+        hero("Countdown",40,value=today.plusDays(7).toString()){it.copy(countdownStart=today.toString())}
+        name("Text",value="Until then")
     }
 
-    // The sun path sits below the readings on square cards and to their right on wide ones.
     fun weather()=sheet("Weather station"){
-        put("Weather",listOf(5,6,60,30),listOf(4,8,40,46),66,"Temperature","Daylight","Center",300)
-        put("Weather",listOf(66,7,28,30),listOf(9,55,30,36),16,"Condition","Sky","Center")
-        put("Weather",listOf(8,40,40,13),listOf(47,10,23,18),15,"Humidity",opacity=76)
-        put("Weather",listOf(52,40,40,13),listOf(71,10,23,18),15,"Wind",align="Right",opacity=76)
+        put("Weather",b(12,11,14,14),b(7,12,8,17),option="Condition",value="Lumen sky",align="Center")
+        put("Weather",b(12,28,84,26),b(7,31,38,30),44,"Temperature",weight=700)
+        name("Weather","Condition",wide=36)
+        detail("Weather","Humidity","Named",wide=36)
+        put("Weather",b(12,82,82,8),b(47,16,47,68),option="Hourly",value="Nocturne hours",align="Center"){it.copy(displayOn="Unfolded")}
     }
 
     fun photo()=sheet("Photo frame"){
-        put("Photo",listOf(0,0,100,100),listOf(0,0,100,100),20,"Print",java.time.LocalDate.now().toString(),"Center")
+        put("Photo",b(2,2,96,78),b(2,4,60,92)){it.copy(radius=8)}
+        put("Icon",b(9,84,10,11),b(67,16,7,14)){it.copy(glyph="Image",iconTint=true)}
+        put("Text",b(23,83,40,13),b(67,58,30,14),14,value="Photos",weight=500)
+        put("Date",b(62,83,31,13),b(67,72,30,13),14,"Month day",align="Right",opacity=66){it.copy(displayOn="Cover")}
+        put("Date",b(62,83,31,13),b(67,72,30,13),14,"Month day",opacity=66){it.copy(displayOn="Unfolded")}
     }
 
     fun vinyl()=sheet("Vinyl player"){
-        put("Album art",listOf(5,5,46,48),listOf(3,7,40,86),option="Tonearm",align="Center"){it.copy(mask="Circle",spin=true)}
-        put("Track title",listOf(53,14,44,16),listOf(47,10,49,18),19,weight=600)
-        put("Artist",listOf(53,29,44,12),listOf(47,28,49,13),14,"Record",opacity=72)
-        put("Music bars",listOf(8,58,84,14),listOf(47,43,48,15),option="Mirror",value="Position")
+        put("Album art",b(10,9,44,44),b(5,8,38,84),option="Tonearm",align="Center"){it.copy(mask="Circle",spin=true)}
+        put("Track title",b(12,56,80,12),b(50,14,45,17),17,weight=600)
+        put("Artist",b(12,67,80,10),b(50,31,45,13),14,"Record",opacity=66)
+        put("Music bars",b(62,14,28,34),b(50,46,44,13),option="Mirror",value="Position")
         transport.forEachIndexed{i,kind->
-            put(kind,listOf(10+i*27,75,26,20),listOf(46+i*17,61,16,32),option="Transport",align="Center")
+            put(kind,b(8+i*29,79,26,18),b(48+i*16,62,15,30),option="Plain",align="Center")
         }
     }
 
     fun dashboard()=sheet("Daily dashboard"){
-        put("Battery",listOf(6,5,60,30),listOf(4,20,40,44),70,weight=300)
-        put("Progress",listOf(8,37,84,5),listOf(5,68,34,6)){it.copy(meter="battery",stroke=4)}
-        listOf("Temp" to "Battery temperature","Memory" to "RAM used").forEachIndexed{i,(name,source)->
-            val y=47+i*16
-            val wide=16+i*24
-            put("Text",listOf(8,y,44,14),listOf(50,wide,20,20),13,value=name,opacity=66)
-            put("System info",listOf(42,y,50,14),listOf(68,wide,27,20),15,source,align="Right",weight=500)
+        icon("Battery")
+        put("Battery",b(12,28,84,26),b(7,31,38,30),42,weight=700)
+        name("System info","Charging status",wide=38)
+        put("Text",b(12,69,82,11),b(7,76,38,13),15,value="Memory {ram}%",opacity=66){it.copy(displayOn="Cover")}
+        listOf("Memory" to "{ram}%","Storage" to "{storage}%","Temp" to "Battery temperature").forEachIndexed{i,(name,source)->
+            val y=14+i*25
+            put("Text",b(12,82,40,8),b(53,y,20,22),15,value=name,opacity=66){it.copy(displayOn="Unfolded")}
+            put(if(i<2)"Text" else "System info",b(52,82,40,8),b(73,y,21,22),16,if(i<2)"" else source,if(i<2)source else "",align="Right",weight=600){it.copy(displayOn="Unfolded")}
         }
-        put("Network",listOf(8,80,84,13),listOf(50,64,45,20),14,opacity=82)
     }
 
     fun agenda()=sheet("Upcoming agenda"){
-        put("Text",listOf(8,7,84,16),listOf(5,64,30,14),20,value="Up next",weight=600){it.copy(displayOn="Cover")}
-        put("Date",listOf(8,7,84,16),listOf(4,9,28,53),100,"Day",weight=300){it.copy(displayOn="Unfolded")}
-        put("Date",listOf(8,7,84,16),listOf(5,65,28,14),18,"Weekday",weight=500){it.copy(displayOn="Unfolded")}
-        put("Date",listOf(8,7,84,16),listOf(5,78,28,12),15,"Month",opacity=62){it.copy(displayOn="Unfolded")}
-        put("Agenda",listOf(8,28,86,66),listOf(37,11,59,78),15,"Calendar","Timeline")
+        icon("Calendar")
+        put("Date",b(30,11,60,12),b(7,63,28,13),17,"Weekday",weight=600)
+        put("Date",b(12,28,84,20),b(7,31,28,30),44,"Day",weight=700){it.copy(displayOn="Unfolded")}
+        put("Date",b(12,28,84,20),b(7,76,28,13),15,"Month",opacity=66){it.copy(displayOn="Unfolded")}
+        put("Agenda",b(10,32,87,58),b(39,13,55,74),14,"Calendar")
     }
 
     fun checklist()=sheet("Today's checklist"){
-        put("Text",listOf(8,7,50,16),listOf(5,14,30,18),21,value="To do",weight=600)
-        put("Date",listOf(56,7,36,16),listOf(5,32,30,14),15,"Month day",align="Right",opacity=62){it.copy(displayOn="Cover")}
-        put("Date",listOf(56,7,36,16),listOf(5,32,30,14),15,"Month day",opacity=62){it.copy(displayOn="Unfolded")}
-        put("Checklist",listOf(7,28,86,66),listOf(39,11,57,78),18,value="[ ] First task\n[ ] Second task\n[ ] Third task",weight=500)
+        icon("Check")
+        put("Text",b(30,11,60,12),b(7,63,28,13),17,value="To do",weight=600)
+        put("Date",b(12,28,84,20),b(7,76,28,13),15,"Month day",opacity=66){it.copy(displayOn="Unfolded")}
+        put("Checklist",b(10,32,82,58),b(39,13,55,74),17,value="[ ] First task\n[ ] Second task\n[ ] Third task",weight=500)
     }
 
     fun world()=sheet("Across the world"){
         val cities=listOf("America/Chicago","Europe/London","Asia/Tokyo")
         cities.indices.forEach{i->
-            put("Shape",listOf(5,5+i*31,48,28),listOf(3+i*32,9,30,38),option="Zone label",value=i.toString())
+            put("Shape",b(8,12+i*27,53,22),b(7,12+i*27,40,22),option="Zone label",value=i.toString())
         }
         cities.forEachIndexed{i,zone->
-            put("World clock",listOf(53,5+i*31,42,28),listOf(3+i*32,49,30,40),38,zone,align="Center",weight=300)
+            put("World clock",b(60,12+i*27,33,22),b(58,12+i*27,35,22),24,zone,align="Right",weight=700)
         }
     }
 
     fun film()=sheet("Photo mosaic"){
-        put("Photo collage",listOf(2,3,96,94),listOf(1,3,98,94),option="Filmstrip")
+        put("Photo collage",b(2,2,96,96),b(2,4,96,92)){it.copy(radius=8)}
     }
 
     fun usage()=sheet("Usage today"){
-        put("Text",listOf(8,8,84,14),listOf(5,12,60,16),17,value="Screen time",weight=500)
-        put("Text",listOf(8,21,84,11),listOf(5,27,60,13),14,value="Today",opacity=62)
-        // Leave room for a two-digit hour.
-        put("Screen time",listOf(7,48,86,44),listOf(4,42,92,50),36,weight=400){it.copy(displayOn="Cover")}
-        put("Screen time",listOf(7,48,86,44),listOf(4,42,92,50),64,weight=300){it.copy(displayOn="Unfolded")}
+        icon("Phone")
+        hero("Screen time",36)
+        name("Text",value="Screen time")
+        detail("Text",value="Today")
     }
 
+    /** Icon tiles with names, like a short app list. */
     fun controls()=sheet("Quick controls"){
         listOf("Wi-Fi","Bluetooth","Display").forEachIndexed{i,name->
-            put("Settings shortcut",listOf(2+i*32,26,32,48),listOf(3+i*32,16,30,68),14,name,"Pictogram","Center"){
+            put("Settings shortcut",b(10,11+i*27,82,24),b(7,11+i*27,86,24),17,name,"Row","Center"){
                 it.copy(label=name)
             }
         }
@@ -131,8 +160,8 @@ internal object FirstPage {
     fun room()=sheet("Room dashboard"){
         listOf("Lights" to "Brightness","Scene" to "Activate scene","Temperature" to "Temperature","Humidity" to "Humidity")
             .forEachIndexed{i,(name,option)->
-                put("HA control",listOf(5+i%2*46,5+i/2*46,44,44),listOf(3+i*24,8,22,84),15,option,align="Center",weight=500){
-                    it.copy(value="",label=name,shapeStyle="Room tile")
+                put("HA control",b(9,7+i*22,84,20),b(7+i%2*46,14+i/2*38,42,32),16,option,weight=500){
+                    it.copy(value="",label=name,shapeStyle="Row")
                 }
             }
     }

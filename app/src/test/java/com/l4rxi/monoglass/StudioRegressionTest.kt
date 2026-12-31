@@ -117,7 +117,6 @@ class StudioRegressionTest {
         assertEquals(all.size,view("Stealth").size)
         for(design in all.filter{it.title in GalleryShelf.opening}){
             val card=design.build()
-            assertEquals(design.title,NocturneArt.surface,card.glassStyle)
             assertTrue(design.title,card.wideAt>0)
         }
         val index=GalleryIndex.Cache().entries(StudioAppearance(null))
@@ -353,14 +352,14 @@ class StudioRegressionTest {
 
     @Test fun refreshedLayoutsPersist(){
         fun load(name:String)=Preset.parse(StudioLibrary.designs.single{it.title==name}.build().json())
-        assertEquals("Print",load("Photo frame").layers.single().option)
-        assertEquals("Filmstrip",load("Photo mosaic").layers.single().option)
+        assertEquals("",load("Photo frame").layers.first().option)
+        assertEquals("",load("Photo mosaic").layers.single().option)
         assertEquals("Sunday grid",load("Month at a glance").layers.single().option)
-        assertTrue(load("Room dashboard").layers.all{it.shapeStyle=="Room tile"})
+        assertTrue(load("Room dashboard").layers.all{it.shapeStyle=="Row"})
         assertTrue(load("Vinyl player").layers.any{it.option=="Tonearm" && it.spin})
         assertEquals(3,load("Across the world").layers.count{it.kind=="World clock"})
         assertTrue(WidgetHealth.periodic(load("Across the world")))
-        val timer=load("Until then").layers.single()
+        val timer=load("Until then").layers.single{it.kind=="Countdown"}
         assertTrue(timer.countdownStart.isNotBlank())
         assertFalse(Expressions.active(timer))
         assertEquals(timer.countdownStart,timer.withTarget(timer.value).countdownStart)
@@ -372,13 +371,13 @@ class StudioRegressionTest {
         assertEquals(listOf("EEEE","MMM d"),clock.layers.filter{it.kind=="Date"}.map{WidgetDetails.datePattern(it.option)})
         assertEquals("EEE, MMM d",WidgetDetails.datePattern(""))
         val weather=load("Weather station")
-        assertEquals(listOf("Temperature","Condition","Humidity","Wind"),weather.layers.map{it.option})
+        assertEquals(listOf("Condition","Temperature","Condition","Humidity","Hourly"),weather.layers.map{it.option})
         val monitor=load("System monitor")
-        assertEquals(listOf("Battery","RAM used","Storage used"),monitor.layers.filter{it.value=="Gauge"}.map{it.option})
+        assertEquals(listOf("{battery}%","{ram}%","{storage}%"),monitor.layers.filter{it.kind=="Text" && "{" in it.value}.map{it.value})
         for(card in listOf(clock,weather,monitor)){
             val cover=StudioParts.forWidth(card,240).layers
             val wide=StudioParts.forWidth(card,440).layers
-            assertEquals(cover.map{it.id},wide.map{it.id})
+            assertTrue(card.name,wide.map{it.id}.containsAll(cover.map{it.id}))
             assertNotEquals(cover,wide)
             for(layout in listOf(cover,wide))layout.forEachIndexed{i,a->
                 for(b in layout.drop(i+1)){
@@ -483,7 +482,7 @@ class StudioRegressionTest {
     }
 
     @Test fun stylePresetsPreserveDesignsAndRoundTrip(){
-        assertEquals(9,QuickStyles.presets.distinct().size)
+        assertEquals(10,QuickStyles.presets.distinct().size)
         for(design in StudioLibrary.designs){
             val original=design.build()
             for(style in QuickStyles.presets){
@@ -887,27 +886,23 @@ class StudioRegressionTest {
         assertEquals("Mono",WidgetFonts.apply(Preset(id="m",name="m",layers=listOf(old.copy(font="Mono")))).layers.single().font)
     }
 
-    @Test fun everyMainWidgetHasThreeWorkingVariations(){
+    @Test fun mainWidgetsShareTheFlatLook(){
         val library=StudioLibrary.designs.associateBy{it.title}
-        assertTrue((GalleryShelf.opening+listOf("Today's checklist","Across the world","Photo mosaic","Usage today","Quick controls","Room dashboard")).all{it in Variations.widgets})
-        val titles=Variations.widgets.flatMap{Variations.of(it)}.map{it.title}
-        assertEquals(titles.size,titles.distinct().size)
-        for(widget in Variations.widgets){
-            assertTrue(widget,widget in library)
-            assertEquals(widget,3,Variations.of(widget).size)
-            Variations.of(widget).forEach{d->
-                val p=d.build()
-                val saved=Preset.parse(p.json())
-                assertEquals(d.title,p.layers.map{it.kind+it.option+it.value},saved.layers.map{it.kind+it.option+it.value})
-                assertTrue(d.title,p.kit.home.landscape && p.kit.home.strip && p.layers.none{it.font=="Sans"})
-                for((w,h) in listOf(170 to 170,170 to 80,250 to 60,350 to 80,350 to 160,440 to 200)){
-                    val view=StudioParts.forSize(p,w,h)
-                    val shown=view.layers.filterNot{it.hidden}
-                    assertTrue(d.title+" "+w+"x"+h,shown.isNotEmpty())
-                    shown.forEach{assertTrue(d.title+" "+w+"x"+h+" "+it.kind,it.x>=-.001f && it.y>=-.001f && it.x+it.width<=1.002f && it.y+it.height<=1.002f)}
-                    // Controls stay reachable at every size.
-                    if(p.layers.any{it.kind=="Play / pause"})assertTrue(d.title+" "+w+"x"+h,shown.any{it.kind=="Play / pause"})
-                }
+        val main=GalleryShelf.opening+listOf("Today's checklist","Across the world","Photo mosaic","Usage today","Quick controls","Room dashboard")
+        for(title in main){
+            val p=library.getValue(title).build()
+            assertEquals(title,FlatArt.surface,p.glassStyle)
+            assertEquals(title,FlatArt.radius,p.radius)
+            // Rows, icon tiles and fonts survive saving.
+            val saved=Preset.parse(p.json())
+            assertEquals(title,p.layers.map{it.kind+it.option+it.value+it.glyph+it.shapeStyle},saved.layers.map{it.kind+it.option+it.value+it.glyph+it.shapeStyle})
+            assertTrue(title,p.kit.home.landscape && p.kit.home.strip && p.layers.none{it.font=="Sans"})
+            for((w,h) in listOf(170 to 170,170 to 80,250 to 60,350 to 80,350 to 160,440 to 200)){
+                val shown=StudioParts.forSize(p,w,h).layers.filterNot{it.hidden}
+                assertTrue("$title $w x$h",shown.isNotEmpty())
+                shown.forEach{assertTrue("$title $w x$h "+it.kind,it.x>=-.001f && it.y>=-.001f && it.x+it.width<=1.002f && it.y+it.height<=1.002f)}
+                // Controls stay reachable at every size.
+                if(p.layers.any{it.kind=="Play / pause"})assertTrue("$title $w x$h",shown.any{it.kind=="Play / pause"})
             }
         }
     }

@@ -116,15 +116,17 @@ internal object EditionArt {
         c.drawBitmap(bitmap,null,RectF(x-d,y-d,x+d,y+d),paint)
     }
 
+    fun active(status:String)=status=="On" || status.startsWith("On · ")
+    fun roomIcon(option:String)=when(option){"Brightness"->"Bulb";"Activate scene"->"Moon";"Temperature"->"Thermometer";"Humidity"->"Drop";else->"Home"}
+
     fun room(c:Canvas,r:RectF,l:CanvasLayer,status:String,ink:Int,face:Typeface=Typeface.DEFAULT){
-        val active=status=="On" || status.startsWith("On · ")
+        val active=active(status)
         val side=min(r.width(),r.height())
         val contrast=if(Color.red(ink)>127)16 else 255
         val fg=if(active)Color.argb(Color.alpha(ink),contrast,contrast,contrast) else ink
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=if(active)ink else fade(ink,.14f)}
         c.drawRoundRect(r,side*.18f,side*.18f,p)
-        val icon=when(l.option){"Brightness"->"Bulb";"Activate scene"->"Moon";"Temperature"->"Thermometer";"Humidity"->"Drop";else->"Home"}
-        symbol(c,icon,r.left+side*.23f,r.top+side*.23f,side*.26f,fg)
+        symbol(c,roomIcon(l.option),r.left+side*.23f,r.top+side*.23f,side*.26f,fg)
         p.color=fade(fg,if(active)1f else .36f)
         c.drawCircle(r.right-side*.18f,r.top+side*.21f,side*.042f,p)
         val x=r.left+side*.12f

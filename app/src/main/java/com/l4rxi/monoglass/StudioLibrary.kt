@@ -26,23 +26,23 @@ object StudioLibrary {
         CanvasLayer.create(k).copy(x=x,y=y,width=w,height=h,size=size,value=value,color=color,option=option,align=align,bold=bold).fitted()
     private fun design(name:String,layers:List<CanvasLayer>)=Preset(name=name,type="Custom",radius=24,border=15,opacity=90,layers=layers,folder="Gallery")
     val designs=listOf(
-        Design("Time / mono","Oversized digital clock and date","Clock",true){ FirstPage.time() },
+        Design("Time / mono","Bold time with the day and date","Clock",true){ FirstPage.time() },
         Design("Orbit","Analog clock with your charge level","Clock",false){ FirstPage.orbit() },
         Design("Now playing","Artwork, track and playback controls","Music",true){ FirstPage.playing() },
-        Design("System monitor","Three independent system indicators","System",true){ FirstPage.system() },
+        Design("System monitor","Battery, memory and storage in a short list","System",true){ FirstPage.system() },
         Design("Month at a glance","Month grid or weekly agenda","Calendar",false){ FirstPage.month() },
         Design("Until then","A countdown to a date of your choice","Calendar",true){ FirstPage.countdown() },
-        Design("Weather station","Conditions and the sun's path · set your location in Content","Weather",true){ FirstPage.weather() },
-        Design("Photo frame","Instant print or frameless photo","Photo",false){ FirstPage.photo() },
+        Design("Weather station","Temperature, conditions and humidity · set your location in Content","Weather",true){ FirstPage.weather() },
+        Design("Photo frame","Your photo with a caption bar","Photo",false){ FirstPage.photo() },
         Design("Glass reflections","Layered highlights and frosted texture","Clock",true){
             design("Glass reflections",listOf(layer("Clock",.05f,.12f,.53f,.76f,45,bold=true,align="Center"),layer("Date",.60f,.23f,.36f,.25f,14,align="Center"),layer("Battery",.60f,.52f,.36f,.23f,16,align="Center"))).copy(highlight=48,frost=24,innerShade=30,edgeGlow=35)
         },
-        Design("Vinyl player","Circular album artwork and music controls","Music",true){ FirstPage.vinyl() },
-        Design("Daily dashboard","Battery, temperature, memory and connection","System",true){ FirstPage.dashboard() },
+        Design("Vinyl player","Spinning record, waveform and music controls","Music",true){ FirstPage.vinyl() },
+        Design("Daily dashboard","Large charge reading with memory, storage and temperature","System",true){ FirstPage.dashboard() },
         Design("Upcoming agenda","Next events from your Android calendar","Calendar",false){ FirstPage.agenda() },
         Design("Today's checklist","Tap tasks to mark them complete","Productivity",false){ FirstPage.checklist() },
         Design("Across the world","Live clocks in three time zones","Clock",true){ FirstPage.world() },
-        Design("Photo mosaic","Filmstrip or grid of up to six images","Photo",false){ FirstPage.film() },
+        Design("Photo mosaic","Grid or filmstrip of up to six images","Photo",false){ FirstPage.film() },
         Design("Usage today","Approximate daily foreground app usage","System",true){ FirstPage.usage() },
         Design("Quick controls","Open Wi-Fi, Bluetooth and display settings","System",true){ FirstPage.controls() },
         Design("Room dashboard","Brightness, climate and a scene · set four entity IDs","Home",true){ FirstPage.room() },

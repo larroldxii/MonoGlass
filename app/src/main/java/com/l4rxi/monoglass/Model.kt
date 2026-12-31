@@ -215,6 +215,7 @@ object GlassArt {
                 "Frost"->238
                 "Graphite"->53
                 "Smoke"->24
+                FlatArt.surface->FlatArt.gray
                 "Obsidian"->8
                 else->0
             }

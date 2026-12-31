@@ -9,7 +9,9 @@ Use the filter button beside Search to change gallery density or preview cover a
 
 Settings lets you choose a preview wallpaper, default gallery style, adaptive contrast for new templates and a preferred Fold display. Original keeps each template’s finish. Preview scenes stay inside the app. Your saved designs and installed widgets keep their existing settings.
 
-Choose Nocturne in the gallery for eight widgets on deep black glass, each with separate square and wide layouts. Nocturne is also a surface preset, so you can apply it to any design. The templates that open the gallery use the same glass.
+Choose Nocturne in the gallery for eight widgets on deep black glass, each with separate square and wide layouts. Nocturne is also a surface preset, so you can apply it to any design.
+
+The 18 main gallery widgets use the Flat look: plain near-black cards with small corners, one bold reading, white line icons and open space. Flat is also a surface preset.
 
 The gallery opens on 80 selected designs. The rest are in Archive, the last category, and search looks through every template. Collections stay complete, and your favorites and recent templates still include archived designs.
 
@@ -17,9 +19,7 @@ New widgets choose their layout by shape. A wide, short widget uses the wide lay
 
 New widgets are set in DM Sans, which ships with the app under the [SIL Open Font License](app/src/main/assets/licenses/DM-Sans-OFL.txt). Placed widgets keep their font, and you can pick any font per layer.
 
-The 19 main gallery widgets each have three variations. Open a widget and pick one under Variations before you use the design.
-
-The quick editor groups the nine surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
+The quick editor groups the ten surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
 
 ## Backups
 MonoGlass keeps two automatic backups inside the app, which are removed if you uninstall it. In Settings, search for backup and choose a backup folder to also save a copy outside the app after changes. It keeps the last three days. To restore on another phone, import the newest file from Settings.

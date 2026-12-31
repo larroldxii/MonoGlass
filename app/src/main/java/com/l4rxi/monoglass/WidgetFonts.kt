@@ -29,6 +29,7 @@ internal object WidgetFonts {
     /** Live clocks need the font named in their layout. */
     fun clockLayout(l:CanvasLayer)=if(!uses(l))null else when{
         l.weight in 1..350->R.layout.clock_dm_light
+        l.weight>=700->R.layout.clock_dm_bold
         l.weight>=500 || l.bold->R.layout.clock_dm_medium
         else->R.layout.clock_dm
     }

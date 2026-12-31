@@ -1649,11 +1649,6 @@ class StudioNavigationTest {
         compose.onNodeWithTag("detail_Turntable").performScrollTo().performClick()
         waitForTag("template_detail")
         compose.onNodeWithTag("template_detail").assert(hasText("Turntable"))
-        // Bring the row into view first. Scrolling to a card only moves the row sideways.
-        compose.onNodeWithTag("variation_row").performScrollTo()
-        compose.onNodeWithTag("variation_pick_0").assertIsSelected()
-        compose.onNodeWithTag("variation_pick_2").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithTag("variation_pick_0").assertIsNotSelected()
         compose.onNodeWithText("Use design").performClick()
         waitForTag("header_settings")
         compose.onNodeWithText("Advanced").performClick()
