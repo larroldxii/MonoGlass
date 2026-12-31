@@ -103,7 +103,7 @@ internal object SignatureArt {
         }
     }
 
-    fun curve(c:Canvas,r:RectF,color:Int,hours:List<ForecastPoint>){
+    fun curve(c:Canvas,r:RectF,color:Int,hours:List<ForecastPoint>,face:Typeface=Typeface.DEFAULT){
         val step=r.width()/hours.size
         val low=hours.minOf{it.degrees}
         val high=hours.maxOf{it.degrees}
@@ -111,6 +111,7 @@ internal object SignatureArt {
         fun y(i:Int)=r.top+r.height()*(if(high==low).21f else .075f+.27f*(high-hours[i].degrees)/(high-low))
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{
             this.color=color
+            typeface=face
             textSize=min(step*.30f,r.height()*.135f)
             textAlign=Paint.Align.CENTER
             strokeWidth=min(step,r.height())*.035f

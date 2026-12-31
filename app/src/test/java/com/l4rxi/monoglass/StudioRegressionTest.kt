@@ -874,4 +874,16 @@ class StudioRegressionTest {
         assertEquals("Nothing playing",WidgetSpeech.song(null,"x",false))
         assertEquals("Temperature 70°F. Mon 72, Tue 69",WidgetSpeech.join(listOf("Temperature 70°F","—","Temperature 70°F","Mon   72\nTue   69","")))
     }
+
+    @Test fun dmSansIsForNewGalleryWidgetsOnly(){
+        StudioLibrary.designs.forEach{d->
+            val p=d.build()
+            assertTrue(d.title,p.layers.none{it.font=="Sans" && it.fontFile.isEmpty()})
+            // A saved widget reopens with the font it was given.
+            assertEquals(d.title,p.layers.map{it.font},Preset.parse(p.json()).layers.map{it.font})
+        }
+        val old=CanvasLayer.create("Text")
+        assertEquals("Sans",CanvasLayer.parse(old.json()).font)
+        assertEquals("Mono",WidgetFonts.apply(Preset(id="m",name="m",layers=listOf(old.copy(font="Mono")))).layers.single().font)
+    }
 }

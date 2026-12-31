@@ -39,7 +39,7 @@ internal object GalleryFinish {
 
     // Ordinary phones never reach the unfolded width, so short wide widgets pick their layout by shape.
     // One-row widgets get a layout of their own.
-    fun apply(source:Preset,category:String)=finish(source,category).let{
+    fun apply(source:Preset,category:String)=WidgetFonts.apply(finish(source,category)).let{
         it.copy(kit=it.kit.copy(home=it.kit.home.copy(landscape=true,strip=true)))
     }
     private fun finish(source:Preset,category:String):Preset {

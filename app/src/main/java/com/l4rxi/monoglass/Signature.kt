@@ -62,8 +62,8 @@ internal object Signature {
             listOf(layer("Ring",.12f,.035f,.76f,.68f,48,LayerBox(.035f,.055f,.44f,.89f))
                     .copy(value="Precision",option="Battery",weight=300),
                 layer("System info",.06f,.73f,.88f,.10f,14,LayerBox(.5f,.22f,.45f,.16f)).copy(option="Charging status"),
-                layer("Text",.06f,.85f,.32f,.10f,12,LayerBox(.5f,.47f,.45f,.11f)).copy(value="Bluetooth",opacity=78),
-                layer("System info",.39f,.85f,.55f,.1f,13,LayerBox(.5f,.6f,.45f,.16f)).copy(option="Bluetooth battery"))
+                layer("Text",.05f,.85f,.38f,.10f,12,LayerBox(.5f,.47f,.45f,.11f)).copy(value="Bluetooth",opacity=78),
+                layer("System info",.44f,.85f,.50f,.1f,13,LayerBox(.5f,.6f,.45f,.16f)).copy(option="Bluetooth battery"))
         },
         card("Day view","Clock on cover, agenda and local weather when unfolded",true){
             listOf(scene("Cover"),

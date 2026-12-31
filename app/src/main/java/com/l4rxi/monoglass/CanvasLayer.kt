@@ -50,7 +50,7 @@ data class CanvasLayer(
         fun create(kind:String)=CanvasLayer(kind=kind,label=kind,value=when(kind){"Text"->"Your text";"Button"->"Refresh";"Switch"->"Off";"Countdown"->java.time.LocalDate.now().plusDays(7).toString();"HA control"->"light.example";"Checklist"->"[ ] First task\n[ ] Second task";else->""},width=if(kind in listOf("Previous","Next","Play / pause","Album art","App shortcut","Icon","Analog clock","Ring")) .35f else .8f,height=when(kind){"Calendar","Agenda","Checklist","Photo collage"->.8f;"Photo","Shape","Album art","App shortcut","Icon","Analog clock","Ring","Slideshow","GIF","Music bars"->.45f;else->.20f},color=if(kind=="Shape")"#353539" else "#FFFFFF",action=when(kind){"Button"->"Refresh";"Previous","Next","Play / pause"->kind;"App shortcut"->"Open app";"HA control"->"Home Assistant";"Settings shortcut"->"Open settings";"Agenda"->"Open settings";"Weather","Slideshow"->"Refresh";else->"None"},option=when(kind){"Ring"->"Battery";"System info"->"RAM used";"Weather"->"Temperature";"HA control"->"Toggle light";"World clock"->"UTC";"Settings shortcut"->"Wi-Fi";"Agenda"->"Calendar";else->""})
         fun parse(j:JSONObject):CanvasLayer {
             fun f(key:String,default:Double)=j.optDouble(key,default).let{if(it.isFinite())it.toFloat()else default.toFloat()}
-            return CanvasLayer(id=j.optString("id",UUID.randomUUID().toString()),kind=j.optString("kind").takeIf{it in kinds}?:"Text",label=j.optString("label","Layer").take(80),x=f("x",.1),y=f("y",.1),width=f("width",.55),height=f("height",.2),value=j.optString("value","").take(if(j.optString("kind")=="Checklist")282 else 250),color=j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",opacity=j.optInt("opacity",100).coerceIn(0,100),size=j.optInt("size",24).coerceIn(8,100),radius=j.optInt("radius",10).coerceIn(0,50),align=j.optString("align","Center").takeIf{it in listOf("Left","Center","Right")}?:"Center",font=j.optString("font","Sans").takeIf{it in listOf("Sans","Serif","Mono","Condensed")}?:"Sans",bold=j.optBoolean("bold"),locked=j.optBoolean("locked"),hidden=j.optBoolean("hidden"),photo=j.optString("photo").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))}?:"",app=j.optString("app").take(200),action=j.optString("action").takeIf{it in actions}?:"None",url=j.optString("url").take(1000),group=j.optString("group").take(80),fontFile=j.optString("fontFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.font"))}?:"",iconFile=j.optString("iconFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.png"))}?:"",option=j.optString("option").take(80),accent=j.optBoolean("accent"),photos=j.optJSONArray("photos")?.let{a->(0 until minOf(a.length(),20)).map{a.optString(it)}.filter{it.matches(Regex("[a-f0-9-]+\\.jpg"))}}?:emptyList(),interval=j.optInt("interval",15).coerceIn(15,120),latitude=j.optString("latitude").take(24),longitude=j.optString("longitude").take(24),stroke=j.optInt("stroke",6).coerceIn(1,30),showValue=j.optBoolean("showValue",true),rotation=if(j.optString("kind") in listOf("Switch","Checklist"))0 else j.optInt("rotation",0).coerceIn(-180,180),shadow=j.optInt("shadow",0).coerceIn(0,24),progressStyle=j.optString("progressStyle","Rounded").takeIf{it in listOf("Rounded","Square","Segments","Dot")}?:"Rounded",shapeStyle=j.optString("shapeStyle","Rounded").takeIf{(it=="Room tile" && j.optString("kind")=="HA control") || it in listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle","Custom")}?:"Rounded",mask=j.optString("mask","Rounded").takeIf{it in listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle","Custom")}?:"Rounded",cropZoom=j.optInt("cropZoom",100).coerceIn(100,250),cropX=j.optInt("cropX",0).coerceIn(-100,100),cropY=j.optInt("cropY",0).coerceIn(-100,100),fillEnd=j.optString("fillEnd").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"",outline=j.optInt("outline",0).coerceIn(0,12),outlineColor=j.optString("outlineColor","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",glow=j.optInt("glow",0).coerceIn(0,24),glyph=j.optString("glyph").take(30),iconTint=j.optBoolean("iconTint"),iconBackground=j.optBoolean("iconBackground"),gifFile=j.optString("gifFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.gif"))}?:"",spin=j.optBoolean("spin"),weight=j.optInt("weight").takeIf{it in 100..900}?:0,fillAngle=j.optInt("fillAngle",-1).coerceIn(-1,360),shadowY=j.optInt("shadowY",2).coerceIn(-24,24),wideBox=LayerBox.parse(j.optJSONObject("wideBox")),blur=j.optInt("blur").coerceIn(0,24),condition=j.optString("condition").take(120),meter=j.optString("meter").take(120),linked=j.optBoolean("linked"),
+            return CanvasLayer(id=j.optString("id",UUID.randomUUID().toString()),kind=j.optString("kind").takeIf{it in kinds}?:"Text",label=j.optString("label","Layer").take(80),x=f("x",.1),y=f("y",.1),width=f("width",.55),height=f("height",.2),value=j.optString("value","").take(if(j.optString("kind")=="Checklist")282 else 250),color=j.optString("color","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",opacity=j.optInt("opacity",100).coerceIn(0,100),size=j.optInt("size",24).coerceIn(8,100),radius=j.optInt("radius",10).coerceIn(0,50),align=j.optString("align","Center").takeIf{it in listOf("Left","Center","Right")}?:"Center",font=j.optString("font","Sans").takeIf{it in WidgetFonts.families}?:"Sans",bold=j.optBoolean("bold"),locked=j.optBoolean("locked"),hidden=j.optBoolean("hidden"),photo=j.optString("photo").takeIf{it.matches(Regex("[a-f0-9-]+\\.jpg"))}?:"",app=j.optString("app").take(200),action=j.optString("action").takeIf{it in actions}?:"None",url=j.optString("url").take(1000),group=j.optString("group").take(80),fontFile=j.optString("fontFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.font"))}?:"",iconFile=j.optString("iconFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.png"))}?:"",option=j.optString("option").take(80),accent=j.optBoolean("accent"),photos=j.optJSONArray("photos")?.let{a->(0 until minOf(a.length(),20)).map{a.optString(it)}.filter{it.matches(Regex("[a-f0-9-]+\\.jpg"))}}?:emptyList(),interval=j.optInt("interval",15).coerceIn(15,120),latitude=j.optString("latitude").take(24),longitude=j.optString("longitude").take(24),stroke=j.optInt("stroke",6).coerceIn(1,30),showValue=j.optBoolean("showValue",true),rotation=if(j.optString("kind") in listOf("Switch","Checklist"))0 else j.optInt("rotation",0).coerceIn(-180,180),shadow=j.optInt("shadow",0).coerceIn(0,24),progressStyle=j.optString("progressStyle","Rounded").takeIf{it in listOf("Rounded","Square","Segments","Dot")}?:"Rounded",shapeStyle=j.optString("shapeStyle","Rounded").takeIf{(it=="Room tile" && j.optString("kind")=="HA control") || it in listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle","Custom")}?:"Rounded",mask=j.optString("mask","Rounded").takeIf{it in listOf("Rounded","Rectangle","Circle","Oval","Diamond","Triangle","Custom")}?:"Rounded",cropZoom=j.optInt("cropZoom",100).coerceIn(100,250),cropX=j.optInt("cropX",0).coerceIn(-100,100),cropY=j.optInt("cropY",0).coerceIn(-100,100),fillEnd=j.optString("fillEnd").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"",outline=j.optInt("outline",0).coerceIn(0,12),outlineColor=j.optString("outlineColor","#FFFFFF").takeIf{it.matches(Regex("#[0-9a-fA-F]{6}"))}?:"#FFFFFF",glow=j.optInt("glow",0).coerceIn(0,24),glyph=j.optString("glyph").take(30),iconTint=j.optBoolean("iconTint"),iconBackground=j.optBoolean("iconBackground"),gifFile=j.optString("gifFile").takeIf{it.matches(Regex("[a-f0-9-]+\\.gif"))}?:"",spin=j.optBoolean("spin"),weight=j.optInt("weight").takeIf{it in 100..900}?:0,fillAngle=j.optInt("fillAngle",-1).coerceIn(-1,360),shadowY=j.optInt("shadowY",2).coerceIn(-24,24),wideBox=LayerBox.parse(j.optJSONObject("wideBox")),blur=j.optInt("blur").coerceIn(0,24),condition=j.optString("condition").take(120),meter=j.optString("meter").take(120),linked=j.optBoolean("linked"),
                 displayOn=j.optString("displayOn").takeIf{it in listOf("Cover","Unfolded")}?:"Both",
                 showWhen=j.optString("showWhen").takeIf{it in listOf("Collapsed","Expanded")}?:"Always",
                 tracking=j.optInt("tracking").coerceIn(-5,30),shadowX=j.optInt("shadowX").coerceIn(-24,24),
@@ -111,6 +111,7 @@ object CanvasArt {
             "Matrix"->return ctx.resources.getFont(R.font.mg_matrix)
             "Segments"->return ctx.resources.getFont(R.font.mg_segments)
         }
+        if(WidgetFonts.uses(l))return WidgetFonts.dm(ctx,if(l.weight==0)(if(l.bold)700 else 400) else l.weight)
         val imported=if(l.fontFile.isNotEmpty())runCatching{faces.get(l.fontFile)?:Typeface.createFromFile(File(ctx.filesDir,l.fontFile)).also{faces.put(l.fontFile,it)}}.getOrNull()else null; val base=imported?:Typeface.create(when(l.font){"Serif"->"serif";"Mono"->"monospace";"Condensed"->"sans-serif-condensed";else->"sans-serif"},Typeface.NORMAL)
         val weight=if(l.weight==0) (if(l.bold)700 else 400) else l.weight
         return if(android.os.Build.VERSION.SDK_INT>=28)Typeface.create(base,weight,false)
@@ -202,7 +203,7 @@ object CanvasArt {
             if(backdrop && p.glassStyle!=NocturneArt.surface)SignatureArt.scene(c,bounds,p,scale,49,weather=true)
             val chart=if(station.height>.4f)RectF(w*.47f,h*.38f,w*.94f,h*.91f)
                 else RectF(w*.08f,h*.57f,w*.92f,h*.94f)
-            EditionArt.daylight(c,chart,sunlight,tint(station),HourStyle.is24(ctx))
+            EditionArt.daylight(c,chart,sunlight,tint(station),HourStyle.is24(ctx),WidgetFonts.detail(ctx,station))
             c.restore()
         }
         if(!nativeClock && animationMs>0 && sky!=null)Atmosphere.draw(c,p,w,h,scale,sky,animationMs)
@@ -227,7 +228,7 @@ object CanvasArt {
             if(l.kind=="Shape"&&l.glow>0)c.drawPath(Contour.path(l,r,scale),Paint(paint).apply{maskFilter=BlurMaskFilter((l.glow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.OUTER)})
             c.clipRect(r)
             when(l.kind) {
-                "Shape"->if(l.option=="Zone label")EditionArt.zoneLabel(c,r,l,p,tint(l.copy(color=p.color)),now.toInstant())
+                "Shape"->if(l.option=="Zone label")EditionArt.zoneLabel(c,r,l,p,tint(l.copy(color=p.color)),now.toInstant(),WidgetFonts.detail(ctx,l))
                 else if(l.option=="Moonrise"){if(backdrop)SignatureArt.scene(c,r,p,scale,l.opacity)}
                 else if(l.option=="Steel bezel" || l.option=="Black bezel")BlackDetails.bezel(c,r,l) else {val path=Contour.path(l,r,scale)
                     if(l.fillEnd.isNotEmpty()){
@@ -354,10 +355,10 @@ object CanvasArt {
                 }
                 "Calendar"->if(l.option=="Dates")NocturneArt.month(c,r,tint(l),face(ctx,l))
                 else if(l.option=="Week strip" || l.option=="Week dates")NocturneArt.week(c,r,tint(l),face(ctx,l),l.option=="Week strip")
-                else if(l.option=="Week agenda")EditionArt.week(ctx,c,r,tint(l),sample)
+                else if(l.option=="Week agenda")EditionArt.week(ctx,c,r,tint(l),sample,WidgetFonts.detail(ctx,l))
                 else if(l.option=="Paper" || l.option=="Sunday grid")SignatureArt.paper(c,r,tint(l),face(ctx,l),l.option=="Sunday grid") else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
                 "Countdown"->if(l.option=="Deadline")EditionArt.deadline(c,r,l,tint(l),java.time.LocalDate.now(),
-                    p.glassStyle==NocturneArt.surface)
+                    p.glassStyle==NocturneArt.surface,if(WidgetFonts.uses(l)){w->WidgetFonts.dm(ctx,w)} else null)
                     else text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
                 "Ring"->{
                     val bounds=RectF(r)
@@ -382,10 +383,10 @@ object CanvasArt {
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant(),HourStyle.is24(ctx)))
                 "Agenda" -> if(l.value=="Timeline" && l.option!="Next countdown"){
                     val rows=if(sample)sampleAgenda(ctx,"  ") else UtilityElements.agenda(ctx)
-                    WidgetDetails.timeline(c,r,tint(l),l.size*scale,if(l.option=="Compact")rows.take(2) else rows)
+                    WidgetDetails.timeline(c,r,tint(l),l.size*scale,if(l.option=="Compact")rows.take(2) else rows,WidgetFonts.detail(ctx,l))
                 }else if(sample){
                     if(l.option=="Next countdown")text(ctx,c,r,l,scale,"In 24m\nDesign review")
-                    else UtilityElements.rows(c,r,l,scale,sampleAgenda(ctx,"   "),false)
+                    else UtilityElements.rows(c,r,l,scale,sampleAgenda(ctx,"   "),false,WidgetFonts.detail(ctx,l))
                 }else if (l.option=="Next countdown") {
                     val event = UtilityElements.agenda(ctx,countdown=true).firstOrNull()
                     text(ctx,c,r,l,scale,event?.replaceFirst("  ","\n") ?: if (
@@ -393,7 +394,7 @@ object CanvasArt {
                     ) "No timed events this week" else "Allow calendar access")
                 } else {
                     val rows=UtilityElements.agenda(ctx)
-                    UtilityElements.rows(c,r,l,scale,if(l.option=="Compact")rows.take(if(r.height()>65*scale)2 else 1) else rows,false)
+                    UtilityElements.rows(c,r,l,scale,if(l.option=="Compact")rows.take(if(r.height()>65*scale)2 else 1) else rows,false,WidgetFonts.detail(ctx,l))
                 }
                 "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.today().value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
                 "Photo collage"->if(l.option=="Filmstrip"){
@@ -420,7 +421,7 @@ object CanvasArt {
                     val bounds=if(l.value=="Metric")WidgetDetails.metric(c,r,tint(l),when(l.option){
                         "Battery temperature"->"Battery temp"
                         else->l.option
-                    })else r
+                    },WidgetFonts.detail(ctx,l))else r
                     text(ctx,c,bounds,l,scale,(if(sample)GallerySamples.readings[l.option] else null)?:AdvancedElements.system(ctx,l.option))
                 }
                 "Weather"->{
@@ -431,7 +432,7 @@ object CanvasArt {
                         paint.alpha=paint.alpha*60/100
                         if(l.id==ageLayer && r.height()>=34*scale){
                             val split=r.bottom-min(r.height()*.26f,15*scale)
-                            text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(size=11,font="Sans",fontFile="",glow=0,outline=0,shadow=0),scale,age)
+                            text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(size=11,font=if(WidgetFonts.uses(l))l.font else "Sans",fontFile="",glow=0,outline=0,shadow=0),scale,age)
                             r.bottom=split
                             noted=true
                         }
@@ -451,12 +452,12 @@ object CanvasArt {
                     else if(l.value=="Lumen hours" && points.isNotEmpty())LumenArt.hours(c,r,tint(l),points,face(ctx,l))
                     else if(l.value=="Sky" && l.option=="Condition"){
                         val night=sunlight?.let{it.fraction==null && it.rise!="—"}?:false
-                        EditionArt.sky(c,r,field,night,tint(l))
+                        EditionArt.sky(c,r,field,night,tint(l),WidgetFonts.detail(ctx,l))
                     }else if(l.value=="Condition icon" && l.option=="Condition"){
                         text(ctx,c,WidgetDetails.condition(c,r,tint(l),field),l,scale,field)
                     }else if(l.value=="Metric" && l.option in listOf("Humidity","Wind")){
-                        text(ctx,c,WidgetDetails.metric(c,r,tint(l),l.option),l,scale,field.removeSuffix(" RH"))
-                    }else if(points.size>=2)SignatureArt.curve(c,r,tint(l),points)
+                        text(ctx,c,WidgetDetails.metric(c,r,tint(l),l.option,WidgetFonts.detail(ctx,l)),l,scale,field.removeSuffix(" RH"))
+                    }else if(points.size>=2)SignatureArt.curve(c,r,tint(l),points,WidgetFonts.detail(ctx,l))
                     else if(l.action==HomePanels.weather && l.option!="Temperature" && '\n' in field){
                         val lines=field.lines()
                         val columns=if(r.width()>r.height()*1.5f)2 else 1
@@ -499,7 +500,7 @@ object CanvasArt {
                         "Activate scene"->"Evening"
                         else->"On"
                     }
-                    if(l.shapeStyle=="Room tile")EditionArt.room(c,r,l,status,tint(l))
+                    if(l.shapeStyle=="Room tile")EditionArt.room(c,r,l,status,tint(l),WidgetFonts.detail(ctx,l))
                     else if(r.height()<34*scale)text(ctx,c,r,l,scale,l.label+" · "+status)
                     else{
                         val mid=r.centerY()
@@ -575,6 +576,7 @@ object CanvasArt {
             val child=RemoteViews(ctx.packageName,when{
                 l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
                 l.kind=="Clock" && l.option=="Segments"->R.layout.clock_segments
+                clock && WidgetFonts.uses(l)->WidgetFonts.clockLayout(l)?:R.layout.custom_clock
                 l.weight==300 && (l.kind=="Clock" || l.kind=="Date" && l.option=="Day")->R.layout.light_clock
                 clock->R.layout.custom_clock;analog && l.option=="Index"->R.layout.index_analog;analog->R.layout.custom_analog;else->R.layout.custom_hit})
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
@@ -603,7 +605,7 @@ object CanvasArt {
                     child.setCharSequence(target,"setFormat12Hour",when(l.option){"Hours"->"h";"Minutes"->"mm";else->"h:mm"})
                     child.setCharSequence(target,"setFormat24Hour",when(l.option){"Hours"->"HH";"Minutes"->"mm";else->"HH:mm"})
                 }
-                val pixels=minOf(l.size*ctx.resources.displayMetrics.scaledDensity,r.height()*.76f,r.width()/(chars*(if(l.kind=="Date").62f else .59f)))
+                val pixels=minOf(l.size*ctx.resources.displayMetrics.scaledDensity,r.height()*.76f,r.width()/(chars*WidgetFonts.advance(l,chars)))
                 child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_PX,pixels.coerceAtLeast(1f))
                 child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
                 if(l.kind=="World clock"){child.setString(target,"setTimeZone",UtilityElements.zone(l.option).id);child.setCharSequence(target,"setFormat12Hour",HourStyle.worldPattern());child.setCharSequence(target,"setFormat24Hour","HH:mm")}

@@ -72,10 +72,11 @@ internal object WidgetDetails {
         return RectF(left+side+gap,r.top,left+side+gap+width,r.bottom)
     }
 
-    fun metric(c:Canvas,r:RectF,ink:Int,label:String):RectF {
+    fun metric(c:Canvas,r:RectF,ink:Int,label:String,face:Typeface=Typeface.DEFAULT):RectF {
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=ink;alpha=Color.alpha(ink)/11}
         val radius=r.height()*.27f
         c.drawRoundRect(r,radius,radius,p)
+        p.typeface=face
         p.color=ink
         p.alpha=Color.alpha(ink)*3/4
         p.textSize=min(r.height()*.195f,r.width()*.11f)
@@ -87,10 +88,10 @@ internal object WidgetDetails {
         return RectF(r.left,r.top+r.height()*.37f,r.right,r.bottom-r.height()*.055f)
     }
 
-    fun timeline(c:Canvas,r:RectF,ink:Int,size:Float,rows:List<String>){
+    fun timeline(c:Canvas,r:RectF,ink:Int,size:Float,rows:List<String>,face:Typeface=Typeface.DEFAULT){
         if(rows.isEmpty())return
         val height=r.height()/rows.size
-        val p=TextPaint(Paint.ANTI_ALIAS_FLAG).apply{color=ink}
+        val p=TextPaint(Paint.ANTI_ALIAS_FLAG).apply{color=ink;typeface=face}
         val radius=min(height*.105f,r.width()*.02f)
         val x=r.left+radius*1.5f
         p.strokeWidth=radius*.42f
