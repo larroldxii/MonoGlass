@@ -17,6 +17,8 @@ New widgets choose their layout by shape. A wide, short widget uses the wide lay
 
 New widgets are set in DM Sans, which ships with the app under the [SIL Open Font License](app/src/main/assets/licenses/DM-Sans-OFL.txt). Placed widgets keep their font, and you can pick any font per layer.
 
+The 19 main gallery widgets each have three variations. Open a widget and pick one under Variations before you use the design.
+
 The quick editor groups the nine surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
 
 ## Backups

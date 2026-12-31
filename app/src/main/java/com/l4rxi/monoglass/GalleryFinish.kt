@@ -45,6 +45,8 @@ internal object GalleryFinish {
     private fun finish(source:Preset,category:String):Preset {
         // Nocturne layouts are composed as finished sheets with their own type scale.
         if(source.glassStyle==NocturneArt.surface)return BlackStyle.display(source)
+        // Variations are finished the same way. Their light cards keep plain inks, which are flipped when drawn.
+        if(category=="Variations")return source
         val base=surface(responsive(source),category)
         val p=base.copy(layout=base.layout.copy(adaptive=true,readable=true),wideLayout=base.wideLayout?.copy(adaptive=true,readable=true))
         val margin=when(category){

@@ -62,8 +62,15 @@ internal object Strip {
         private fun all(kind:String)=content.filter{it.kind==kind}
 
         fun compose():Boolean {
-            val rings=all("Ring")
+            val rings=all("Ring").ifEmpty{content.filter{it.kind=="Progress" && it.option=="Dots"}}
             val zones=all("World clock")
+            val cells=content.filter{it.kind=="System info" && it.value=="Metric"}
+            if(cells.size>=3 && cells.size==content.size && roomy){
+                val each=(w-2*pad+6)/cells.size
+                cells.forEachIndexed{i,l->put(l,pad+i*each,pad,each-6,inner){it.copy(size=it.size.coerceAtMost(14))}}
+                return true
+            }
+            if((rings.size>=2 || zones.size>=2) && roomy)opener(rings.size>=2)
             if(rings.size>=2)return ringColumns(rings)
             if(zones.size>=2)return zoneColumns(zones)
             // Several labelled meters already read well side by side.
@@ -171,6 +178,14 @@ internal object Strip {
             return placed.isNotEmpty()
         }
 
+        /** A local clock or a large charge reading still leads a row of dials or cities. */
+        private fun opener(dials:Boolean){
+            val l=content.firstOrNull{if(dials)it.kind=="Battery" && it.size>=60 else it.kind=="Clock"}?:return
+            val span=if(dials)inner*2f else inner*2.3f
+            put(l,left-2,pad,span,inner){it.copy(size=if(dials)minOf(h*.56f,60f).toInt() else 100,align="Left",option=if(dials)"" else it.option)}
+            left+=span+10
+        }
+
         private fun meter(rest:List<CanvasLayer>)=rest.firstOrNull{line(it) && it.meter.isNotBlank()}
 
         /** Keeps a caption with the reading it names. */
@@ -234,7 +249,7 @@ internal object Strip {
                 if(content.any{l->l.kind=="Clock"})return@let
                 if(w>=240 || !playing)return square(it,if(it.option=="Tape")inner*1.4f else inner)
             }
-            content.firstOrNull{it.kind=="Analog clock"}?.let{l->
+            content.firstOrNull{it.kind=="Analog clock"}?.takeIf{content.none{l->l.kind=="Clock"}}?.let{l->
                 val bezel=content.firstOrNull{it.kind=="Shape" && it.option.endsWith("bezel")}
                 val x=if(rounded)side*.8f else pad+2
                 if(bezel!=null)put(bezel,x-3,pad-3,inner+6,inner+6)
@@ -339,14 +354,14 @@ internal object Strip {
             val under=rings.mapNotNull{r->plain.firstOrNull{
                 it.x+it.width/2 in r.x..(r.x+r.width) && it.y>=r.y+r.height*.6f && it.width<=r.width*1.5f}}.distinct()
             val labels=if(under.size==rings.size)under else plain.takeIf{all("Text").size==rings.size && it.size==rings.size}.orEmpty()
-            val each=(w-2*side)/rings.size
+            val each=(right-left)/rings.size
             val named=labels.isNotEmpty()
             // Captions sit under the rings. A wide column in a very short row keeps them alongside.
             val below=named && each>=60 && inner>=52
             val beside=named && !below && each>=112
             val d=minOf(if(below)inner-16 else inner,each-6)
             rings.forEachIndexed{i,l->
-                val x=side+i*each
+                val x=left+i*each
                 if(beside){
                     val ring=minOf(d,each*.4f)
                     put(l,x,(h-ring)/2,ring,ring)
@@ -362,9 +377,10 @@ internal object Strip {
         private fun zoneColumns(zones:List<CanvasLayer>):Boolean {
             val names=content.filter{it.kind=="Shape" && it.option=="Zone label"}
             val captions=all("Text")
-            val shown=zones.take(((w-2*pad)/88).toInt().coerceIn(1,zones.size))
-            val start=side-4
-            val each=(w-2*start)/shown.size
+            val start=left-4
+            val room=right+4-start
+            val shown=zones.take(((room+2*(side-4-pad))/(if(zones.size>3)80 else 88)).toInt().coerceIn(1,zones.size))
+            val each=room/shown.size
             shown.forEachIndexed{i,l->
                 val x=start+i*each
                 val name=names.firstOrNull{it.value==zones.indexOf(l).toString()}?:captions.getOrNull(i)

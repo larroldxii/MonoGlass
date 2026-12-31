@@ -886,4 +886,29 @@ class StudioRegressionTest {
         assertEquals("Sans",CanvasLayer.parse(old.json()).font)
         assertEquals("Mono",WidgetFonts.apply(Preset(id="m",name="m",layers=listOf(old.copy(font="Mono")))).layers.single().font)
     }
+
+    @Test fun everyMainWidgetHasThreeWorkingVariations(){
+        val library=StudioLibrary.designs.associateBy{it.title}
+        assertTrue((GalleryShelf.opening+listOf("Today's checklist","Across the world","Photo mosaic","Usage today","Quick controls","Room dashboard")).all{it in Variations.widgets})
+        val titles=Variations.widgets.flatMap{Variations.of(it)}.map{it.title}
+        assertEquals(titles.size,titles.distinct().size)
+        for(widget in Variations.widgets){
+            assertTrue(widget,widget in library)
+            assertEquals(widget,3,Variations.of(widget).size)
+            Variations.of(widget).forEach{d->
+                val p=d.build()
+                val saved=Preset.parse(p.json())
+                assertEquals(d.title,p.layers.map{it.kind+it.option+it.value},saved.layers.map{it.kind+it.option+it.value})
+                assertTrue(d.title,p.kit.home.landscape && p.kit.home.strip && p.layers.none{it.font=="Sans"})
+                for((w,h) in listOf(170 to 170,170 to 80,250 to 60,350 to 80,350 to 160,440 to 200)){
+                    val view=StudioParts.forSize(p,w,h)
+                    val shown=view.layers.filterNot{it.hidden}
+                    assertTrue(d.title+" "+w+"x"+h,shown.isNotEmpty())
+                    shown.forEach{assertTrue(d.title+" "+w+"x"+h+" "+it.kind,it.x>=-.001f && it.y>=-.001f && it.x+it.width<=1.002f && it.y+it.height<=1.002f)}
+                    // Controls stay reachable at every size.
+                    if(p.layers.any{it.kind=="Play / pause"})assertTrue(d.title+" "+w+"x"+h,shown.any{it.kind=="Play / pause"})
+                }
+            }
+        }
+    }
 }
