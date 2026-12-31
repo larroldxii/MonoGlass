@@ -2062,6 +2062,8 @@ class StudioNavigationTest {
             navigate("Create")
             compose.onNodeWithTag("create_Weather",useUnmergedTree=true).performScrollTo().performClick()
             waitForTag("weather_city")
+            // The chips scroll sideways, so bring the page to the note below them first.
+            compose.onNodeWithText("New weather widgets start",substring=true).performScrollTo()
             compose.onNodeWithTag("units_°C · km/h").performScrollTo().performClick().assertIsSelected()
             check(Units.current(compose.activity)==Units(false,false))
             compose.onNodeWithTag("weather_manual").performScrollTo().performClick()
