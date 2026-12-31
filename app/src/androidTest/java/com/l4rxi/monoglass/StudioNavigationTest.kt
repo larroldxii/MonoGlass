@@ -1363,6 +1363,8 @@ class StudioNavigationTest {
                     val layout=StudioParts.forWidth(p,w)
                     check(CanvasArt.render(c,layout,w,h,1f).width==w)
                     val view=CanvasArt.views(c,654321,layout,w,h).apply(c,android.widget.FrameLayout(c))
+                    // Launchers keep their own round corners off a widget that marks its background this way.
+                    if(android.os.Build.VERSION.SDK_INT>=31)check(view.findViewById<android.view.View>(android.R.id.background).clipToOutline)
                     if(p.layers.any{it.option in listOf("Matrix","Segments")}){
                         val clock=view.findViewById<android.widget.TextClock>(R.id.layer_clock)
                         check(clock.format12Hour.toString()=="h:mm" && clock.format24Hour.toString()=="HH:mm")

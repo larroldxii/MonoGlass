@@ -1,4 +1,8 @@
+<!-- android:id/background with clipToOutline tells launchers that this widget shapes its own corners. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:clipToOutline="true"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+<FrameLayout
     android:id="@+id/custom_root" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/custom_bitmap" android:layout_width="match_parent"
         android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="Live MonoGlass widget"/>
@@ -6,4 +10,5 @@
         android:layout_height="match_parent" android:inAnimation="@anim/live_in" android:outAnimation="@anim/live_out"
         android:autoStart="true" android:flipInterval="240"/>
     <FrameLayout android:id="@+id/custom_layers" android:layout_width="match_parent" android:layout_height="match_parent"/>
+</FrameLayout>
 </FrameLayout>

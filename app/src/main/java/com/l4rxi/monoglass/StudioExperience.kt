@@ -1,5 +1,6 @@
 package com.l4rxi.monoglass
 
+import kotlin.math.roundToInt
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -212,26 +213,20 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
         }
     }
     val display=remember(p,if(motion)tick/100 else tick,foreground){if(p.smart.mode in listOf("Dawn / dusk","Saved styles","Wallpaper","Daily light"))SmartRules.effective(context,p) else p}
-    return remember(display, size, revision, foreground, tick, playback,motion,weather) {
-        val (model,width,height)=previewFrame(display,size)
-        CanvasArt.render(context,model,width,height,width/370f,sky=weather,playback=playback,spectrum=if(motion)spectrum?.read() else null,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L)
+    val placed=LocalHomeSize.current
+    return remember(display, size, placed, revision, foreground, tick, playback,motion,weather) {
+        val (model,width,height,scale)=previewFrame(display,size,placed)
+        CanvasArt.render(context,model,width,height,scale,sky=weather,playback=playback,spectrum=if(motion)spectrum?.read() else null,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L)
     }
 }
 
-internal fun previewFrame(p:Preset,size:String):Triple<Preset,Int,Int>{
-    val ratio = when (size) {
-        "Wide" -> 2.2f
-        "Small", "Large" -> 1f
-        "Custom" -> p.canvasWidth.toFloat() / p.canvasHeight.coerceAtLeast(1)
-        else -> 1.5f
-    }.coerceIn(.25f, 6f)
-    val width = minOf(480, (700 * ratio).toInt())
-    val dp=when(size){
-        "Wide"->maxOf(440,p.wideAt)
-        "Custom"->p.canvasWidth
-        else->if(p.wideAt>0)minOf(300,p.wideAt-1)else 300
-    }
-    return Triple(StudioParts.forSize(p,dp,(dp/ratio).toInt()),width,(width/ratio).toInt().coerceIn(80,700))
+/** A design laid out at its home screen size, with the picture size to draw and the scale between them. */
+internal data class PreviewFrame(val model:Preset,val width:Int,val height:Int,val scale:Float)
+
+internal fun previewFrame(p:Preset,size:String,placed:Pair<Int,Int>?=null):PreviewFrame{
+    val (w,h)=HomeSize.box(p,size,placed)
+    val scale=640f/maxOf(w,h)
+    return PreviewFrame(StudioParts.forSize(p,w,h),(w*scale).roundToInt().coerceAtLeast(1),(h*scale).roundToInt().coerceAtLeast(1),scale)
 }
 
 // Keep the latest edits across sessions. Group continuous slider movements and typing into a single edit.

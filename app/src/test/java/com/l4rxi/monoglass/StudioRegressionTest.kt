@@ -886,6 +886,34 @@ class StudioRegressionTest {
         assertEquals("Mono",WidgetFonts.apply(Preset(id="m",name="m",layers=listOf(old.copy(font="Mono")))).layers.single().font)
     }
 
+    @Test fun previewsUseHomeScreenSizes(){
+        // Portrait is narrowest by tallest. A two by two widget on a phone is taller than it is wide.
+        assertEquals(180 to 217,HomeSize.pick(listOf(180 to 217,390 to 92),180,390,92,217,false))
+        assertEquals(390 to 92,HomeSize.pick(listOf(180 to 217,390 to 92),180,390,92,217,true))
+        assertEquals(180 to 217,HomeSize.pick(emptyList(),180,390,92,217,false))
+        assertEquals(null,HomeSize.pick(emptyList(),0,0,0,0,false))
+        val p=Preset(type="Custom",wideAt=360)
+        assertTrue(HomeSize.ratio(p,"Small")<1f)
+        assertTrue(HomeSize.wide(p,"Wide"));assertFalse(HomeSize.wide(p,"Large"))
+        assertEquals(200 to 230,HomeSize.box(p,HomeSize.PLACED,200 to 230))
+        assertEquals(200 to 194,HomeSize.box(p.copy(kit=p.kit.copy(pages=listOf("a"))),HomeSize.PLACED,200 to 230))
+    }
+
+    @Test fun drawnDatesTurnOverAfterMidnight(){
+        val zone=java.time.ZoneId.of("America/New_York")
+        val late=java.time.ZonedDateTime.of(2026,12,31,23,59,30,0,zone).toInstant().toEpochMilli()
+        assertEquals(31_000L,DayTurn.next(late,zone)-late)
+    }
+
+    @Test fun launcherClocksUseThePhonesFonts(){
+        val clock=CanvasLayer.create("Clock").copy(font=WidgetFonts.DM,weight=700)
+        assertEquals(R.layout.clock_bold,WidgetFonts.clockLayout(clock))
+        assertEquals(R.layout.light_clock,WidgetFonts.clockLayout(clock.copy(weight=300)))
+        assertEquals(R.layout.clock_serif,WidgetFonts.clockLayout(clock.copy(font="Serif",weight=400)))
+        assertTrue(WidgetFonts.drawnDate(clock.copy(kind="Date")))
+        assertFalse(WidgetFonts.drawnDate(clock.copy(kind="Date",font="Sans")))
+    }
+
     @Test fun mainWidgetsShareTheFlatLook(){
         val library=StudioLibrary.designs.associateBy{it.title}
         val main=GalleryShelf.opening+listOf("Today's checklist","Across the world","Photo mosaic","Usage today","Quick controls","App list","App grid","Room dashboard")

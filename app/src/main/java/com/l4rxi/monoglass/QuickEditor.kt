@@ -125,7 +125,9 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->message=if(granted)"Calendar connected" else "Calendar access not granted";tick++;Weather.refreshAll(context)}
     val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(if(l.kind=="Photo collage")6 else 20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
     var inspect by rememberSaveable(p.id){mutableStateOf(false)}
-    if(inspect)InteractivePreview(p,previewSize,previewSize=="Wide",tick){inspect=false}
+    val placed=LocalHomeSize.current
+    val sizes=listOfNotNull(HomeSize.PLACED.takeIf{placed!=null})+listOf("Small","Medium","Wide","Large")
+    if(inspect)InteractivePreview(p,previewSize,HomeSize.wide(p,previewSize,placed),tick){inspect=false}
     val spectrum=remember(p.id){Spectrum()}
     val image=liveCanvasImage(p,previewSize,tick,spectrum)
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -136,7 +138,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             IconButton(onClick=onSettings,modifier=Modifier.testTag("header_settings")){StudioIcon("Settings","Settings")}
         }
         AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
-            PreviewScene(Modifier.fillMaxWidth().height(if(previewSize=="Wide")200.dp else 230.dp)){
+            PreviewScene(Modifier.fillMaxWidth().height(if(HomeSize.ratio(p,previewSize,placed)>1.5f)200.dp else 260.dp)){
                 Image(image.asImageBitmap(),"Live widget preview",Modifier.fillMaxSize().padding(18.dp),contentScale=ContentScale.Fit)
                 FilledTonalIconButton(onClick={inspect=true},modifier=Modifier.align(Alignment.BottomEnd).testTag("quick_preview")){
                     StudioIcon("Search","Preview")
@@ -154,8 +156,8 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             }
             if(tab=="Layout"){
                 Text("Preview size")
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("Small","Medium","Wide","Large").forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(when(s){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";else->"4×4"})})}}
-                StylePanel(p,previewSize=="Wide",{onSize(if(it)"Wide" else "Large")}){changed(it)}
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){sizes.forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(HomeSize.label(s))})}}
+                StylePanel(p,HomeSize.wide(p,previewSize,placed),{onSize(if(it)"Wide" else "Large")}){changed(it)}
             }else if(tab=="Style"){
                 FilledTonalButton(onClick={studio=true},modifier=Modifier.fillMaxWidth().testTag("style_studio")){
                     Text("Style studio")

@@ -142,7 +142,8 @@ internal fun positionLayers(p:Preset,wide:Boolean,ids:Set<String>,axis:Boolean,o
 }
 
 @Composable internal fun GuideOverlay(p:Preset,mode:String,selected:List<String>){
-    val (model,w,h)=remember(p,mode){previewFrame(p,mode)}
+    val placed=LocalHomeSize.current
+    val (model,w,h)=remember(p,mode,placed){previewFrame(p,mode,placed)}
     Canvas(Modifier.fillMaxSize().padding(10.dp)){
         val scale=minOf(size.width/w,size.height/h)
         val width=w*scale

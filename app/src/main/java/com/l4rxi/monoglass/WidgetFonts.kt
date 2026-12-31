@@ -26,19 +26,43 @@ internal object WidgetFonts {
     /** Small print inside charts and lists. Layers in any other family keep the phone's font there. */
     fun detail(ctx:Context,l:CanvasLayer,weight:Int=400):Typeface=if(uses(l))dm(ctx,weight) else Typeface.DEFAULT
 
-    /** Live clocks need the font named in their layout. */
-    fun clockLayout(l:CanvasLayer)=if(!uses(l))null else when{
-        l.weight in 1..350->R.layout.clock_dm_light
-        l.weight>=700->R.layout.clock_dm_bold
-        l.weight>=500 || l.bold->R.layout.clock_dm_medium
-        else->R.layout.clock_dm
+    fun weight(l:CanvasLayer)=if(l.weight==0)(if(l.bold)700 else 400) else l.weight
+
+    /** Launchers draw live clocks themselves and refuse fonts from another app, so these use the phone's fonts. */
+    fun launcherClock(l:CanvasLayer)=l.kind in listOf("Clock","World clock") && l.fontFile.isEmpty()
+
+    /** Dates change once a day, so they can be drawn into the widget picture in any font. */
+    fun drawnDate(l:CanvasLayer)=l.kind=="Date" && (uses(l) || l.fontFile.isNotEmpty())
+
+    fun clockLayout(l:CanvasLayer):Int {
+        val weight=weight(l)
+        val bold=weight>=600
+        return when(l.font){
+            "Serif"->if(bold)R.layout.clock_serif_bold else R.layout.clock_serif
+            "Mono"->if(bold)R.layout.clock_mono_bold else R.layout.clock_mono
+            "Condensed"->if(bold)R.layout.clock_condensed_bold else R.layout.clock_condensed
+            else->when{weight<=350->R.layout.light_clock;weight<=450->R.layout.custom_clock;bold->R.layout.clock_bold;else->R.layout.clock_medium}
+        }
     }
 
-    /** Average character width in ems. DM Sans has a wide zero, which matters most for two digits. */
-    fun advance(l:CanvasLayer,chars:Float):Float {
-        val date=l.kind=="Date"
-        if(!uses(l))return if(date).62f else .59f
-        return if(chars<=2f).74f else if(date).65f else .67f
+    /** The same faces as [clockLayout], for previews. */
+    fun clockFace(l:CanvasLayer):Typeface {
+        val weight=weight(l)
+        val style=if(weight>=600)Typeface.BOLD else Typeface.NORMAL
+        return when(l.font){
+            "Serif"->Typeface.create("serif",style)
+            "Mono"->Typeface.create("monospace",style)
+            "Condensed"->Typeface.create("sans-serif-condensed",style)
+            else->if(weight<=350)Typeface.create("sans-serif-light",Typeface.NORMAL)
+                else if(weight in 451..599)Typeface.create("sans-serif-medium",Typeface.NORMAL) else Typeface.create("sans-serif",style)
+        }
+    }
+
+    /** The widest time a clock can show, so it keeps one size all day. */
+    fun widest(l:CanvasLayer,is24:Boolean)=when{
+        l.option in listOf("Hours","Minutes")->"00"
+        l.kind=="World clock" && !is24->"00:00 PM"
+        else->"00:00"
     }
 
     /** New gallery widgets use DM Sans wherever a design asks for the plain family. */

@@ -111,11 +111,22 @@ object CanvasArt {
             "Matrix"->return ctx.resources.getFont(R.font.mg_matrix)
             "Segments"->return ctx.resources.getFont(R.font.mg_segments)
         }
+        if(WidgetFonts.launcherClock(l))return WidgetFonts.clockFace(l)
         if(WidgetFonts.uses(l))return WidgetFonts.dm(ctx,if(l.weight==0)(if(l.bold)700 else 400) else l.weight)
         val imported=if(l.fontFile.isNotEmpty())runCatching{faces.get(l.fontFile)?:Typeface.createFromFile(File(ctx.filesDir,l.fontFile)).also{faces.put(l.fontFile,it)}}.getOrNull()else null; val base=imported?:Typeface.create(when(l.font){"Serif"->"serif";"Mono"->"monospace";"Condensed"->"sans-serif-condensed";else->"sans-serif"},Typeface.NORMAL)
         val weight=if(l.weight==0) (if(l.bold)700 else 400) else l.weight
         return if(android.os.Build.VERSION.SDK_INT>=28)Typeface.create(base,weight,false)
             else Typeface.create(base,if(weight>=600)Typeface.BOLD else Typeface.NORMAL)
+    }
+    /** The size [text] settles on for the widest time, so the launcher's clock matches the preview. */
+    private fun clockSize(ctx:Context,l:CanvasLayer,r:RectF,density:Float):Float {
+        val paint=Paint().apply{typeface=face(ctx,l);textSize=l.size*density}
+        if(l.option in listOf("Matrix","Segments"))paint.textSize=minOf(paint.textSize,((r.width()-5*density)/2.7f).coerceAtLeast(1f))
+        val metrics=paint.fontMetrics
+        paint.textSize=minOf(paint.textSize,r.height()*(paint.textSize/(metrics.descent-metrics.ascent).coerceAtLeast(1f)).coerceIn(.76f,.86f))
+        val need=paint.measureText(WidgetFonts.widest(l,HourStyle.is24(ctx)))
+        val available=(r.width()-4*density).coerceAtLeast(1f)
+        return if(need>available)paint.textSize*available/need else paint.textSize
     }
     private fun text(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,scale:Float,s:String,overflow:((String)->Unit)?=null) {
         if ('\n' in s) {
@@ -134,7 +145,8 @@ object CanvasArt {
         if(l.kind=="Clock" && l.option in listOf("Matrix","Segments"))
             paint.textSize=minOf(paint.textSize,((r.width()-5*scale)/2.7f).coerceAtLeast(1f))
         if(l.fontFile.isEmpty() && s.any{it.isDigit()})paint.fontFeatureSettings="'tnum'"
-        paint.letterSpacing=l.tracking/100f
+        // Launchers ignore letter spacing on live clocks.
+        paint.letterSpacing=if(WidgetFonts.launcherClock(l))0f else l.tracking/100f
         // Allow compact rows to use their actual font metrics without clipping descenders.
         val metrics=paint.fontMetrics
         val ratio=(paint.textSize/(metrics.descent-metrics.ascent).coerceAtLeast(1f)).coerceIn(.76f,.86f)
@@ -142,7 +154,7 @@ object CanvasArt {
         val x=when(l.align){"Left"->r.left+2*scale;"Right"->r.right-2*scale;else->r.centerX()}
         if(s.isNotBlank()){
             val available=(r.width()-4*scale).coerceAtLeast(1f)
-            val need=paint.measureText(s)
+            val need=paint.measureText(if(WidgetFonts.launcherClock(l))WidgetFonts.widest(l,HourStyle.is24(ctx)) else s)
             if(need>available){
                 val floor=if(l.kind in listOf("Clock","World clock","Date")) 5*scale else if(l.kind=="Text" && l.option=="Fit") 6*scale else if(l.kind in listOf("Text","Track title","Artist"))max(11*scale,paint.textSize*.72f) else 10*scale
                 paint.textSize=max(min(floor,paint.textSize),paint.textSize*available/need)
@@ -531,7 +543,7 @@ object CanvasArt {
                     "Minutes"->java.text.SimpleDateFormat("mm",java.util.Locale.getDefault()).format(now)
                     else->android.text.format.DateFormat.format(if(android.text.format.DateFormat.is24HourFormat(ctx))"HH:mm" else "h:mm",now).toString()
                 })
-                "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat(WidgetDetails.datePattern(l.option),java.util.Locale.getDefault()).format(now))
+                "Date"->if(!nativeClock || WidgetFonts.drawnDate(l))text(ctx,c,r,l,scale,java.text.SimpleDateFormat(WidgetDetails.datePattern(l.option),java.util.Locale.getDefault()).format(now))
                 "Battery"->{
                     val manager=ctx.getSystemService(BatteryManager::class.java)
                     val n=if(sample)82 else manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1
@@ -581,7 +593,9 @@ object CanvasArt {
         val frames=runCatching{LiveMotion.loop(ctx,p,w,h,scale)}
             .onFailure{StudioDiagnostics.record(ctx,"Motion unavailable",it)}.getOrDefault(emptyList())
         val v=RemoteViews(ctx.packageName,if(frames.isEmpty())R.layout.custom_widget else R.layout.live_widget)
-        v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,w,h,scale,true))
+        // A still picture can be sharper than an animation, which sends many frames at once.
+        val sharp=if(frames.isEmpty())min(density,800f/max(wdp,hdp)) else scale
+        v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,(wdp*sharp).roundToInt().coerceAtLeast(1),(hdp*sharp).roundToInt().coerceAtLeast(1),sharp,true))
         v.setContentDescription(R.id.custom_bitmap,runCatching{WidgetSpeech.describe(ctx,p)}.getOrDefault("MonoGlass widget"))
         if(frames.isNotEmpty()){
             v.removeAllViews(R.id.live_loop)
@@ -593,16 +607,16 @@ object CanvasArt {
         v.removeAllViews(R.id.custom_layers)
         val wp=wdp*density;val hp=hdp*density
         p.layers.filterNot{it.hidden}.forEach{l->
-            val r=hitBounds(p,l,wp,hp,density);val clock=l.kind in listOf("Clock","Date","World clock");val analog=l.kind=="Analog clock"
+            val r=hitBounds(p,l,wp,hp,density);val clock=l.kind in listOf("Clock","Date","World clock") && !WidgetFonts.drawnDate(l);val analog=l.kind=="Analog clock"
             if(previewOnly && !clock && !analog)return@forEach
             val child=RemoteViews(ctx.packageName,when{
                 l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
                 l.kind=="Clock" && l.option=="Segments"->R.layout.clock_segments
-                clock && WidgetFonts.uses(l)->WidgetFonts.clockLayout(l)?:R.layout.custom_clock
-                l.weight==300 && (l.kind=="Clock" || l.kind=="Date" && l.option=="Day")->R.layout.light_clock
-                clock->R.layout.custom_clock;analog && l.option=="Index"->R.layout.index_analog;analog->R.layout.custom_analog;else->R.layout.custom_hit})
+                clock->WidgetFonts.clockLayout(l);analog && l.option=="Index"->R.layout.index_analog;analog->R.layout.custom_analog;else->R.layout.custom_hit})
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
-            child.setViewPadding(bounds,r.left.roundToInt(),r.top.roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
+            // Drawn text keeps 2 dp clear of its box, so clocks need the same to line up with it.
+            val gap=if(clock)2*density else 0f
+            child.setViewPadding(bounds,(r.left+gap).roundToInt(),r.top.roundToInt(),(wp-r.right+gap).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
             if(l.kind=="Checklist"){
                 val rows=UtilityElements.tasks(l.today().value)
                 val hits=RemoteViews(ctx.packageName,R.layout.task_rows)
@@ -627,7 +641,8 @@ object CanvasArt {
                     child.setCharSequence(target,"setFormat12Hour",when(l.option){"Hours"->"h";"Minutes"->"mm";else->"h:mm"})
                     child.setCharSequence(target,"setFormat24Hour",when(l.option){"Hours"->"HH";"Minutes"->"mm";else->"HH:mm"})
                 }
-                val pixels=minOf(l.size*ctx.resources.displayMetrics.scaledDensity,r.height()*.76f,r.width()/(chars*WidgetFonts.advance(l,chars)))
+                // Same units as the drawn text, so a larger system font does not make clocks outgrow the design.
+                val pixels=if(l.kind=="Date")minOf(l.size*density,r.height()*.76f,r.width()/(chars*.62f)) else clockSize(ctx,l,r,density)
                 child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_PX,pixels.coerceAtLeast(1f))
                 child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
                 if(l.kind=="World clock"){child.setString(target,"setTimeZone",UtilityElements.zone(l.option).id);child.setCharSequence(target,"setFormat12Hour",HourStyle.worldPattern());child.setCharSequence(target,"setFormat24Hour","HH:mm")}
