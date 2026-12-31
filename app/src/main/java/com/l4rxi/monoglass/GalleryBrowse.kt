@@ -194,14 +194,11 @@ internal class GallerySession(context:Context){
         val catalog=if (galleryCategory=="Favorites") {
             val byTitle = StudioLibrary.designs.associateBy { it.title }
             preferences.favoriteOrder.filter{browse.selected=="" || it in browse.groups[browse.selected].orEmpty()}.mapNotNull { byTitle[it] }
-        } else if(galleryCategory=="Recent" || galleryCategory=="Recent favorites")recentTitles.filter{galleryCategory=="Recent" || it in preferences.favorites}.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else if(galleryCategory=="All"){
-            val featured=listOf("Time / mono","Turntable","Weather station")
-            StudioLibrary.designs.sortedBy{featured.indexOf(it.title).let{index->if(index<0)featured.size else index}}
-        }else StudioLibrary.designs
+        } else if(galleryCategory=="Recent" || galleryCategory=="Recent favorites")recentTitles.filter{galleryCategory=="Recent" || it in preferences.favorites}.mapNotNull{key->StudioLibrary.designs.find{it.title==key}} else GalleryShelf.order(StudioLibrary.designs)
         val terms=GalleryIndex.normalize(gallerySearch).split(Regex("""\s+"""))
         catalog.filter{design->
-            val inCategory=when(galleryCategory){
-                "All","Favorites","Recent","Recent favorites"->true
+            val inCategory=GalleryShelf.shows(design,galleryCategory,gallerySearch.isNotBlank()) && when(galleryCategory){
+                "All",GalleryShelf.archive,"Favorites","Recent","Recent favorites"->true
                 "Classic"->design.title in Lumen.classics
                 in GalleryIndex.groups->galleryCategory in templates.getValue(design).tags
                 else->design.category==galleryCategory
@@ -212,12 +209,13 @@ internal class GallerySession(context:Context){
 }
 
 @Composable internal fun GalleryCategories(galleryCategory:String,pick:(String)->Unit){
-    val categories=(listOf("All",Nocturne.group,"Signature","Favorites","Recent","Recent favorites","Live","Lumen","Classic")+GalleryIndex.groups+listOf("Clock","Hi-Fi","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}).distinct()
+    val categories=(listOf("All",Nocturne.group,"Signature","Favorites","Recent","Recent favorites","Live","Lumen","Classic")+GalleryIndex.groups+listOf("Clock","Hi-Fi","OLED")+BlackEdition.groups+PremiumGallery.groups+listOf("Carbon","Mist","Ember")+StudioLibrary.designs.map{it.category}+GalleryShelf.archive).distinct()
+    val shelf=remember{GalleryShelf.chips(categories)}
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         CategoryJump(categories,galleryCategory){pick(it)}
         key(galleryCategory){
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                val pinned=if(galleryCategory=="All")categories else listOf(galleryCategory)+(categories-galleryCategory)
+                val pinned=if(galleryCategory=="All")shelf else listOf(galleryCategory)+(shelf-galleryCategory)
                 pinned.forEach{category->
                     FilterChip(modifier=Modifier.testTag("category_"+category),selected=galleryCategory==category,onClick={pick(category)},
                         shape=RoundedCornerShape(24.dp),colors=FilterChipDefaults.filterChipColors(containerColor=MaterialTheme.colorScheme.surface,

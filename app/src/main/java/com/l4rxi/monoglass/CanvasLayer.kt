@@ -196,7 +196,8 @@ object CanvasArt {
         if(sunlight!=null){
             c.save()
             val bounds=RectF(0f,0f,w.toFloat(),h.toFloat())
-            if(backdrop)SignatureArt.scene(c,bounds,p,scale,49,weather=true)
+            // Nocturne glass stays black behind the sun path.
+            if(backdrop && p.glassStyle!=NocturneArt.surface)SignatureArt.scene(c,bounds,p,scale,49,weather=true)
             val chart=if(station.height>.4f)RectF(w*.47f,h*.38f,w*.94f,h*.91f)
                 else RectF(w*.08f,h*.57f,w*.92f,h*.94f)
             EditionArt.daylight(c,chart,sunlight,tint(station))
@@ -349,7 +350,8 @@ object CanvasArt {
                 "Calendar"->if(l.option=="Dates")NocturneArt.month(c,r,tint(l),face(ctx,l))
                 else if(l.option=="Week agenda")EditionArt.week(ctx,c,r,tint(l),sample)
                 else if(l.option=="Paper" || l.option=="Sunday grid")SignatureArt.paper(c,r,tint(l),face(ctx,l),l.option=="Sunday grid") else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
-                "Countdown"->if(l.option=="Deadline")EditionArt.deadline(c,r,l,tint(l),java.time.LocalDate.now())
+                "Countdown"->if(l.option=="Deadline")EditionArt.deadline(c,r,l,tint(l),java.time.LocalDate.now(),
+                    p.glassStyle==NocturneArt.surface)
                     else text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
                 "Ring"->{
                     val bounds=RectF(r)

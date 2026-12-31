@@ -1059,6 +1059,20 @@ class StudioNavigationTest {
         pick("All")
     }
 
+    @Test fun archivedTemplatesStayReachable(){
+        navigate("Gallery")
+        compose.onNodeWithTag("template_Glass reflections",useUnmergedTree=true).assertDoesNotExist()
+        compose.onNodeWithTag("open_archive").performScrollTo().performClick()
+        waitForTag("template_Glass reflections")
+        compose.onNodeWithTag("category_Archive").assertIsSelected()
+        compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).assertDoesNotExist()
+        compose.onNodeWithTag("category_All").performScrollTo().performClick()
+        waitForTag("template_Time / mono")
+        compose.onNodeWithContentDescription("Search templates").performClick()
+        compose.onNodeWithTag("template_search").performTextReplacement("glass reflections")
+        waitForTag("template_Glass reflections")
+    }
+
     @Test fun compareNewGalleryCards(){
         navigate("Gallery")
         compose.onNodeWithTag("category_Meridian").performScrollTo().performClick()

@@ -102,6 +102,33 @@ class StudioRegressionTest {
         assertEquals("EEE, MMM d",WidgetDetails.datePattern(""))
     }
 
+    @Test fun shelfLeadsTheGalleryAndArchiveKeepsTheRest(){
+        val all=StudioLibrary.designs
+        val picks=GalleryShelf.picks
+        assertEquals(picks.size,picks.toSet().size)
+        assertEquals(emptyList<String>(),picks-all.map{it.title}.toSet())
+        assertEquals(80,picks.size)
+        fun view(category:String,searching:Boolean=false)=
+            GalleryShelf.order(all).filter{GalleryShelf.shows(it,category,searching)}
+        assertEquals(picks,view("All").map{it.title})
+        assertEquals(all.toSet(),(view("All")+view(GalleryShelf.archive)).toSet())
+        assertEquals(all.size,view("All").size+view(GalleryShelf.archive).size)
+        assertEquals(all.size,view("All",true).size)
+        assertEquals(all.size,view("Stealth").size)
+        for(design in all.filter{it.title in GalleryShelf.opening}){
+            val card=design.build()
+            assertEquals(design.title,NocturneArt.surface,card.glassStyle)
+            assertTrue(design.title,card.wideAt>0)
+        }
+        val index=GalleryIndex.Cache().entries(StudioAppearance(null))
+        for(group in GalleryIndex.groups+GalleryIndex.functions)
+            assertTrue(group,view("All").count{group in index.getValue(it).tags}>=5)
+        val categories=all.map{it.category}.distinct()+GalleryShelf.archive
+        val chips=GalleryShelf.chips(categories)
+        assertTrue(chips.size<categories.size/2 && GalleryShelf.archive in chips)
+        assertTrue(chips.containsAll(listOf("Nocturne","Signature","Lumen","Hi-Fi","OLED","Meridian","Fold Exclusive")))
+    }
+
     @Test fun gallerySamplesFillDeviceReadings(){
         val p=Preset(type="Custom",layers=listOf(
             CanvasLayer(value="{battery}% battery"),

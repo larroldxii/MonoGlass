@@ -6,7 +6,7 @@ import com.l4rxi.monoglass.StudioLibrary.Design
 internal object Nocturne {
     const val group="Nocturne"
 
-    private class Sheet {
+    class Sheet {
         val layers=mutableListOf<CanvasLayer>()
         /** Boxes are x, y, width and height in percent: square first, then wide. */
         fun put(kind:String,cover:List<Int>,wide:List<Int>,size:Int=14,option:String="",value:String="",
@@ -21,10 +21,12 @@ internal object Nocturne {
         fun meter(source:String,cover:List<Int>,wide:List<Int>)=put("Progress",cover,wide){it.copy(meter=source,stroke=3)}
     }
 
-    private fun card(name:String,description:String,wide:Boolean=true,draw:Sheet.()->Unit)=Design(name,description,group,wide){
-        QuickStyles.apply(Preset(type="Custom",name=name,folder=group,wideAt=360,radius=28,
+    fun sheet(name:String,folder:String,draw:Sheet.()->Unit)=
+        QuickStyles.apply(Preset(type="Custom",name=name,folder=folder,wideAt=360,radius=28,
             layers=Sheet().apply(draw).layers,layout=LayoutStyle(adaptive=true)),NocturneArt.surface)
-    }
+
+    private fun card(name:String,description:String,wide:Boolean=true,draw:Sheet.()->Unit)=
+        Design(name,description,group,wide){ sheet(name,group,draw) }
 
     val designs=listOf(
         card("Nocturne time","Light numerals, the date and a fine charge line"){

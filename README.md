@@ -9,7 +9,9 @@ Use the filter button beside Search to change gallery density or preview cover a
 
 Settings lets you choose a preview wallpaper, default gallery style, adaptive contrast for new templates and a preferred Fold display. Original keeps each template’s finish. Preview scenes stay inside the app. Your saved designs and installed widgets keep their existing settings.
 
-Choose Nocturne in the gallery for eight widgets on deep black glass, each with separate square and wide layouts. Nocturne is also a surface preset, so you can apply it to any design.
+Choose Nocturne in the gallery for eight widgets on deep black glass, each with separate square and wide layouts. Nocturne is also a surface preset, so you can apply it to any design. The templates that open the gallery use the same glass.
+
+The gallery opens on 80 selected designs. The rest are in Archive, the last category, and search looks through every template. Collections stay complete, and your favorites and recent templates still include archived designs.
 
 The quick editor groups the nine surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
 
