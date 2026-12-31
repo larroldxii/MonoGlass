@@ -42,7 +42,7 @@ internal object EditionArt {
     }
     private fun fade(color:Int,scale:Float)=Color.argb((Color.alpha(color)*scale).toInt(),Color.red(color),Color.green(color),Color.blue(color))
 
-    fun deadline(c:Canvas,r:RectF,l:CanvasLayer,ink:Int,today:LocalDate){
+    fun deadline(c:Canvas,r:RectF,l:CanvasLayer,ink:Int,today:LocalDate,beside:Boolean=false){
         val date=runCatching{LocalDate.parse(l.value.trim())}.getOrNull()
         if(date==null){
             text(c,"Set date",r.centerX(),r.centerY(),r.width(),r.height()*.15f,ink)
@@ -51,7 +51,8 @@ internal object EditionArt {
         val start=runCatching{LocalDate.parse(l.countdownStart)}.getOrDefault(today)
         val days=ChronoUnit.DAYS.between(today,date)
         val radius=min(r.width(),r.height())*.46f
-        c.translate(r.centerX(),r.centerY())
+        val split=beside && r.width()>r.height()*1.6f
+        c.translate(if(split)r.left+r.height()*.5f else r.centerX(),r.centerY())
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
             style=Paint.Style.STROKE
             strokeCap=Paint.Cap.ROUND
@@ -72,7 +73,24 @@ internal object EditionArt {
         val title=when{days<0->"Complete";days==0L->"Today";else->days.toString()}
         text(c,title,0f,-radius*.13f,1.32f*radius,radius*.69f,ink,face=Typeface.create("sans-serif-light",0))
         if(days>0)text(c,if(days==1L)"DAY LEFT" else "DAYS LEFT",0f,radius*.28f,radius*1.1f,radius*.115f,ink)
-        text(c,date.format(DateTimeFormatter.ofPattern("MMM d",Locale.getDefault())),0f,radius*.54f,radius,radius*.135f,fade(ink,.78f))
+        if(!split){
+            text(c,date.format(DateTimeFormatter.ofPattern("MMM d",Locale.getDefault())),0f,radius*.54f,radius,radius*.135f,fade(ink,.78f))
+            return
+        }
+        // A wide card has room to spell the date out beside the dial.
+        val x=radius*1.35f
+        val room=r.width()-r.height()*.5f-x
+        fun line(value:String,y:Float,size:Float,weight:String,color:Int){
+            val type=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+                this.color=color
+                textSize=size
+                typeface=Typeface.create(weight,0)
+            }
+            type.textSize*=min(1f,room/type.measureText(value).coerceAtLeast(1f))
+            c.drawText(value,x,y,type)
+        }
+        line(date.format(DateTimeFormatter.ofPattern("EEEE",Locale.getDefault())),-radius*.02f,radius*.36f,"sans-serif-medium",ink)
+        line(date.format(DateTimeFormatter.ofPattern("MMMM d",Locale.getDefault())),radius*.32f,radius*.25f,"sans-serif",fade(ink,.66f))
     }
 
     fun zoneLabel(c:Canvas,r:RectF,l:CanvasLayer,p:Preset,ink:Int,instant:Instant){

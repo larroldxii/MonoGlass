@@ -8,7 +8,7 @@ class StudioRegressionTest {
     @Test fun discoveryAndPreviewEdits(){
         assertEquals("2x2 clock",GalleryIndex.normalize("2 × 2 CLOCK"))
         val index=GalleryIndex.Cache().entries(StudioAppearance(null))
-        assertEquals(310,index.size)
+        assertEquals(318,index.size)
         assertTrue(index.values.all{entry->entry.tags.any{it in GalleryIndex.groups}})
         assertTrue(index.values.any{it.matches(listOf("wide","music"),GalleryQuery())})
         val player=StudioLibrary.designs.first{it.title=="Now playing"}.build()
@@ -83,6 +83,78 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun nocturneKeepsItsLayoutsAndControls(){
+        assertEquals(8,Nocturne.designs.size)
+        for(design in Nocturne.designs){
+            val raw=design.build()
+            val card=Preset.parse(raw.json())
+            assertEquals(raw.layers,card.layers)
+            assertEquals(NocturneArt.surface,card.glassStyle)
+            assertTrue(card.layers.all{it.wideBox!=null})
+            for(width in listOf(180,440)){
+                val layers=StudioParts.forWidth(card,width).layers
+                assertTrue(design.title,layers.isNotEmpty())
+                if(design.title=="Nocturne player")for(action in listOf("Previous","Play / pause","Next"))
+                    assertEquals(action,layers.single{it.kind==action}.action)
+            }
+        }
+        assertEquals("d",WidgetDetails.datePattern("Day"))
+        assertEquals("EEE, MMM d",WidgetDetails.datePattern(""))
+    }
+
+    @Test fun shelfLeadsTheGalleryAndArchiveKeepsTheRest(){
+        val all=StudioLibrary.designs
+        val picks=GalleryShelf.picks
+        assertEquals(picks.size,picks.toSet().size)
+        assertEquals(emptyList<String>(),picks-all.map{it.title}.toSet())
+        assertEquals(80,picks.size)
+        fun view(category:String,searching:Boolean=false)=
+            GalleryShelf.order(all).filter{GalleryShelf.shows(it,category,searching)}
+        assertEquals(picks,view("All").map{it.title})
+        assertEquals(all.toSet(),(view("All")+view(GalleryShelf.archive)).toSet())
+        assertEquals(all.size,view("All").size+view(GalleryShelf.archive).size)
+        assertEquals(all.size,view("All",true).size)
+        assertEquals(all.size,view("Stealth").size)
+        for(design in all.filter{it.title in GalleryShelf.opening}){
+            val card=design.build()
+            assertEquals(design.title,NocturneArt.surface,card.glassStyle)
+            assertTrue(design.title,card.wideAt>0)
+        }
+        val index=GalleryIndex.Cache().entries(StudioAppearance(null))
+        for(group in GalleryIndex.groups+GalleryIndex.functions)
+            assertTrue(group,view("All").count{group in index.getValue(it).tags}>=5)
+        val categories=all.map{it.category}.distinct()+GalleryShelf.archive
+        val chips=GalleryShelf.chips(categories)
+        assertTrue(chips.size<categories.size/2 && GalleryShelf.archive in chips)
+        assertTrue(chips.containsAll(listOf("Nocturne","Signature","Lumen","Hi-Fi","OLED","Meridian","Fold Exclusive")))
+    }
+
+    @Test fun generatedCollectionsKeepLayersApart(){
+        val cards=PremiumGallery.designs+PremiumGallery.additions+PremiumGallery.studio+PremiumGallery.edition
+        val overlaps=mutableListOf<String>()
+        for(design in cards.distinct())for(width in listOf(240,359,360,440)){
+            val card=Preset.parse(design.build().json())
+            // Shapes and edge-to-edge artwork sit behind the content on purpose.
+            val layers=StudioParts.forWidth(card,width).layers.filter{it.kind!="Shape" && it.showWhen=="Always" &&
+                !(it.kind=="Album art" && it.width>.9f && it.height>.9f)}
+            layers.forEachIndexed{i,a->for(b in layers.drop(i+1))
+                if(a.x+a.width>b.x+.001f && b.x+b.width>a.x+.001f && a.y+a.height>b.y+.001f && b.y+b.height>a.y+.001f)
+                    overlaps+=design.title+" "+width+" "+a.kind+" / "+b.kind
+            }
+        }
+        assertEquals(emptyList<String>(),overlaps)
+    }
+
+    @Test fun gallerySamplesFillDeviceReadings(){
+        val p=Preset(type="Custom",layers=listOf(
+            CanvasLayer(value="{battery}% battery"),
+            CanvasLayer.create("Progress").copy(meter="storage")))
+        val sample=GallerySamples.project(p)
+        assertEquals("82% battery",Expressions.format(sample.layers.first().value,emptyMap(),emptyMap()))
+        assertEquals("61",sample.layers.last().meter)
+        assertEquals("{battery}% battery",p.layers.first().value)
+    }
+
     @Test fun pairedTypeRoundTripsWithoutChangingContent(){
         val layout=LayoutStyle(heading="Serif",caption="Mono",weight=600,tracking=3)
         val copy=PersonalStyle.apply(PersonalStyle.encode(Preset(layout=layout)),Preset())
@@ -133,7 +205,7 @@ class StudioRegressionTest {
         assertTrue(GalleryQuery(opacity="Transparent").accepts(false,QuickStyles.apply(weather,"Invisible")))
         assertTrue(GalleryQuery(look="OLED",opacity="Opaque").accepts(false,QuickStyles.apply(weather,"Pure OLED")))
         val all=StudioLibrary.designs.map{it.build()}
-        assertEquals(310,all.size)
+        assertEquals(318,all.size)
         for(look in listOf("Textured","Reflective","OLED"))
             assertTrue(all.any{GalleryQuery(look=look).accepts(true,it)})
         assertTrue(all.any{GalleryQuery(opacity="Translucent").accepts(true,it)})
@@ -368,7 +440,7 @@ class StudioRegressionTest {
     }
 
     @Test fun stylePresetsPreserveDesignsAndRoundTrip(){
-        assertEquals(8,QuickStyles.presets.distinct().size)
+        assertEquals(9,QuickStyles.presets.distinct().size)
         for(design in StudioLibrary.designs){
             val original=design.build()
             for(style in QuickStyles.presets){
@@ -446,7 +518,7 @@ class StudioRegressionTest {
     }
 
     @Test fun newCollectionsAndIndependentContent() {
-        assertEquals(310,StudioLibrary.designs.distinctBy{it.title}.size)
+        assertEquals(318,StudioLibrary.designs.distinctBy{it.title}.size)
         assertEquals(30,PremiumGallery.additions.size)
         assertEquals(40,PremiumGallery.studio.size)
         PremiumGallery.studioGroups.forEach{assertEquals(6,StudioBundle.build(it,false).size)}

@@ -413,6 +413,9 @@ open class MainActivity:ComponentActivity(){
                             TextButton(enabled=currentPage+1<pages,onClick={catalogPage=currentPage+1;scope.launch{scroll.scrollTo(0)}}){Text("Next ›")}
                         }else Text(matches.size.toString()+" designs",style=MaterialTheme.typography.labelMedium)
                     }
+                    if((galleryCategory=="All" || galleryCategory in GalleryIndex.groups) && gallerySearch.isBlank())
+                        TextButton({galleryCategory=GalleryShelf.archive;scope.launch{scroll.scrollTo(0)}},
+                            Modifier.testTag("open_archive")){Text("More designs in the archive")}
                     Text("${matches.size} designs · "+if(browse.live)"Device content in previews" else "Sample content in previews",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
 
                 }

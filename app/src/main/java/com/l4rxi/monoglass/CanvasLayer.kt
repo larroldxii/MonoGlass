@@ -196,13 +196,15 @@ object CanvasArt {
         if(sunlight!=null){
             c.save()
             val bounds=RectF(0f,0f,w.toFloat(),h.toFloat())
-            if(backdrop)SignatureArt.scene(c,bounds,p,scale,49,weather=true)
+            // Nocturne glass stays black behind the sun path.
+            if(backdrop && p.glassStyle!=NocturneArt.surface)SignatureArt.scene(c,bounds,p,scale,49,weather=true)
             val chart=if(station.height>.4f)RectF(w*.47f,h*.38f,w*.94f,h*.91f)
                 else RectF(w*.08f,h*.57f,w*.92f,h*.94f)
             EditionArt.daylight(c,chart,sunlight,tint(station))
             c.restore()
         }
         if(!nativeClock && animationMs>0 && sky!=null)Atmosphere.draw(c,p,w,h,scale,sky,animationMs)
+        var locationAsked=false
         val musicFraction=if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f)else null
         val flipped=p.layers.filter{!it.hidden && (it.kind=="Album art" && it.spin && it.option=="Track details" || it.action==HomePanels.art && !it.spin)}
         p.layers.filterNot{it.hidden}.forEach{layer->
@@ -239,7 +241,9 @@ object CanvasArt {
                     else if(b!=null)image(c,if(l.option=="Floating")LumenArt.mount(c,r,l,scale) else r,l,scale,PhotoSoftener.apply(b,l.blur),fit=p.layout.fit)else text(ctx,c,r,l,scale,"Choose photo")}
                 "Album art"->{
                     val angle=if(l.spin&&!nativeClock && playing)(animationMs%12000)*.03f else 0f
-                    if(l.option=="Track details"){
+                    if(l.option=="Bleed"){
+                        if(art!=null)NocturneArt.bleed(c,r,RectF(1f,1f,w-1f,h-1f),p.radius*scale,scale,p,PhotoSoftener.apply(art,l.blur),l.opacity)
+                    }else if(l.option=="Track details"){
                         val width=r.width()
                         val height=r.height()
                         val fraction=musicFraction?:0f
@@ -328,7 +332,8 @@ object CanvasArt {
                         }}
                 }
                 "Progress"->{val part=l.meter.toFloatOrNull()?:musicFraction?:0f
-                    if(l.option=="Tape")BlackDetails.tape(c,r,l,part,if(nativeClock||!playing)0f else (animationMs%3600L)/10f)
+                    if(l.option=="Fill")NocturneArt.level(c,RectF(r).apply{inset(1f,1f)},p.radius*scale,scale,p,tint(l),part)
+                    else if(l.option=="Tape")BlackDetails.tape(c,r,l,part,if(nativeClock||!playing)0f else (animationMs%3600L)/10f)
                     else if(l.option=="Dots")BlackDetails.dots(c,r,l,part,tint(l))
                     else {
                     val half=min(r.height()/2,l.stroke*scale/2).coerceAtLeast(.5f);val bar=RectF(r.left,r.centerY()-half,r.right,r.centerY()+half)
@@ -342,9 +347,11 @@ object CanvasArt {
                     if(l.option=="Index")SignatureArt.index(ctx,c,r,tint(l),time)
                     else AdvancedElements.analog(c,r,tint(l),time)
                 }
-                "Calendar"->if(l.option=="Week agenda")EditionArt.week(ctx,c,r,tint(l),sample)
+                "Calendar"->if(l.option=="Dates")NocturneArt.month(c,r,tint(l),face(ctx,l))
+                else if(l.option=="Week agenda")EditionArt.week(ctx,c,r,tint(l),sample)
                 else if(l.option=="Paper" || l.option=="Sunday grid")SignatureArt.paper(c,r,tint(l),face(ctx,l),l.option=="Sunday grid") else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
-                "Countdown"->if(l.option=="Deadline")EditionArt.deadline(c,r,l,tint(l),java.time.LocalDate.now())
+                "Countdown"->if(l.option=="Deadline")EditionArt.deadline(c,r,l,tint(l),java.time.LocalDate.now(),
+                    p.glassStyle==NocturneArt.surface)
                     else text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
                 "Ring"->{
                     val bounds=RectF(r)
@@ -357,14 +364,14 @@ object CanvasArt {
                         val part=when{
                             l.option=="Habits"->p.habitProgress()
                             l.meter.toFloatOrNull()!=null->l.meter.toFloatOrNull()
-                            sample && l.option=="Battery"->.82f
+                            sample && l.option in GallerySamples.levels->GallerySamples.levels.getValue(l.option)
                             else->AdvancedElements.fraction(ctx,l.option,musicFraction)
                         }
                         if(l.value=="Halo")LumenArt.halo(c,bounds,tint(l),part,face(ctx,l),l.showValue)
                         else if(l.value=="Segments")LumenArt.dial(c,bounds,tint(l),part,face(ctx,l),l.showValue)
                         else if(l.value=="Gauge")WidgetDetails.gauge(c,bounds,tint(l),part,face(ctx,l),l.showValue)
                         else SignatureArt.precision(c,bounds,tint(l),part,face(ctx,l),l.showValue)
-                    }else AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
+                    }else AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:(if(sample)GallerySamples.levels[l.option] else null)?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant()))
                 "Agenda" -> if(l.value=="Timeline" && l.option!="Next countdown"){
@@ -408,16 +415,20 @@ object CanvasArt {
                         "Battery temperature"->"Battery temp"
                         else->l.option
                     })else r
-                    text(ctx,c,bounds,l,scale,AdvancedElements.system(ctx,l.option))
+                    text(ctx,c,bounds,l,scale,(if(sample)GallerySamples.readings[l.option] else null)?:AdvancedElements.system(ctx,l.option))
                 }
                 "Weather"->{
                     val field=if(sample && sky!=null && l.option=="Condition")sky else if(sample)GallerySamples.weather(l.option) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
-                    val points=if((l.value=="Curve" || l.value=="Lumen hours") && l.option=="Hourly")Weather.curve(ctx,l,sample) else emptyList()
-                    if(l.value=="Lumen sky" && l.option=="Condition"){
+                    val points=if((l.value=="Curve" || l.value=="Lumen hours" || l.value=="Nocturne hours") && l.option=="Hourly")Weather.curve(ctx,l,sample) else emptyList()
+                    val setup=field=="Set location"
+                    if(setup && locationAsked){
+                        // One prompt per widget is enough. The other weather layers wait quietly.
+                    }else if(l.value=="Lumen sky" && l.option=="Condition"){
                         val night=field=="Clear" && Weather.daylight(ctx,l,sample).let{it.fraction==null && it.rise!="—"}
                         if(field in listOf("Clear","Cloudy","Rain","Snow","Fog","Drizzle","Thunderstorm"))LumenArt.icon(c,r,tint(l),if(night)"Moon" else field)
                         else text(ctx,c,r,l,scale,"—")
-                    }else if(l.value=="Lumen hours" && points.isNotEmpty())LumenArt.hours(c,r,tint(l),points,face(ctx,l))
+                    }else if(l.value=="Nocturne hours" && points.isNotEmpty())NocturneArt.hours(c,r,tint(l),points,face(ctx,l),scale)
+                    else if(l.value=="Lumen hours" && points.isNotEmpty())LumenArt.hours(c,r,tint(l),points,face(ctx,l))
                     else if(l.value=="Sky" && l.option=="Condition"){
                         val night=sunlight?.let{it.fraction==null && it.rise!="—"}?:false
                         EditionArt.sky(c,r,field,night,tint(l))
@@ -442,6 +453,7 @@ object CanvasArt {
                         val sub=if(sample)sky?:"Clear" else if(ready)Weather.field(ctx,l.copy(option="Condition")) else if(field=="—")"Tap to refresh" else "In Properties"
                         text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(size=14,opacity=l.opacity*75/100),scale,sub)
                     }else text(ctx,c,r,l,scale,field)
+                    if(setup)locationAsked=true
                 }
                 "Slideshow"->{val b=if(sample)GallerySamples.art(2) else AdvancedElements.slide(ctx,l);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Add photos")}
                 "Button"->{
@@ -484,11 +496,11 @@ object CanvasArt {
                 "Date"->if(!nativeClock)text(ctx,c,r,l,scale,java.text.SimpleDateFormat(WidgetDetails.datePattern(l.option),java.util.Locale.getDefault()).format(now))
                 "Battery"->{
                     val manager=ctx.getSystemService(BatteryManager::class.java)
-                    val n=manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1
+                    val n=if(sample)82 else manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1
                     val label=if(n in 0..100)"$n%" else "—"
                     if(l.option!="Charging bar")text(ctx,c,r,l,scale,label)
                     else {
-                        val charging=manager?.isCharging==true
+                        val charging=!sample && manager?.isCharging==true
                         text(ctx,c,RectF(r.left,r.top,r.right,r.top+r.height()*.66f),l,scale,if(charging)"ϟ $label" else label)
                         val track=RectF(r.left,r.top+r.height()*.73f,r.right,r.top+r.height()*.84f)
                         val radius=track.height()/2
@@ -542,7 +554,7 @@ object CanvasArt {
             val child=RemoteViews(ctx.packageName,when{
                 l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
                 l.kind=="Clock" && l.option=="Segments"->R.layout.clock_segments
-                l.kind=="Clock" && l.weight==300->R.layout.light_clock
+                l.weight==300 && (l.kind=="Clock" || l.kind=="Date" && l.option=="Day")->R.layout.light_clock
                 clock->R.layout.custom_clock;analog && l.option=="Index"->R.layout.index_analog;analog->R.layout.custom_analog;else->R.layout.custom_hit})
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
             child.setViewPadding(bounds,r.left.roundToInt(),r.top.roundToInt(),(wp-r.right).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
@@ -565,7 +577,7 @@ object CanvasArt {
                 return@forEach
             }
             if(clock){
-                child.setTextColor(target,tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));val chars=if(l.kind=="Date")when(l.option){"Weekday"->10f;"Month day"->7f;else->12f} else if(l.option in listOf("Hours","Minutes"))2f else 5f
+                child.setTextColor(target,tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));val chars=if(l.kind=="Date")when(l.option){"Weekday"->10f;"Month"->9f;"Month day"->7f;"Day"->2f;else->12f} else if(l.option in listOf("Hours","Minutes"))2f else 5f
                 if(l.kind=="Clock" && l.option in listOf("Hours","Minutes","Matrix","Segments")){
                     val format=when(l.option){"Hours"->"HH";"Minutes"->"mm";else->"HH:mm"}
                     child.setCharSequence(target,"setFormat12Hour",format)

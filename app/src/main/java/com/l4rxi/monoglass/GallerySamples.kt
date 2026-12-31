@@ -62,6 +62,14 @@ internal object GallerySamples {
         return b
     }
 
+    val levels=mapOf("Battery" to .82f,"RAM used" to .46f,"Storage used" to .61f)
+    val readings=mapOf("Battery" to "82%","RAM used" to "5.5 / 12 GiB","Storage used" to "156 / 256 GiB",
+        "Battery temperature" to "29.4 °C","Charging status" to "On battery","Uptime" to "18h 42m")
+    private fun percent(s:String)=listOf("battery" to 82,"ram" to 46,"storage" to 61).fold(s){text,(name,value)->
+        text.replace(Regex("\\b$name\\b"),value.toString())
+    }
+    private fun reading(s:String)=Expressions.token.replace(s){percent(it.value)}
+
     fun weather(option:String)=when(option){
         "Feels like"->"66°F"
         "Condition"->"Clear"
@@ -80,9 +88,10 @@ internal object GallerySamples {
     fun project(p:Preset):Preset {
         var shortcut=0
         val icons=listOf("Camera","Music","Mail","Home","Phone","Search")
-        return p.copy(layers=p.layers.map{l->
+        return p.copy(layers=p.layers.map{raw->
+            val l=if(raw.meter.isBlank())raw else raw.copy(meter=percent(raw.meter))
             when(l.kind){
-                "Text"->l.copy(value=l.value.replace("{remaining}","−2:18").replace("{elapsed}","1:42"))
+                "Text"->l.copy(value=reading(l.value).replace("{remaining}","−2:18").replace("{elapsed}","1:42"))
                 "App shortcut"->l.copy(glyph=icons[shortcut++%icons.size],iconTint=true)
                 "System info"->when(l.option){
                     "Bluetooth battery"->l.copy(kind="Text",value="82%")
