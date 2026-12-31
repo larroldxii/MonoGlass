@@ -87,12 +87,12 @@ internal object GallerySamples {
 
     fun project(p:Preset,full:Boolean=true):Preset {
         var shortcut=0
-        val icons=listOf("Camera","Music","Mail","Home","Phone","Search")
+        val icons=listOf("Camera","Music","Mail","Home","Phone","Search","Clock","Headphones","Calendar","Star")
         return p.copy(layers=p.layers.map{raw->
             val l=if(raw.meter.isBlank())raw else raw.copy(meter=percent(raw.meter))
             when(l.kind){
                 "Text"->l.copy(value=reading(l.value).replace("{remaining}","−2:18").replace("{elapsed}","1:42"))
-                "App shortcut"->l.copy(glyph=icons[shortcut++%icons.size],iconTint=true)
+                "App shortcut"->if(AppPicks.drawn(l) && l.app.isNotBlank())l else l.copy(glyph=icons[shortcut++%icons.size],iconTint=true)
                 "System info"->when(l.option){
                     "Bluetooth battery"->l.copy(kind="Text",value="82%")
                     "Next alarm"->l.copy(kind="Text",value="Tue "+HourStyle.show("06:45",full))

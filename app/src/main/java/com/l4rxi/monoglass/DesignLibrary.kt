@@ -154,7 +154,15 @@ internal object DesignLibrary {
                 }
                 6->when(i){
                     0->{add("Battery",6,8,88,37,45);line(58);label("POWER CELL",77)}
-                    1->{ring(7,4,41,"RAM used");ring(52,4,41,"Storage used");label("RAM        STORAGE",56);line(73);label("BATTERY   {battery}%",83)}
+                    1->{
+                        // Each caption stays under its ring in both layouts.
+                        for(k in 0..1){
+                            add("Ring",7+k*45,4,41,41,16,opt=listOf("RAM used","Storage used")[k],wide=box(5+k*23,14,20,50)){it.copy(stroke=5)}
+                            add("Text",7+k*45,52,41,11,12,listOf("RAM","STORAGE")[k],wide=box(3+k*23,70,24,16)){it.copy(weight=600,tracking=2)}
+                        }
+                        add("Progress",7,71,86,8,wide=box(56,30,38,14)){it.copy(progressStyle="Segments",meter="battery",stroke=8)}
+                        add("Text",6,83,88,10,13,"BATTERY   {battery}%",wide=box(54,54,42,16)){it.copy(weight=600,tracking=9)}
+                    }
                     2->{label("BATTERY TEMP",6);add("System info",6,21,88,24,30,opt="Battery temperature");add("System info",6,62,88,22,opt="Charging status")}
                     3->{label("CONNECTION",6);add("Network",6,21,88,25,25);add("Settings shortcut",8,60,84,30,opt="Wi-Fi")}
                     4->{label("SCREEN TIME",6);add("Screen time",6,21,88,24,24);label("UPTIME",56);add("System info",6,70,88,21,opt="Uptime")}
@@ -170,7 +178,7 @@ internal object DesignLibrary {
                 }
                 8->when(i){
                     0->{date(5);add("Clock",6,23,88,22,32);add("Agenda",5,53,90,43,14)}
-                    1->{label("FOCUS",6);add("Switch",9,27,82,19){it.copy(label="Quiet time")};tasks(53,43)}
+                    1->{label("FOCUS",6);add("Switch",9,27,82,19,wide=box(4,46,45,28)){it.copy(label="Quiet time")};tasks(53,43)}
                     2->{date(5);add("Agenda",6,25,88,70,18,wide=box(50,5,47,90));add("Clock",6,27,88,18,30,wide=box(4,41,42,35)){it.copy(displayOn="Unfolded")}}
                     3->{label("UNTIL",6);add("Countdown",5,19,90,27,32);add("Calendar",6,53,88,44)}
                     4->{label("TODAY’S HABITS",7);date(28);tasks(51,45,true)}

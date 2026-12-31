@@ -35,7 +35,9 @@ internal object MusicDeck {
             Preset(type="Custom",name=name,folder="Hi-Fi",opacity=94,radius=24,smart=SmartRule(mode="Album artwork"),layers=items,wideAt=360)
         }
     }
-    val designs=originals+listOf("Plexamp","Spotify").mapIndexed{index,player->
+    // Turntable opens the gallery in the flat look. The Plexamp player below still builds on the original.
+    private val cards=originals.map{if(it.title=="Turntable")StudioLibrary.Design(it.title,it.description,it.category,it.wide,FirstPage::turntable) else it}
+    val designs=cards+listOf("Plexamp","Spotify").mapIndexed{index,player->
         val name=if(index==0)"Plexamp · Vinyl" else "Spotify · Horizon"
         StudioLibrary.Design(name,"Black glass and transport controls for "+player,"Hi-Fi",false){
             val base=originals[1-index].create()

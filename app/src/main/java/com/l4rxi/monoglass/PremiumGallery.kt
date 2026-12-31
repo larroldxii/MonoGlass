@@ -81,7 +81,9 @@ internal object PremiumGallery {
 
     private fun Panel.shortcutRow(side:Int) {
         repeat(3) { i ->
-            put(side,"App shortcut",5+i*31,22,28,56) { it.copy(label="Launch ${i+1}",iconBackground=true) }
+            put(side,"App shortcut",5+i*31,22,28,56) { 
+                // Square targets, even when the panel has its full height.
+                it.copy(label="Launch ${i+1}",iconBackground=true,wideBox=it.wideBox?.copy(y=.34f,height=.32f)) }
         }
     }
     private fun Panel.player() {

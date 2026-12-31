@@ -45,6 +45,10 @@ internal object StudioParts {
     fun forSize(p:Preset,width:Int,height:Int,expanded:Boolean=false):Preset {
         val landscape=p.kit.home.landscape && p.wideAt>0 && width>=240 && width>=height*1.85f
         val view=if(landscape)visible(swap(p),true,expanded) else forWidth(p,width,expanded)
+        if(p.kit.home.strip && Strip.fits(width,height)){
+            val source=if(p.wideAt>0)visible(swap(p),true,expanded) else view
+            Strip.arrange(source,width,height)?.let{return it}
+        }
         val spacing=view.layout
         val sized=if(!landscape)view else view.copy(layout=spacing.copy(
             vertical=spacing.vertical.coerceAtMost(4),horizontal=spacing.horizontal.coerceAtMost(8)))

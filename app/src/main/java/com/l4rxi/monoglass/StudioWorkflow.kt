@@ -24,6 +24,10 @@ import androidx.compose.ui.unit.dp
         FilterChip(fit,{change(source.copy(kit=source.kit.copy(home=source.kit.home.copy(landscape=!fit))))},
             {Text("Fit short landscape widgets")},modifier=Modifier.testTag("landscape_fit"))
         if(fit)Text("Wide layout and tighter padding from 240 dp when width is at least 1.85× height.")
+        val strip=source.kit.home.strip
+        FilterChip(strip,{change(source.copy(kit=source.kit.copy(home=source.kit.home.copy(strip=!strip))))},
+            {Text("One-row layout")},modifier=Modifier.testTag("strip_fit"))
+        if(strip)Text("Rearranges the widget when it is one row tall. Your positions for other sizes stay as they are.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             for (wide in listOf(false,true)) {
                 val label = if (wide) "Unfolded" else "Cover"

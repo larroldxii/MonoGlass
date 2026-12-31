@@ -67,7 +67,7 @@ internal object SignatureArt {
         if(show)c.drawText(count?.let{"$it%"}?:"—",0f,-(paint.ascent()+paint.descent())/2,paint)
     }
 
-    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface,sunday:Boolean=false){
+    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface,sunday:Boolean=false,heading:Typeface?=null){
         val date=LocalDate.now()
         val first=date.withDayOfMonth(1)
         val offset=if(sunday)first.dayOfWeek.value%7 else first.dayOfWeek.value-1
@@ -82,7 +82,10 @@ internal object SignatureArt {
         val locale=Locale.getDefault()
         val month=date.month.getDisplayName(TextStyle.FULL,locale)
         paint.textSize*=min(1f,r.width()*.73f/paint.measureText(month).coerceAtLeast(1f))
+        if(heading!=null)paint.typeface=heading
         c.drawText(month,r.left+width*.2f,r.top+r.height()*.115f,paint)
+        paint.typeface=face
+        if(heading!=null)paint.alpha=Color.alpha(color)*66/100
         paint.textAlign=Paint.Align.RIGHT
         c.drawText(date.year.toString(),r.right-width*.2f,r.top+r.height()*.115f,paint)
         paint.textSize=min(width*.46f,height*.57f)
@@ -103,7 +106,7 @@ internal object SignatureArt {
         }
     }
 
-    fun curve(c:Canvas,r:RectF,color:Int,hours:List<ForecastPoint>){
+    fun curve(c:Canvas,r:RectF,color:Int,hours:List<ForecastPoint>,face:Typeface=Typeface.DEFAULT){
         val step=r.width()/hours.size
         val low=hours.minOf{it.degrees}
         val high=hours.maxOf{it.degrees}
@@ -111,6 +114,7 @@ internal object SignatureArt {
         fun y(i:Int)=r.top+r.height()*(if(high==low).21f else .075f+.27f*(high-hours[i].degrees)/(high-low))
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{
             this.color=color
+            typeface=face
             textSize=min(step*.30f,r.height()*.135f)
             textAlign=Paint.Align.CENTER
             strokeWidth=min(step,r.height())*.035f

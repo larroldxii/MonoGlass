@@ -38,7 +38,7 @@ data class LayoutStyle(val alpha:Int=100,val icons:Int=100,val horizontal:Int=0,
         return l.copy(font=family.ifEmpty{l.font},fontFile=if(family.isEmpty())l.fontFile else "",weight=if(weight==0)l.weight else weight,tracking=if(tracking== -6)l.tracking else tracking)
     }
     companion object{
-        val families=listOf("Sans","Serif","Mono","Condensed")
+        val families=WidgetFonts.families
         val textKinds=setOf("Text","Button","Battery","Weather","Track title","Artist","System info","Network","Screen time","Countdown","Settings shortcut")
         fun parse(j:JSONObject?)=if(j==null)LayoutStyle() else LayoutStyle(
             j.optInt("alpha",100).coerceIn(0,100),j.optInt("icons",100).coerceIn(40,100),

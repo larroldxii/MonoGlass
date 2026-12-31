@@ -423,7 +423,12 @@ class StudioNavigationTest {
         compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
         waitForTag("quick_preview")
         compose.onNodeWithText("Compare layouts").performScrollTo().performClick()
-        compose.onNodeWithTag("landscape_fit").performScrollTo().performClick().assertIsSelected()
+        // New templates start with both shape-based layouts on, and each can be switched off.
+        for(tag in listOf("landscape_fit","strip_fit")){
+            compose.onNodeWithTag(tag).performScrollTo().assertIsSelected()
+            compose.onNodeWithTag(tag).performClick().assertIsNotSelected()
+            compose.onNodeWithTag(tag).performScrollTo().performClick().assertIsSelected()
+        }
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Advanced").performClick()
         compose.onNodeWithText("Background").performScrollTo().performClick()
@@ -1635,6 +1640,43 @@ class StudioNavigationTest {
         compose.onNodeWithText("Content").performScrollTo().performClick()
         compose.onNodeWithTag("album_glow").performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithTag("flip_artwork").performScrollTo().performClick().assertIsSelected()
+    }
+
+    @Test fun appListFillsFromOnePicker(){
+        val c=compose.activity
+        val app=c.packageName
+        navigate("Gallery")
+        compose.onNodeWithTag("category_Productivity").performScrollTo().performClick()
+        waitForTag("detail_App list")
+        compose.onNodeWithTag("template_App list",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("quick_preview")
+        compose.onNodeWithText("Content").performScrollTo().performClick()
+        compose.onNodeWithTag("choose_apps").performScrollTo().performClick()
+        compose.onNodeWithText("Search apps").type("MonoGlass")
+        waitForTag("pick_"+app)
+        compose.onNodeWithTag("pick_"+app).performClick().assertIsOn()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Choose apps (1/4)").assertExists()
+        compose.onNodeWithTag("icons_phone").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("icons_pack").performClick().assertIsSelected()
+        compose.onNodeWithTag("icons_tiles").performClick().assertIsSelected()
+        // Real installed icons draw at every size.
+        for(title in listOf("App list","App grid")){
+            var p=StudioLibrary.designs.single{it.title==title}.build()
+            val installed=c.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER),0)
+                .map{it.activityInfo.packageName}.distinct()
+            installed.forEach{p=AppPicks.toggle(p,it)}
+            val tiles=p
+            for(source in listOf("",AppPicks.phone,AppPicks.packed("missing.pack"))){
+            p=AppPicks.withSource(tiles,source)
+            for((w,h) in listOf(170 to 170,350 to 160,350 to 80)){
+                val view=StudioParts.forSize(p,w,h)
+                val image=CanvasArt.render(c,view,w,h,1f)
+                val empty=CanvasArt.render(c,view.copy(layers=emptyList()),w,h,1f)
+                check(!image.sameAs(empty)){title}
+            }
+            }
+        }
     }
 
     @Test fun templateDetailsAndMusicEditor(){

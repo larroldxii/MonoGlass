@@ -14,7 +14,7 @@ internal object GalleryShelf {
     private val rest=listOf(
         "Nocturne time","Nocturne player","Nocturne weather","Nocturne power","Nocturne vitals","Nocturne month",
         "Nocturne agenda","Nocturne hands",
-        "Today's checklist","Across the world","Photo mosaic","Usage today","Quick controls","Room dashboard",
+        "Today's checklist","Across the world","Photo mosaic","Usage today","Quick controls","App list","App grid","Room dashboard",
         // Motion and tap panels
         "Pulse clock","Moving skies","Signal player","Charge loop","Shift dashboard",
         // Clocks and dates

@@ -42,10 +42,11 @@ internal object EditionArt {
     }
     private fun fade(color:Int,scale:Float)=Color.argb((Color.alpha(color)*scale).toInt(),Color.red(color),Color.green(color),Color.blue(color))
 
-    fun deadline(c:Canvas,r:RectF,l:CanvasLayer,ink:Int,today:LocalDate,beside:Boolean=false){
+    fun deadline(c:Canvas,r:RectF,l:CanvasLayer,ink:Int,today:LocalDate,beside:Boolean=false,faces:((Int)->Typeface)?=null){
+        val face=faces?.invoke(400)?:Typeface.DEFAULT
         val date=runCatching{LocalDate.parse(l.value.trim())}.getOrNull()
         if(date==null){
-            text(c,"Set date",r.centerX(),r.centerY(),r.width(),r.height()*.15f,ink)
+            text(c,"Set date",r.centerX(),r.centerY(),r.width(),r.height()*.15f,ink,face=face)
             return
         }
         val start=runCatching{LocalDate.parse(l.countdownStart)}.getOrDefault(today)
@@ -71,29 +72,29 @@ internal object EditionArt {
         }
         c.restore()
         val title=when{days<0->"Complete";days==0L->"Today";else->days.toString()}
-        text(c,title,0f,-radius*.13f,1.32f*radius,radius*.69f,ink,face=Typeface.create("sans-serif-light",0))
-        if(days>0)text(c,if(days==1L)"DAY LEFT" else "DAYS LEFT",0f,radius*.28f,radius*1.1f,radius*.115f,ink)
+        text(c,title,0f,-radius*.13f,1.32f*radius,radius*.69f,ink,face=faces?.invoke(300)?:Typeface.create("sans-serif-light",0))
+        if(days>0)text(c,if(days==1L)"DAY LEFT" else "DAYS LEFT",0f,radius*.28f,radius*1.1f,radius*.115f,ink,face=face)
         if(!split){
-            text(c,date.format(DateTimeFormatter.ofPattern("MMM d",Locale.getDefault())),0f,radius*.54f,radius,radius*.135f,fade(ink,.78f))
+            text(c,date.format(DateTimeFormatter.ofPattern("MMM d",Locale.getDefault())),0f,radius*.54f,radius,radius*.135f,fade(ink,.78f),face=face)
             return
         }
         // A wide card has room to spell the date out beside the dial.
         val x=radius*1.35f
         val room=r.width()-r.height()*.5f-x
-        fun line(value:String,y:Float,size:Float,weight:String,color:Int){
+        fun line(value:String,y:Float,size:Float,weight:Int,color:Int){
             val type=Paint(Paint.ANTI_ALIAS_FLAG).apply{
                 this.color=color
                 textSize=size
-                typeface=Typeface.create(weight,0)
+                typeface=faces?.invoke(weight)?:Typeface.create(if(weight==500)"sans-serif-medium" else "sans-serif",0)
             }
             type.textSize*=min(1f,room/type.measureText(value).coerceAtLeast(1f))
             c.drawText(value,x,y,type)
         }
-        line(date.format(DateTimeFormatter.ofPattern("EEEE",Locale.getDefault())),-radius*.02f,radius*.36f,"sans-serif-medium",ink)
-        line(date.format(DateTimeFormatter.ofPattern("MMMM d",Locale.getDefault())),radius*.32f,radius*.25f,"sans-serif",fade(ink,.66f))
+        line(date.format(DateTimeFormatter.ofPattern("EEEE",Locale.getDefault())),-radius*.02f,radius*.36f,500,ink)
+        line(date.format(DateTimeFormatter.ofPattern("MMMM d",Locale.getDefault())),radius*.32f,radius*.25f,400,fade(ink,.66f))
     }
 
-    fun zoneLabel(c:Canvas,r:RectF,l:CanvasLayer,p:Preset,ink:Int,instant:Instant){
+    fun zoneLabel(c:Canvas,r:RectF,l:CanvasLayer,p:Preset,ink:Int,instant:Instant,face:Typeface=Typeface.DEFAULT){
         val clock=p.layers.filter{it.kind=="World clock"}.getOrNull(l.value.toIntOrNull()?:return)?:return
         if(clock.hidden)return
         val zone=clock.option
@@ -104,8 +105,8 @@ internal object EditionArt {
         val icon=if(instant.atZone(city).hour in 6..17)"Sun" else "Moon"
         symbol(c,icon,x,y,unit*1.24f,ink)
         val left=x+unit*1.1f
-        text(c,zone.substringAfterLast('/').replace('_',' '),left,y-unit*.56f,r.right-left,unit,ink,true)
-        text(c,offset(instant,city,ZoneId.systemDefault()),left,y+unit*.63f,r.right-left,unit*.78f,fade(ink,.76f),true)
+        text(c,zone.substringAfterLast('/').replace('_',' '),left,y-unit*.56f,r.right-left,unit,ink,true,face=face)
+        text(c,offset(instant,city,ZoneId.systemDefault()),left,y+unit*.63f,r.right-left,unit*.78f,fade(ink,.76f),true,face=face)
     }
 
     private fun symbol(c:Canvas,name:String,x:Float,y:Float,side:Float,ink:Int){
@@ -115,24 +116,26 @@ internal object EditionArt {
         c.drawBitmap(bitmap,null,RectF(x-d,y-d,x+d,y+d),paint)
     }
 
-    fun room(c:Canvas,r:RectF,l:CanvasLayer,status:String,ink:Int){
-        val active=status=="On" || status.startsWith("On · ")
+    fun active(status:String)=status=="On" || status.startsWith("On · ")
+    fun roomIcon(option:String)=when(option){"Brightness"->"Bulb";"Activate scene"->"Moon";"Temperature"->"Thermometer";"Humidity"->"Drop";else->"Home"}
+
+    fun room(c:Canvas,r:RectF,l:CanvasLayer,status:String,ink:Int,face:Typeface=Typeface.DEFAULT){
+        val active=active(status)
         val side=min(r.width(),r.height())
         val contrast=if(Color.red(ink)>127)16 else 255
         val fg=if(active)Color.argb(Color.alpha(ink),contrast,contrast,contrast) else ink
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=if(active)ink else fade(ink,.14f)}
         c.drawRoundRect(r,side*.18f,side*.18f,p)
-        val icon=when(l.option){"Brightness"->"Bulb";"Activate scene"->"Moon";"Temperature"->"Thermometer";"Humidity"->"Drop";else->"Home"}
-        symbol(c,icon,r.left+side*.23f,r.top+side*.23f,side*.26f,fg)
+        symbol(c,roomIcon(l.option),r.left+side*.23f,r.top+side*.23f,side*.26f,fg)
         p.color=fade(fg,if(active)1f else .36f)
         c.drawCircle(r.right-side*.18f,r.top+side*.21f,side*.042f,p)
         val x=r.left+side*.12f
         val width=r.width()-side*.24f
-        text(c,l.label,x,r.top+r.height()*.54f,width,min(side*.155f,width*.15f),fg,true)
-        text(c,status.removePrefix("On · "),x,r.top+r.height()*.79f,width,side*.134f,fade(fg,.82f),true)
+        text(c,l.label,x,r.top+r.height()*.54f,width,min(side*.155f,width*.15f),fg,true,face=face)
+        text(c,status.removePrefix("On · "),x,r.top+r.height()*.79f,width,side*.134f,fade(fg,.82f),true,face=face)
     }
 
-    fun sky(c:Canvas,r:RectF,field:String,night:Boolean,ink:Int){
+    fun sky(c:Canvas,r:RectF,field:String,night:Boolean,ink:Int,face:Typeface=Typeface.DEFAULT){
         val side=min(r.height()*.58f,r.width()*.54f)
         val x=r.centerX()
         val y=r.top+r.height()*.32f
@@ -145,7 +148,7 @@ internal object EditionArt {
             SignatureArt.symbol(c,code,ink)
             c.restore()
         }
-        text(c,field,x,r.top+r.height()*.81f,r.width(),r.height()*.225f,ink)
+        text(c,field,x,r.top+r.height()*.81f,r.width(),r.height()*.225f,ink,face=face)
     }
 
     private data class WeekEvent(val day:LocalDate,val time:String,val title:String)
@@ -171,7 +174,7 @@ internal object EditionArt {
         return result
     }
 
-    fun week(ctx:Context,c:Canvas,r:RectF,ink:Int,sample:Boolean){
+    fun week(ctx:Context,c:Canvas,r:RectF,ink:Int,sample:Boolean,face:Typeface=Typeface.DEFAULT){
         val today=LocalDate.now()
         val monday=today.minusDays(today.dayOfWeek.value-1L)
         val connected=ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)==0
@@ -185,17 +188,17 @@ internal object EditionArt {
         val h=r.height()
         val locale=Locale.getDefault()
         c.translate(r.left,r.top)
-        text(c,today.format(DateTimeFormatter.ofPattern("MMMM yyyy",locale)),w*.04f,h*.095f,w*.92f,h*.105f,ink,true)
+        text(c,today.format(DateTimeFormatter.ofPattern("MMMM yyyy",locale)),w*.04f,h*.095f,w*.92f,h*.105f,ink,true,face=face)
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
         repeat(7){i->
             val day=monday.plusDays(i.toLong())
             val x=w*(i+.5f)/7
             val size=min(h*.085f,w*.071f)
-            text(c,day.dayOfWeek.getDisplayName(TextStyle.NARROW,locale),x,h*.25f,w/8,size*.84f,fade(ink,.75f))
+            text(c,day.dayOfWeek.getDisplayName(TextStyle.NARROW,locale),x,h*.25f,w/8,size*.84f,fade(ink,.75f),face=face)
             p.color=ink
             if(day==today)c.drawCircle(x,h*.408f,size*.86f,p)
             val selectedInk=if(Color.red(ink)>128)Color.BLACK else Color.WHITE
-            text(c,day.dayOfMonth.toString(),x,h*.408f,w/8,size,if(day==today)selectedInk else ink)
+            text(c,day.dayOfMonth.toString(),x,h*.408f,w/8,size,if(day==today)selectedInk else ink,face=face)
             if(rows?.any{it.day==day}==true)c.drawCircle(x,h*.535f,size*.135f,p)
         }
         val events=rows.orEmpty().filter{it.day==today}.take(2)
@@ -207,12 +210,12 @@ internal object EditionArt {
                 rows==null->"Calendar unavailable"
                 else->"No events today"
             }
-            text(c,message,w/2,h*.79f,w*.94f,h*.079f,fade(ink,.8f))
+            text(c,message,w/2,h*.79f,w*.94f,h*.079f,fade(ink,.8f),face=face)
         }
         events.forEachIndexed{i,event->
             val y=h*(.71f+i*.18f)
-            text(c,event.time,w*.04f,y,w*.23f,h*.072f,fade(ink,.75f),true)
-            text(c,event.title,w*.30f,y,w*.67f,h*.085f,ink,true)
+            text(c,event.time,w*.04f,y,w*.23f,h*.072f,fade(ink,.75f),true,face=face)
+            text(c,event.title,w*.30f,y,w*.67f,h*.085f,ink,true,face=face)
         }
     }
 
@@ -258,7 +261,7 @@ internal object EditionArt {
         }
     }
 
-    fun daylight(c:Canvas,r:RectF,light:SolarWindow,ink:Int,full:Boolean){
+    fun daylight(c:Canvas,r:RectF,light:SolarWindow,ink:Int,full:Boolean,face:Typeface=Typeface.DEFAULT){
         val h=r.height()
         val w=r.width()
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
@@ -274,9 +277,9 @@ internal object EditionArt {
         p.style=Paint.Style.FILL
         light.fraction?.let{t->c.drawCircle(t*w,h*(.59f-2.02f*t*(1-t)),h*.06f,p)}
         val size=min(h*.19f,w*.062f)
-        text(c,HourStyle.show(light.rise,full),w*.11f,h*.82f,w*.22f,size,ink)
-        text(c,light.phase,w*.5f,h*.82f,w*.52f,size,ink)
-        text(c,HourStyle.show(light.set,full),w*.89f,h*.82f,w*.22f,size,ink)
+        text(c,HourStyle.show(light.rise,full),w*.11f,h*.82f,w*.22f,size,ink,face=face)
+        text(c,light.phase,w*.5f,h*.82f,w*.52f,size,ink,face=face)
+        text(c,HourStyle.show(light.set,full),w*.89f,h*.82f,w*.22f,size,ink,face=face)
     }
 }
 

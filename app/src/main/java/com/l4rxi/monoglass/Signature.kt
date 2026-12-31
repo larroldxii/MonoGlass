@@ -62,8 +62,8 @@ internal object Signature {
             listOf(layer("Ring",.12f,.035f,.76f,.68f,48,LayerBox(.035f,.055f,.44f,.89f))
                     .copy(value="Precision",option="Battery",weight=300),
                 layer("System info",.06f,.73f,.88f,.10f,14,LayerBox(.5f,.22f,.45f,.16f)).copy(option="Charging status"),
-                layer("Text",.06f,.85f,.32f,.10f,12,LayerBox(.5f,.47f,.45f,.11f)).copy(value="Bluetooth",opacity=78),
-                layer("System info",.39f,.85f,.55f,.1f,13,LayerBox(.5f,.6f,.45f,.16f)).copy(option="Bluetooth battery"))
+                layer("Text",.05f,.85f,.38f,.10f,12,LayerBox(.5f,.47f,.45f,.11f)).copy(value="Bluetooth",opacity=78),
+                layer("System info",.44f,.85f,.50f,.1f,13,LayerBox(.5f,.6f,.45f,.16f)).copy(option="Bluetooth battery"))
         },
         card("Day view","Clock on cover, agenda and local weather when unfolded",true){
             listOf(scene("Cover"),
@@ -71,7 +71,7 @@ internal object Signature {
                 layer("Clock",.035f,.26f,.93f,.45f,82,LayerBox(.014f,.31f,.35f,.36f)).copy(weight=300),
                 layer("System info",.08f,.74f,.84f,.13f,15,LayerBox(.025f,.69f,.33f,.12f)).copy(option="Next alarm"),
                 layer("Text",.395f,.15f,.32f,.14f,12,only="Unfolded").copy(value="UP NEXT",align="Left",tracking=8),
-                layer("Agenda",.395f,.31f,.345f,.53f,14,only="Unfolded").copy(option="Compact",value="Timeline"),
+                layer("Agenda",.395f,.31f,.35f,.53f,13,only="Unfolded").copy(option="Compact",value="Timeline"),
                 layer("Weather",.75f,.24f,.22f,.32f,28,only="Unfolded"),
                 layer("Weather",.75f,.56f,.22f,.2f,14,only="Unfolded").copy(option="Condition"))
         }

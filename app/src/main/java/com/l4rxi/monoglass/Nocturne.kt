@@ -84,7 +84,7 @@ internal object Nocturne {
             put("Date",listOf(8,8,50,14),listOf(5,12,24,13),19,"Weekday",weight=600)
             put("Date",listOf(56,8,36,14),listOf(27,12,16,13),15,"Month day",align="Right",opacity=62)
             put("Agenda",listOf(8,30,84,40),listOf(5,44,38,44),22,"Next countdown",weight=500){it.copy(displayOn="Unfolded")}
-            put("Agenda",listOf(8,29,86,62),listOf(50,12,46,76),17,value="Timeline")
+            put("Agenda",listOf(8,29,88,62),listOf(50,12,46,76),15,value="Timeline")
         },
         card("Nocturne hands","A full-size analog face with the date and charge",false){
             put("Analog clock",listOf(6,6,88,88),listOf(4,7,42,86),option="Index")

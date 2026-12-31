@@ -37,9 +37,14 @@ internal object GalleryFinish {
         else->p.copy(borderWidth=p.borderWidth.coerceAtMost(1),edgeGlow=p.edgeGlow.coerceAtMost(18))
     }
 
-    fun apply(source:Preset,category:String):Preset {
-        // Nocturne layouts are composed as finished sheets with their own type scale.
-        if(source.glassStyle==NocturneArt.surface)return BlackStyle.display(source)
+    // Ordinary phones never reach the unfolded width, so short wide widgets pick their layout by shape.
+    // One-row widgets get a layout of their own.
+    fun apply(source:Preset,category:String)=WidgetFonts.apply(finish(source,category)).let{
+        it.copy(kit=it.kit.copy(home=it.kit.home.copy(landscape=true,strip=true)))
+    }
+    private fun finish(source:Preset,category:String):Preset {
+        // Flat and Nocturne layouts are composed as finished sheets with their own type scale.
+        if(source.glassStyle==NocturneArt.surface || source.glassStyle==FlatArt.surface)return BlackStyle.display(source)
         val base=surface(responsive(source),category)
         val p=base.copy(layout=base.layout.copy(adaptive=true,readable=true),wideLayout=base.wideLayout?.copy(adaptive=true,readable=true))
         val margin=when(category){
@@ -76,8 +81,9 @@ internal object GalleryFinish {
                 "Date"->if(category=="Photography")placed.copy(color="#FFFFFF",shadow=4,weight=600)
                     else placed.copy(weight=500,color=if(category=="Minimal")"#E6E6E6" else "#DADADA")
                 "Photo","Album art"->when{
-                    p.name=="Turntable" && placed.spin->placed.copy(option="Groove")
                     hero && p.layers.size>1->placed.copy(opacity=placed.opacity.coerceAtMost(40))
+                    // A single photo follows the corners of its card.
+                    hero && placed.option.isEmpty()->placed.copy(x=0f,y=0f,width=1f,height=1f,wideBox=LayerBox(0f,0f,1f,1f),radius=p.radius)
                     placed.radius>2 && placed.mask=="Rounded"->placed.copy(radius=placed.radius.coerceIn(12,18))
                     else->placed
                 }
@@ -93,8 +99,6 @@ internal object GalleryFinish {
             }
         }
         val finished=p.copy(layers=layers)
-        // Turntable opens the gallery beside the Nocturne cards, so it shares their glass.
-        return BlackStyle.display(if(p.name=="Turntable")QuickStyles.apply(finished,NocturneArt.surface).copy(
-            radius=28,layers=layers.map{if(it.kind=="Album art" && it.blur>0)it.copy(opacity=16,radius=28) else it}) else finished)
+        return BlackStyle.display(finished)
     }
 }

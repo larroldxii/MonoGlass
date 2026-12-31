@@ -13,7 +13,7 @@ data class Kit(val pages:List<String> = emptyList(),val mode:String="Tap",val mi
         val players=listOf("Auto","Plexamp","Spotify")
         val modes=listOf("Tap","Interval","Daily modes","Day / night","Playing","Low battery","Charging","Adaptive")
         val indicators=listOf("Dots","Numbers","Names")
-        val fonts=listOf("Sans","Mono","Serif","Condensed")
+        val fonts=WidgetFonts.families
         fun parse(o:JSONObject?):Kit{
             if(o==null)return Kit()
             val a=o.optJSONArray("pages")?:JSONArray()

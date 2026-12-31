@@ -8,7 +8,7 @@ class StudioRegressionTest {
     @Test fun discoveryAndPreviewEdits(){
         assertEquals("2x2 clock",GalleryIndex.normalize("2 × 2 CLOCK"))
         val index=GalleryIndex.Cache().entries(StudioAppearance(null))
-        assertEquals(318,index.size)
+        assertEquals(320,index.size)
         assertTrue(index.values.all{entry->entry.tags.any{it in GalleryIndex.groups}})
         assertTrue(index.values.any{it.matches(listOf("wide","music"),GalleryQuery())})
         val player=StudioLibrary.designs.first{it.title=="Now playing"}.build()
@@ -107,7 +107,7 @@ class StudioRegressionTest {
         val picks=GalleryShelf.picks
         assertEquals(picks.size,picks.toSet().size)
         assertEquals(emptyList<String>(),picks-all.map{it.title}.toSet())
-        assertEquals(80,picks.size)
+        assertEquals(82,picks.size)
         fun view(category:String,searching:Boolean=false)=
             GalleryShelf.order(all).filter{GalleryShelf.shows(it,category,searching)}
         assertEquals(picks,view("All").map{it.title})
@@ -117,7 +117,6 @@ class StudioRegressionTest {
         assertEquals(all.size,view("Stealth").size)
         for(design in all.filter{it.title in GalleryShelf.opening}){
             val card=design.build()
-            assertEquals(design.title,NocturneArt.surface,card.glassStyle)
             assertTrue(design.title,card.wideAt>0)
         }
         val index=GalleryIndex.Cache().entries(StudioAppearance(null))
@@ -143,6 +142,49 @@ class StudioRegressionTest {
             }
         }
         assertEquals(emptyList<String>(),overlaps)
+    }
+
+    @Test fun oneRowLayoutsStayInsideAndKeepControls(){
+        val problems=mutableListOf<String>()
+        for(design in StudioLibrary.designs){
+            val card=Preset.parse(design.build().json())
+            assertTrue(design.title,card.kit.home.strip && card.kit.home.landscape)
+            for((width,height) in listOf(150 to 70,170 to 80,250 to 60,350 to 80,440 to 100,700 to 90)){
+                val source=StudioParts.visible(StudioParts.swap(card),true,false)
+                val row=Strip.arrange(source,width,height)?:continue
+                assertEquals(design.title,row.layers.size,row.layers.map{it.id}.toSet().size)
+                val known=source.layers.associateBy{it.id}
+                for(l in row.layers){
+                    assertEquals(design.title,known.getValue(l.id).action,l.action)
+                    if(l.x< -.001f || l.y< -.001f || l.x+l.width>1.001f || l.y+l.height>1.001f || l.width<=0f || l.height<=0f)
+                        problems+="${design.title} $width bounds ${l.kind}"
+                }
+                if(source.layers.any{it.kind=="Play / pause"})
+                    assertTrue(design.title,row.layers.any{it.kind=="Play / pause"})
+                val front=row.layers.filter{it.kind!="Shape" && !(it.width>.99f && it.height>.99f)}
+                front.forEachIndexed{i,a->for(b in front.drop(i+1))
+                    if(a.x+a.width>b.x+.002f && b.x+b.width>a.x+.002f && a.y+a.height>b.y+.002f && b.y+b.height>a.y+.002f)
+                        problems+="${design.title} $width ${a.kind} / ${b.kind}"
+                }
+            }
+        }
+        assertEquals(emptyList<String>(),problems)
+    }
+
+    @Test fun shapeBasedLayoutsAreForNewWidgetsOnly(){
+        val card=StudioLibrary.designs.first{it.title=="Now playing"}.build()
+        val saved=card.copy(kit=card.kit.copy(home=HomeOptions()))
+        assertEquals(StudioParts.forWidth(saved,350).layers.map{it.id},StudioParts.forSize(saved,350,80).layers.map{it.id})
+        val wide=StudioParts.swap(card).layers.first{it.kind=="Album art"}
+        assertEquals(wide.width,StudioParts.forSize(card,350,180).layers.first{it.kind=="Album art"}.width,.001f)
+        assertFalse(Strip.fits(350,160))
+        assertFalse(Strip.fits(80,80))
+        assertTrue(Strip.fits(350,80))
+        assertFalse(HomeOptions.parse(JSONObject()).strip)
+        assertTrue(HomeOptions.parse(HomeOptions(strip=true).json()).strip)
+        val month=StudioLibrary.designs.first{it.title=="Month at a glance"}.build()
+        assertEquals("Week strip",StudioParts.forSize(month,350,80).layers.single().option)
+        assertEquals("Sunday grid",month.layers.single().option)
     }
 
     @Test fun gallerySamplesFillDeviceReadings(){
@@ -205,7 +247,7 @@ class StudioRegressionTest {
         assertTrue(GalleryQuery(opacity="Transparent").accepts(false,QuickStyles.apply(weather,"Invisible")))
         assertTrue(GalleryQuery(look="OLED",opacity="Opaque").accepts(false,QuickStyles.apply(weather,"Pure OLED")))
         val all=StudioLibrary.designs.map{it.build()}
-        assertEquals(318,all.size)
+        assertEquals(320,all.size)
         for(look in listOf("Textured","Reflective","OLED"))
             assertTrue(all.any{GalleryQuery(look=look).accepts(true,it)})
         assertTrue(all.any{GalleryQuery(opacity="Translucent").accepts(true,it)})
@@ -310,14 +352,14 @@ class StudioRegressionTest {
 
     @Test fun refreshedLayoutsPersist(){
         fun load(name:String)=Preset.parse(StudioLibrary.designs.single{it.title==name}.build().json())
-        assertEquals("Print",load("Photo frame").layers.single().option)
-        assertEquals("Filmstrip",load("Photo mosaic").layers.single().option)
+        assertEquals("",load("Photo frame").layers.first().option)
+        assertEquals("",load("Photo mosaic").layers.single().option)
         assertEquals("Sunday grid",load("Month at a glance").layers.single().option)
-        assertTrue(load("Room dashboard").layers.all{it.shapeStyle=="Room tile"})
+        assertTrue(load("Room dashboard").layers.all{it.shapeStyle=="Row"})
         assertTrue(load("Vinyl player").layers.any{it.option=="Tonearm" && it.spin})
         assertEquals(3,load("Across the world").layers.count{it.kind=="World clock"})
         assertTrue(WidgetHealth.periodic(load("Across the world")))
-        val timer=load("Until then").layers.single()
+        val timer=load("Until then").layers.single{it.kind=="Countdown"}
         assertTrue(timer.countdownStart.isNotBlank())
         assertFalse(Expressions.active(timer))
         assertEquals(timer.countdownStart,timer.withTarget(timer.value).countdownStart)
@@ -329,13 +371,13 @@ class StudioRegressionTest {
         assertEquals(listOf("EEEE","MMM d"),clock.layers.filter{it.kind=="Date"}.map{WidgetDetails.datePattern(it.option)})
         assertEquals("EEE, MMM d",WidgetDetails.datePattern(""))
         val weather=load("Weather station")
-        assertEquals(listOf("Temperature","Condition","Humidity","Wind"),weather.layers.map{it.option})
+        assertEquals(listOf("Condition","Temperature","Condition","Humidity","Hourly"),weather.layers.map{it.option})
         val monitor=load("System monitor")
-        assertEquals(listOf("Battery","RAM used","Storage used"),monitor.layers.filter{it.value=="Gauge"}.map{it.option})
+        assertEquals(listOf("{battery}%","{ram}%","{storage}%"),monitor.layers.filter{it.kind=="Text" && "{" in it.value}.map{it.value})
         for(card in listOf(clock,weather,monitor)){
             val cover=StudioParts.forWidth(card,240).layers
             val wide=StudioParts.forWidth(card,440).layers
-            assertEquals(cover.map{it.id},wide.map{it.id})
+            assertTrue(card.name,wide.map{it.id}.containsAll(cover.map{it.id}))
             assertNotEquals(cover,wide)
             for(layout in listOf(cover,wide))layout.forEachIndexed{i,a->
                 for(b in layout.drop(i+1)){
@@ -440,7 +482,7 @@ class StudioRegressionTest {
     }
 
     @Test fun stylePresetsPreserveDesignsAndRoundTrip(){
-        assertEquals(9,QuickStyles.presets.distinct().size)
+        assertEquals(10,QuickStyles.presets.distinct().size)
         for(design in StudioLibrary.designs){
             val original=design.build()
             for(style in QuickStyles.presets){
@@ -518,7 +560,7 @@ class StudioRegressionTest {
     }
 
     @Test fun newCollectionsAndIndependentContent() {
-        assertEquals(318,StudioLibrary.designs.distinctBy{it.title}.size)
+        assertEquals(320,StudioLibrary.designs.distinctBy{it.title}.size)
         assertEquals(30,PremiumGallery.additions.size)
         assertEquals(40,PremiumGallery.studio.size)
         PremiumGallery.studioGroups.forEach{assertEquals(6,StudioBundle.build(it,false).size)}
@@ -830,5 +872,57 @@ class StudioRegressionTest {
         assertEquals("Paused, Still Water",WidgetSpeech.song("Still Water","",false))
         assertEquals("Nothing playing",WidgetSpeech.song(null,"x",false))
         assertEquals("Temperature 70°F. Mon 72, Tue 69",WidgetSpeech.join(listOf("Temperature 70°F","—","Temperature 70°F","Mon   72\nTue   69","")))
+    }
+
+    @Test fun dmSansIsForNewGalleryWidgetsOnly(){
+        StudioLibrary.designs.forEach{d->
+            val p=d.build()
+            assertTrue(d.title,p.layers.none{it.font=="Sans" && it.fontFile.isEmpty()})
+            // A saved widget reopens with the font it was given.
+            assertEquals(d.title,p.layers.map{it.font},Preset.parse(p.json()).layers.map{it.font})
+        }
+        val old=CanvasLayer.create("Text")
+        assertEquals("Sans",CanvasLayer.parse(old.json()).font)
+        assertEquals("Mono",WidgetFonts.apply(Preset(id="m",name="m",layers=listOf(old.copy(font="Mono")))).layers.single().font)
+    }
+
+    @Test fun mainWidgetsShareTheFlatLook(){
+        val library=StudioLibrary.designs.associateBy{it.title}
+        val main=GalleryShelf.opening+listOf("Today's checklist","Across the world","Photo mosaic","Usage today","Quick controls","App list","App grid","Room dashboard")
+        for(title in main){
+            val p=library.getValue(title).build()
+            assertEquals(title,FlatArt.surface,p.glassStyle)
+            assertEquals(title,FlatArt.radius,p.radius)
+            // Rows, icon tiles and fonts survive saving.
+            val saved=Preset.parse(p.json())
+            assertEquals(title,p.layers.map{it.kind+it.option+it.value+it.glyph+it.shapeStyle},saved.layers.map{it.kind+it.option+it.value+it.glyph+it.shapeStyle})
+            assertTrue(title,p.kit.home.landscape && p.kit.home.strip && p.layers.none{it.font=="Sans"})
+            for((w,h) in listOf(170 to 170,170 to 80,250 to 60,350 to 80,350 to 160,440 to 200)){
+                val shown=StudioParts.forSize(p,w,h).layers.filterNot{it.hidden}
+                assertTrue("$title $w x$h",shown.isNotEmpty())
+                shown.forEach{assertTrue("$title $w x$h "+it.kind,it.x>=-.001f && it.y>=-.001f && it.x+it.width<=1.002f && it.y+it.height<=1.002f)}
+                // Controls stay reachable at every size.
+                if(p.layers.any{it.kind=="Play / pause"})assertTrue("$title $w x$h",shown.any{it.kind=="Play / pause"})
+            }
+        }
+    }
+
+    @Test fun choosingAppsFillsTheFirstEmptyPlace(){
+        fun load(name:String)=StudioLibrary.designs.single{it.title==name}.build()
+        assertTrue(AppPicks.grouped(load("App list")) && AppPicks.grouped(load("App grid")) && !AppPicks.grouped(load("Pixel launch")))
+        var p=load("App list")
+        for(app in listOf("a","b","c","d","e"))p=AppPicks.toggle(p,app)
+        assertEquals(listOf("a","b","c","d"),AppPicks.chosen(p))
+        p=AppPicks.toggle(AppPicks.toggle(p,"b"),"e")
+        assertEquals(listOf("a","e","c","d"),p.layers.map{it.app})
+        assertTrue(p.layers.all{it.action=="Open app"})
+        assertEquals(p.layers,Preset.parse(p.json()).layers)
+        val themed=Preset.parse(AppPicks.withSource(p,AppPicks.packed("my.pack")).json())
+        assertEquals("my.pack",AppPicks.pack(AppPicks.source(themed)))
+        assertEquals(p.layers,AppPicks.withSource(themed,"").layers)
+        val grid=load("App grid")
+        assertEquals(9,StudioParts.forSize(grid,170,170).layers.count{!it.hidden})
+        assertEquals(10,StudioParts.forSize(grid,350,160).layers.count{!it.hidden})
+        assertTrue(StudioParts.forSize(p,350,80).layers.all{it.option==AppPicks.tile})
     }
 }
