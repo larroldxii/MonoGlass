@@ -138,7 +138,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             IconButton(onClick=onSettings,modifier=Modifier.testTag("header_settings")){StudioIcon("Settings","Settings")}
         }
         AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
-            PreviewScene(Modifier.fillMaxWidth().height(if(HomeSize.ratio(p,previewSize,placed)>1.5f)200.dp else 260.dp)){
+            PreviewScene(Modifier.fillMaxWidth().height(if(HomeSize.ratio(p,previewSize,placed)>1.5f)200.dp else 230.dp)){
                 Image(image.asImageBitmap(),"Live widget preview",Modifier.fillMaxSize().padding(18.dp),contentScale=ContentScale.Fit)
                 FilledTonalIconButton(onClick={inspect=true},modifier=Modifier.align(Alignment.BottomEnd).testTag("quick_preview")){
                     StudioIcon("Search","Preview")
