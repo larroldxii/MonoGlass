@@ -27,6 +27,7 @@ class GlassWidget: AppWidgetProvider() {
             val started=android.os.SystemClock.elapsedRealtime()
             try {
                 submit(c,id)
+                runCatching{DayTurn.schedule(c)}
                 WidgetHealth.rendered(c,id,true,android.os.SystemClock.elapsedRealtime()-started)
             } catch(e:Exception){
                 WidgetHealth.rendered(c,id,false,android.os.SystemClock.elapsedRealtime()-started)

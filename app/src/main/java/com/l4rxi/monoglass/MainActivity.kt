@@ -86,7 +86,7 @@ open class MainActivity:ComponentActivity(){
                 else Preset()
             }
         }
-        var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};var previewSize by rememberSaveable{mutableStateOf("Medium")}; var notice by remember{mutableStateOf("")};val scope=rememberCoroutineScope();var busy by remember{mutableStateOf(false)};var folderFilter by rememberSaveable{mutableStateOf<String?>(null)};var folderTarget by remember{mutableStateOf<Preset?>(null)};var folderName by remember{mutableStateOf("")};var galleryCategory by rememberSaveable{mutableStateOf("All")};var libraryTab by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(intent.getStringExtra("studio_destination")?.takeIf{it in listOf("Gallery","Library","Create")}?: "Gallery")}
+        var screen by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID)"editor" else "home")};var chooseApps by remember{mutableStateOf(false)}; var appSearch by remember{mutableStateOf("")};val screenShape=androidx.compose.ui.platform.LocalConfiguration.current;val placedSize=remember(widgetId,screenShape){HomeSize.placed(this,widgetId)};var previewSize by rememberSaveable{mutableStateOf(if(placedSize!=null)HomeSize.PLACED else "Small")}; var notice by remember{mutableStateOf("")};val scope=rememberCoroutineScope();var busy by remember{mutableStateOf(false)};var folderFilter by rememberSaveable{mutableStateOf<String?>(null)};var folderTarget by remember{mutableStateOf<Preset?>(null)};var folderName by remember{mutableStateOf("")};var galleryCategory by rememberSaveable{mutableStateOf("All")};var libraryTab by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(intent.getStringExtra("studio_destination")?.takeIf{it in listOf("Gallery","Library","Create")}?: "Gallery")}
         var advancedMode by rememberSaveable { mutableStateOf(draft.type == "Custom" && draft.layers.isEmpty()) }
         var simpleMore by androidx.compose.runtime.saveable.rememberSaveable(draft.id){mutableStateOf(false)};var helpAdd by rememberSaveable{mutableStateOf(false)};var leaveEditor by remember{mutableStateOf(false)};var leaveDestination by rememberSaveable{mutableStateOf("Gallery")};var settingsOpen by rememberSaveable{mutableStateOf(this is StudioSettingsActivity)};var cardMenu by remember{mutableStateOf<String?>(null)};var gallerySearch by rememberSaveable{mutableStateOf("")};var tutorial by remember{mutableStateOf(widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID&&this !is StudioSettingsActivity&&!store.hasSeenTutorial())};var diagnostics by remember{mutableStateOf(false)};var choosePreset by remember{mutableStateOf(configuring&&store.pendingForNew(widgetId)==null&&saved.isNotEmpty())};val displayWidth=LocalConfiguration.current.screenWidthDp;val columns=StudioLayout.columns(displayWidth);val editorStates=rememberSaveableStateHolder()
         var libraryQuery by rememberSaveable { mutableStateOf("") }
@@ -98,13 +98,14 @@ open class MainActivity:ComponentActivity(){
         val history=remember(draft.id,screen,widgetId){editorSession.historyFor(draft,screen=="editor",if(widgetId<=0)this@MainActivity else null)}
         var comparing by rememberSaveable(draft.id,screen){mutableStateOf(false)}
         var drafts by remember { mutableStateOf(store.drafts()) }
-        fun openDesign(preset: Preset, size: String = "Medium") {
+        fun openDesign(preset: Preset, size: String = "Small") {
             val unfinished = drafts.firstOrNull {
                 widgetId <= AppWidgetManager.INVALID_APPWIDGET_ID && it.preset.id == preset.id
             }
             val design = unfinished?.preset ?: preset
             draft = design
-            previewSize = unfinished?.previewSize ?: size
+            // Launchers place new widgets at 2 by 2, so that is the size to show first.
+            previewSize = unfinished?.previewSize ?: if(placedSize!=null)HomeSize.PLACED else if(size=="Large")"Small" else size
             advancedMode = unfinished?.advanced ?: (design.type == "Custom" && design.layers.isEmpty())
             screen = "editor"
         }
@@ -117,7 +118,7 @@ open class MainActivity:ComponentActivity(){
             history.record(draft,next,key)
             draft=next
         }
-        if(comparing) CompareDesigns(history.original,draft,previewSize){comparing=false}
+        if(comparing) CompositionLocalProvider(LocalHomeSize provides placedSize){CompareDesigns(history.original,draft,previewSize){comparing=false}}
         val editTools:@Composable ()->Unit = { EditTools(history,draft,{draft=it},{comparing=true}) }
         fun persistDraft(){
             if(screen=="editor"&&widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID){
@@ -309,9 +310,9 @@ open class MainActivity:ComponentActivity(){
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()){
             StudioFrame(if(editing) "editor:"+draft.type+advancedMode else page,appearance.reduced){
         if(editing&&draft.type=="Custom"&&!advancedMode){
-            editorStates.SaveableStateProvider("simple:"+draft.id){QuickEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onChange={edit(it,if(it.glassStyle!=draft.glassStyle)"" else "simple")},editTools=editTools,revisions={RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}},onBack={requestStudio()},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=notice)}
+            editorStates.SaveableStateProvider("simple:"+draft.id){CompositionLocalProvider(LocalHomeSize provides placedSize){QuickEditor(p=draft,previewSize=previewSize,onSettings={openSettings()},onChange={edit(it,if(it.glassStyle!=draft.glassStyle)"" else "simple")},editTools=editTools,revisions={RevisionTools(if(configuring)0 else widgetId,history.original,draft){edit(it)}},onBack={requestStudio()},onAdvanced={advancedMode=true},onSize={previewSize=it},onSave={save()},onApply={pin()},onManual={manual()},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=notice)}}
         }else if(editing&&draft.type=="Custom"){
-            editorStates.SaveableStateProvider("canvas:"+draft.id){CanvasEditor(p=draft,onFocusChanged={canvasFocused=it},timeline=history.canvas,previewSize=previewSize,onSettings={openSettings()},onSimple={advancedMode=false},onChange={edit(it,"canvas")},onCompare={comparing=true},onBack={requestStudio()},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={manual()},onSize={previewSize=it},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=if(busy)"Working with design archive…" else notice)}
+            editorStates.SaveableStateProvider("canvas:"+draft.id){CompositionLocalProvider(LocalHomeSize provides placedSize){CanvasEditor(p=draft,onFocusChanged={canvasFocused=it},timeline=history.canvas,previewSize=previewSize,onSettings={openSettings()},onSimple={advancedMode=false},onChange={edit(it,"canvas")},onCompare={comparing=true},onBack={requestStudio()},onSave={save()},onApply={pin()},onExport={export.launch("MonoGlass-Custom.json")},onShare={shareDesign(draft)},onManual={manual()},onSize={previewSize=it},installed=widgetId>AppWidgetManager.INVALID_APPWIDGET_ID,notice=if(busy)"Working with design archive…" else notice)}}
         }else{
         val scroll=rememberScrollState()
         LaunchedEffect(page,editing){scroll.scrollTo(0)}

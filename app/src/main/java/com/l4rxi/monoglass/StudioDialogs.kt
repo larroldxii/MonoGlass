@@ -99,13 +99,10 @@ import androidx.compose.ui.window.DialogProperties
             flash.animateTo(0f,androidx.compose.animation.core.tween(280))
         }
     }
-    val ratio=when{
-        source.wideAt>0 -> if(wide)2.2f else 1f
-        sizeName=="Wide"->2.2f
-        sizeName=="Custom"->p.canvasWidth.toFloat()/p.canvasHeight.coerceAtLeast(1)
-        sizeName in listOf("Small","Large")->1f
-        else->1.5f
-    }.coerceIn(.25f,6f)
+    val placed=LocalHomeSize.current
+    val shownSize=if(source.wideAt==0 || wide==HomeSize.wide(source,sizeName,placed))sizeName else if(wide)"Wide" else "Small"
+    val frameWidth=HomeSize.box(source,shownSize,placed).first
+    val ratio=HomeSize.ratio(source,shownSize,placed)
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally){
@@ -140,9 +137,9 @@ import androidx.compose.ui.window.DialogProperties
                     val w=minOf(maxWidth,maxHeight*ratio)*(if(backdrop!=null).88f else 1f)
                     val shift=(maxHeight-w/ratio)*(placement-.5f)
                     if(p.type=="Custom"){
-                        val bitmap=remember(p,ratio,tick,animation,playback,animate,sky){
+                        val bitmap=remember(p,ratio,frameWidth,tick,animation,playback,animate,sky){
                             val px=minOf(840,(900*ratio).toInt())
-                            CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px/(if(ratio>1.8f)440f else 300f),animationMs=if(animate)animation else 0L,playback=playback,sky=sky)
+                            CanvasArt.render(context,p,px,(px/ratio).toInt().coerceAtLeast(1),px.toFloat()/frameWidth,animationMs=if(animate)animation else 0L,playback=playback,sky=sky)
                         }
                         Image(bitmap.asImageBitmap(),"Interactive preview",contentScale=ContentScale.FillBounds,
                             modifier=Modifier.offset(x=(maxWidth-w)*(horizontal-.5f),y=shift).size(w,w/ratio).testTag("interactive_preview").drawWithContent{
@@ -157,7 +154,7 @@ import androidx.compose.ui.window.DialogProperties
                                 val resolved=Expressions.resolve(context,p)
                                 val width=size.width.toFloat()
                                 val height=size.height.toFloat()
-                                val density=width/(if(ratio>1.8f)440f else 300f)
+                                val density=width/frameWidth
                                 val l=resolved.layers.lastOrNull{!it.hidden && (it.action!="None"||it.kind in listOf("Checklist","Switch")) &&
                                     hitBounds(resolved,it,width,height,density).contains(point.x,point.y)}
                                 hit=l;if(l!=null)taps++

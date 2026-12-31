@@ -44,10 +44,11 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
         notice=""
     }
     var compare by rememberSaveable{mutableStateOf(false)}
-    var screen by rememberSaveable{mutableStateOf(if(size=="Wide")"Unfolded" else "Cover")}
+    val placed=LocalHomeSize.current
+    var screen by rememberSaveable{mutableStateOf(if(HomeSize.wide(source,size,placed))"Unfolded" else "Cover")}
     var selected by rememberSaveable{mutableStateOf(listOf<String>())}
     val wide=look.wideAt>0 && screen=="Unfolded"
-    val mode=if(look.wideAt==0)size else if(wide)"Wide" else "Medium"
+    val mode=if(look.wideAt==0)size else if(size==HomeSize.PLACED && wide==HomeSize.wide(look,size,placed))size else if(wide)"Wide" else "Medium"
     val shown=(if(before)source else look).copy(smart=SmartRule())
     val frame=liveCanvasImage(shown,mode)
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
@@ -139,9 +140,10 @@ internal fun randomLook(p:Preset,rng:Random=Random.Default):Preset {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             pair.forEach{name->
                 val variant=QuickStyles.apply(p,name)
-                val bitmap=remember(variant,size){
-                    val (model,w,h)=previewFrame(variant,size)
-                    CanvasArt.render(context,model,w/2,h/2,w/740f).asImageBitmap()
+                val placed=LocalHomeSize.current
+                val bitmap=remember(variant,size,placed){
+                    val (model,w,h,scale)=previewFrame(variant,size,placed)
+                    CanvasArt.render(context,model,w/2,h/2,scale/2).asImageBitmap()
                 }
                 OutlinedCard(onClick={change(variant)},modifier=Modifier.weight(1f).testTag("variation_"+name)){
                     PreviewScene(Modifier.fillMaxWidth().height(96.dp)){

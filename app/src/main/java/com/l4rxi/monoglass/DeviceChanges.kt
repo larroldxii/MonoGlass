@@ -116,6 +116,10 @@ internal object DeviceChanges {
 
 class WidgetRecovery:BroadcastReceiver(){
     override fun onReceive(context:Context,intent:Intent){
+        if(intent.action in listOf(DayTurn.ACTION,Intent.ACTION_TIME_CHANGED,Intent.ACTION_TIMEZONE_CHANGED,Intent.ACTION_LOCALE_CHANGED)){
+            GlassWidget.renderAll(context.applicationContext)
+            return
+        }
         if(intent.action !in listOf(Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_MY_PACKAGE_REPLACED))return
         val c=context.applicationContext
         if(GlassWidget.ids(c).isEmpty() && QuietWidget.ids(c).isEmpty())return

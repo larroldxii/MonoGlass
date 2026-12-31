@@ -1,4 +1,8 @@
+<!-- android:id/background with clipToOutline tells launchers that this widget shapes its own corners. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:clipToOutline="true"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+<FrameLayout
     android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/quiet_glass" android:layout_width="match_parent" android:layout_height="match_parent"
         android:scaleType="fitXY" android:importantForAccessibility="no"/>
@@ -13,4 +17,5 @@
         <TextView android:id="@+id/quiet_power" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:singleLine="true" android:visibility="gone" android:textSize="12sp" android:textColor="#FFFFFF"/>
     </LinearLayout>
+</FrameLayout>
 </FrameLayout>

@@ -62,7 +62,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     LaunchedEffect(follow,screenWidth,source.wideAt){
         if(follow && source.wideAt>0)onSize(if(screenWidth>=source.wideAt)"Wide" else "Large")
     }
-    val wide=source.wideAt>0 && (previewSize=="Wide" || (previewSize=="Custom" && source.canvasWidth>=source.wideAt))
+    val placed=LocalHomeSize.current
+    val wide=HomeSize.wide(source,previewSize,placed)
     val base=if(source.wideAt>0)StudioParts.freezePositions(source) else source
     val p=if(wide)StudioParts.swap(base) else base
     var details by rememberSaveable(source.id){mutableStateOf(false)}
@@ -230,7 +231,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         if(p.layers.any{it.showWhen!="Always"||it.action=="Toggle details"}){
             FilterChip(selected=details,onClick={details=!details},modifier=Modifier.testTag("details_preview"),label={Text(if(details)"Expanded" else "Collapsed")})
         }
-        listOf("Small","Medium","Wide","Large","Custom").forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(when(sz){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";"Large"->"4×4";else->sz})})}
+        (listOfNotNull(HomeSize.PLACED.takeIf{placed!=null})+listOf("Small","Medium","Wide","Large","Custom")).forEach{sz->FilterChip(selected=previewSize==sz,onClick={onSize(sz)},label={Text(HomeSize.label(sz))})}
     }
     val inspectorScroll=rememberScrollState()
     LaunchedEffect(tab,selected){inspectorScroll.scrollTo(0)}
@@ -258,16 +259,18 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             panX=panX.coerceIn(-maxX,maxX)
             panY=panY.coerceIn(-maxY,maxY)
         }
-        val aspect=when(previewSize){"Small"->1f;"Wide"->2.2f;"Large"->1f;"Custom"->p.canvasWidth.toFloat()/p.canvasHeight;else->1.5f}
+        val box=HomeSize.box(source,previewSize,placed)
+        val aspect=box.first.toFloat()/box.second
         val fittedWidth=minOf(viewportWidth,viewportHeight*aspect)
         val fittedHeight=fittedWidth/aspect
         BoxWithConstraints(Modifier.align(Alignment.Center).size(fittedWidth,fittedHeight).graphicsLayer{alpha=transition.value;scaleX=zoom;scaleY=zoom;translationX=panX;translationY=panY}.clipToBounds()) {
         val outerW=maxWidth;val outerH=maxHeight;val d=LocalDensity.current
         val w=with(d){outerW.toPx()}.coerceAtLeast(1f);val h=with(d){outerH.toPx()}.coerceAtLeast(1f)
-        val scale=minOf(d.density,800f/maxOf(w/d.density,h/d.density))
+        // Draw at the widget's own dp size, then scale to the canvas, so text keeps its home screen proportions.
+        val scale=800f/maxOf(box.first,box.second)
         // The full-screen preview owns the frame clock while the dialog is visible.
         val frame=if(fullPreview)0 else clock
-        val (b,overflow)=remember(rendered,frame,w,h,motion,playback){val clipped=mutableSetOf<String>();CanvasArt.render(context,rendered,(w*scale/d.density).roundToInt().coerceAtLeast(1),(h*scale/d.density).roundToInt().coerceAtLeast(1),scale,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),playback=playback,overflow={clipped.add(it)}) to clipped}
+        val (b,overflow)=remember(rendered,frame,box,motion,playback){val clipped=mutableSetOf<String>();CanvasArt.render(context,rendered,(box.first*scale).roundToInt().coerceAtLeast(1),(box.second*scale).roundToInt().coerceAtLeast(1),scale,animationMs=if(motion)android.os.SystemClock.elapsedRealtime() else 0L,spectrum=spectrum.read(),playback=playback,overflow={clipped.add(it)}) to clipped}
         SideEffect{previewFrame.set(b)}
         Image(b.asImageBitmap(),"Widget preview",contentScale=ContentScale.FillBounds,modifier=Modifier.fillMaxSize())
         if(overflow.isNotEmpty())Text("Text cut off · "+shown.layers.filter{it.id in overflow}.joinToString { it.label },

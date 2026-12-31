@@ -83,7 +83,8 @@ import java.util.Date
             if(p!=null){
                 val current=remember{SmartRules.effective(c,StackEngine.resolve(c,id,p).design)}
                 if(current.type=="Custom"){
-                    val art=remember{runCatching{CanvasArt.render(c,StudioParts.forSize(current,440,200),440,200,1f,sample=true)}.getOrNull()}
+                    val art=remember{runCatching{val (w,h)=HomeSize.box(current,if(HomeSize.placed(c,id)!=null)HomeSize.PLACED else "Wide",HomeSize.placed(c,id));val scale=480f/maxOf(w,h)
+                        CanvasArt.render(c,StudioParts.forSize(current,w,h),(w*scale).toInt().coerceAtLeast(1),(h*scale).toInt().coerceAtLeast(1),scale,sample=true)}.getOrNull()}
                     if(art!=null)PreviewScene(Modifier.fillMaxWidth().height(116.dp)){
                         Image(art.asImageBitmap(),"Sample of "+current.name,Modifier.fillMaxSize().padding(8.dp))
                     }

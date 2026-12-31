@@ -83,9 +83,10 @@ internal object Atmosphere {
     }
     AlertDialog(onDismissRequest={open=false},title={Text(if(weather)"Weather preview" else "Playback preview")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            val (model,w,h)=remember(p,size){previewFrame(p,size)}
+            val placed=LocalHomeSize.current
+            val (model,w,h,scale)=remember(p,size,placed){previewFrame(p,size,placed)}
             val image=remember(model,ms,sky,allowed){
-                CanvasArt.render(context,model,w,h,w/370f,sample=true,
+                CanvasArt.render(context,model,w,h,scale,sample=true,
                     animationMs=if(allowed)ms else 0L,sky=if(weather)sky else null)
             }
             PreviewScene(Modifier.fillMaxWidth().height(180.dp)){

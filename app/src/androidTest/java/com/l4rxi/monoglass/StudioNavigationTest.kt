@@ -1363,6 +1363,8 @@ class StudioNavigationTest {
                     val layout=StudioParts.forWidth(p,w)
                     check(CanvasArt.render(c,layout,w,h,1f).width==w)
                     val view=CanvasArt.views(c,654321,layout,w,h).apply(c,android.widget.FrameLayout(c))
+                    // Launchers keep their own round corners off a widget that marks its background this way.
+                    if(android.os.Build.VERSION.SDK_INT>=31)check(view.findViewById<android.view.View>(android.R.id.background).clipToOutline)
                     if(p.layers.any{it.option in listOf("Matrix","Segments")}){
                         val clock=view.findViewById<android.widget.TextClock>(R.id.layer_clock)
                         check(clock.format12Hour.toString()=="h:mm" && clock.format24Hour.toString()=="HH:mm")
@@ -1460,13 +1462,15 @@ class StudioNavigationTest {
                     check(view!=null)
                     val preview=StudioParts.forWidth(p,width)
                     val density=c.resources.displayMetrics.density
-                    val clocks=preview.layers.filter{!it.hidden && it.kind in listOf("Clock","Date","World clock","Analog clock")}
+                    val clocks=preview.layers.filter{!it.hidden && it.kind in listOf("Clock","Date","World clock","Analog clock") && !WidgetFonts.drawnDate(it)}
                     val parent=view.findViewById<android.view.ViewGroup>(R.id.custom_layers)
                     val native=(0 until parent.childCount).map{parent.getChildAt(it)}
                         .filter{it.id==R.id.clock_bounds || it.id==R.id.analog_bounds}
                     check(clocks.size==native.size){design.title+" native clock count"}
                     clocks.zip(native).forEach{(layer,child)->
                         val r=preview.layout.box(layer,width*density,220*density)
+                        // Text clocks keep the 2 dp side gap that drawn text has.
+                        if(layer.kind!="Analog clock")r.inset(2*density,0f)
                         check(kotlin.math.abs(child.paddingLeft-r.left)<1 && kotlin.math.abs(child.paddingTop-r.top)<1 &&
                             kotlin.math.abs(width*density-child.paddingRight-r.right)<1 &&
                             kotlin.math.abs(220*density-child.paddingBottom-r.bottom)<1){design.title+" native clock placement"}
