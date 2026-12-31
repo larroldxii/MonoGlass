@@ -740,4 +740,95 @@ class StudioRegressionTest {
             assertEquals("new",rule.remap(mapOf("work" to "new")).alternate)
         }
     }
+
+    @Test fun timesFollowTheClockSetting(){
+        val us=java.util.Locale.US
+        assertEquals("18:26",HourStyle.show("18:26",true,us))
+        assertEquals("6:26 PM",HourStyle.show("18:26",false,us))
+        assertEquals("12:05 AM",HourStyle.show("00:05",false,us))
+        assertEquals("—",HourStyle.show("—",false,us))
+        assertEquals("1 PM",HourStyle.hour("13:00",false,us))
+        assertEquals(listOf("12a","9a","12p","1p"),listOf("00:00","09:00","12:00","13:00").map{HourStyle.tiny(it,false)})
+        assertEquals("13",HourStyle.tiny("13:00",true))
+        val noon=java.time.Instant.parse("2026-12-31T15:04:00Z")
+        assertEquals("15:04",UtilityElements.time("Europe/London",noon))
+        // The daylight arc reads stored 24-hour times whatever the display style.
+        assertEquals(.5f,SolarWindow("06:00","18:00",java.time.LocalTime.NOON,"Full moon").fraction!!,.001f)
+    }
+
+    private val forecast="""{"timezone":"America/Chicago","current":{"time":"2026-12-31T13:15","temperature_2m":21.05,
+        "apparent_temperature":-0.4,"relative_humidity_2m":48,"weather_code":2,"wind_speed_10m":12.9},
+        "daily":{"time":["2026-12-31","2027-01-01"],"temperature_2m_max":[22.2,20.0],"temperature_2m_min":[12.2,-3.6],
+        "precipitation_probability_max":[12,null],"sunrise":["2026-12-31T07:18","x"],"sunset":["2026-12-31T16:30","x"]},
+        "hourly":{"time":["2026-12-31T13:00","2026-12-31T14:00","2026-12-31T15:00"],"temperature_2m":[21.0,21.6,null],"weather_code":[2,0,3]}}"""
+
+    @Test fun weatherRoundsAndConvertsForDisplay(){
+        val data=WeatherReading.pack(org.json.JSONObject(forecast),"Cloudy",1000L)
+        val us=Units(true,true)
+        val metric=Units(false,false)
+        fun text(option:String,units:Units,full:Boolean=true)=WeatherReading.text(data,option,units,full)
+        assertEquals("70°F",text("Temperature",us)) // 69.89 used to show as 69
+        assertEquals("21°C",text("Temperature",metric))
+        assertEquals("0°C",text("Feels like",metric))
+        assertEquals("8 mph",text("Wind",us))
+        assertEquals("13 km/h",text("Wind",metric))
+        assertEquals("72°F / 54°F",text("Today high / low",us))
+        assertEquals("14:00   22°C",text("Hourly",metric))
+        assertEquals(2,text("Seven days",metric).lines().size)
+        assertEquals("07:18",text("Sunrise",us))
+        assertEquals(listOf(71),WeatherReading.hours(data,us,true).map{it.degrees})
+        assertEquals("Cloudy · Humidity 48%",text("Summary",us))
+    }
+
+    @Test fun weatherSavedByOlderVersionsStillShows(){
+        val old=org.json.JSONObject("""{"temp":"69°F","condition":"Clear","Hourly":"13:00   69°F","Sunrise":"07:18","curve":[{"time":"13:00","degrees":69,"code":0}]}""")
+        assertEquals("69°F",WeatherReading.text(old,"Temperature",Units(false,false),true))
+        assertEquals("13:00   69°F",WeatherReading.text(old,"Hourly",Units(true,true),true))
+        assertEquals(69,WeatherReading.hours(old,Units(true,true),true).single().degrees)
+    }
+
+    @Test fun oldWeatherIsLabelled(){
+        val now=1_000_000_000_000L
+        val hour=3600000L
+        assertNull(WeatherAge.label(now-hour,now))
+        assertNull(WeatherAge.label(0,now))
+        assertEquals("5h ago",WeatherAge.label(now-5*hour-1,now))
+        assertEquals("3d ago",WeatherAge.label(now-75*hour,now))
+        assertEquals(Units(true,true),Units.of("Automatic","US"))
+        assertEquals(Units(false,true),Units.of("Automatic","GB"))
+        assertEquals(Units(false,false),Units.of("Automatic","DE"))
+        assertEquals(Units(false,false),Units.of("°C · km/h","US"))
+    }
+
+    @Test fun citySearchFillsOnlyMissingLocations(){
+        val found=Places.parse(org.json.JSONObject("""{"results":[
+            {"name":"Paris","latitude":48.85341,"longitude":2.3488,"country":"France","admin1":"Île-de-France"},
+            {"name":"Singapore","latitude":1.28967,"longitude":103.85007,"country":"Singapore"},
+            {"name":"Broken","latitude":120,"longitude":2},{"name":"No position"}]}"""))
+        assertEquals(listOf("Paris, Île-de-France, France","Singapore"),found.map{it.name})
+        assertEquals("48.8534",found[0].latitude)
+        assertTrue(Places.parse(org.json.JSONObject("{}")).isEmpty())
+        val weather=CanvasLayer.create("Weather")
+        val p=Preset(type="Custom",layers=listOf(weather,weather.copy(latitude="41",longitude="-87"),CanvasLayer.create("Text")))
+        val filled=Places.fill(p,"1" to "2")
+        assertEquals(listOf("1","41",""),filled.layers.map{it.latitude})
+        assertEquals(p,Places.fill(p,null))
+    }
+
+    @Test fun folderBackupsKeepThreeDaysAndReplaceToday(){
+        val files=listOf("2026-12-31" to "a","2026-12-30" to "b","2026-12-29" to "c")
+        val same=FolderBackup.plan(files,"2026-12-31","new")
+        assertEquals(listOf("new","b","c"),same.first.map{it.second})
+        assertTrue(same.second.isEmpty())
+        val next=FolderBackup.plan(files,"2027-01-01","new")
+        assertEquals(listOf("new","a","b"),next.first.map{it.second})
+        assertEquals(listOf("c"),next.second)
+    }
+
+    @Test fun widgetsDescribeThemselves(){
+        assertEquals("Playing Still Water by North Shore",WidgetSpeech.song("Still Water","North Shore",true))
+        assertEquals("Paused, Still Water",WidgetSpeech.song("Still Water","",false))
+        assertEquals("Nothing playing",WidgetSpeech.song(null,"x",false))
+        assertEquals("Temperature 70°F. Mon 72, Tue 69",WidgetSpeech.join(listOf("Temperature 70°F","—","Temperature 70°F","Mon   72\nTue   69","")))
+    }
 }

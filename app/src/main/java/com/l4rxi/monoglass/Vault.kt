@@ -45,7 +45,11 @@ internal object Vault{
 }
 
 class PackWorker(context:Context,params:WorkerParameters):Worker(context,params){
-    override fun doWork():Result=runCatching{Vault.backup(applicationContext);Result.success()}.getOrElse{
+    override fun doWork():Result=runCatching{
+        Vault.backup(applicationContext)
+        FolderBackup.run(applicationContext)
+        Result.success()
+    }.getOrElse{
         StudioDiagnostics.record(applicationContext,"Automatic backup failed",it);Result.failure()
     }
 }
@@ -59,7 +63,7 @@ class PackWorker(context:Context,params:WorkerParameters):Worker(context,params)
     OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()){Text("Local backups and versions")}
     if(open)AlertDialog(onDismissRequest={open=false},title={Text("Restore as copies")},text={
         Column(Modifier.verticalScroll(rememberScrollState())){
-            Text("Two automatic packs and 20 previous saves are kept on this device. Uninstalling removes them. Export a ZIP for safekeeping.")
+            Text("Two automatic packs and 20 previous saves are kept on this device. Uninstalling removes them. Choose a backup folder or export a ZIP for safekeeping.")
             Text(status)
             val date=java.text.DateFormat.getDateTimeInstance()
             val files=Vault.archives(c)

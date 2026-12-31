@@ -164,7 +164,7 @@ internal object EditionArt {
                 val stamp=Instant.ofEpochMilli(cursor.getLong(0)).atZone(if(all)ZoneOffset.UTC else zone)
                 val day=stamp.toLocalDate()
                 if(day<monday || day>=monday.plusDays(7))continue
-                result.add(WeekEvent(day,if(all)"All day" else stamp.format(DateTimeFormatter.ofPattern("HH:mm")),
+                result.add(WeekEvent(day,if(all)"All day" else HourStyle.format(stamp.toLocalTime(),HourStyle.is24(ctx)),
                     cursor.getString(2)?.take(96)?:"Event"))
             }
         }
@@ -177,7 +177,7 @@ internal object EditionArt {
         val connected=ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)==0
         val rows=when{
             sample->listOf(WeekEvent(today,"10:30","Design review"),WeekEvent(today,"12:15","Lunch with Sam"),
-                WeekEvent(monday,"09:00","Planning"),WeekEvent(monday.plusDays(5),"15:00","Walk"))
+                WeekEvent(monday,HourStyle.show("09:00",HourStyle.is24(ctx)),"Planning"),WeekEvent(monday.plusDays(5),HourStyle.show("15:00",HourStyle.is24(ctx)),"Walk"))
             !connected->emptyList()
             else->runCatching{weekEvents(ctx,monday)}.getOrNull()
         }
@@ -258,7 +258,7 @@ internal object EditionArt {
         }
     }
 
-    fun daylight(c:Canvas,r:RectF,light:SolarWindow,ink:Int){
+    fun daylight(c:Canvas,r:RectF,light:SolarWindow,ink:Int,full:Boolean){
         val h=r.height()
         val w=r.width()
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
@@ -274,9 +274,9 @@ internal object EditionArt {
         p.style=Paint.Style.FILL
         light.fraction?.let{t->c.drawCircle(t*w,h*(.59f-2.02f*t*(1-t)),h*.06f,p)}
         val size=min(h*.19f,w*.062f)
-        text(c,light.rise,w*.11f,h*.82f,w*.22f,size,ink)
+        text(c,HourStyle.show(light.rise,full),w*.11f,h*.82f,w*.22f,size,ink)
         text(c,light.phase,w*.5f,h*.82f,w*.52f,size,ink)
-        text(c,light.set,w*.89f,h*.82f,w*.22f,size,ink)
+        text(c,HourStyle.show(light.set,full),w*.89f,h*.82f,w*.22f,size,ink)
     }
 }
 

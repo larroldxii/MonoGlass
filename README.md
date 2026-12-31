@@ -15,6 +15,9 @@ The gallery opens on 80 selected designs. The rest are in Archive, the last cate
 
 The quick editor groups the nine surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
 
+## Backups
+MonoGlass keeps two automatic backups inside the app, which are removed if you uninstall it. In Settings, search for backup and choose a backup folder to also save a copy outside the app after changes. It keeps the last three days. To restore on another phone, import the newest file from Settings.
+
 ## Editor
 Templates for clocks, photos, battery, weather, music, app lists and grids. Custom canvas with up to 24 movable/resizable layers, undo/redo, zoom, pan, snapping, alignment, grouping, independent properties and local font/icon imports. Save, duplicate, import/export and manage installed widgets. If direct adding fails, long-press your launcher home screen, choose Widgets → MonoGlass and select a saved preset.
 
@@ -42,11 +45,15 @@ In Custom → Add layer:
 - Countdown: enter a target date in YYYY-MM-DD format.
 - Ring: battery, track progress, RAM or internal storage usage; adjustable thickness and optional percent label.
 - System info: RAM, internal storage, battery level/temperature, charging status, uptime. No root permissions required.
-- Weather: enter coordinates, choose temperature, feels like, condition, humidity, wind, high/low or rain chance, then Fetch weather. Data from Open-Meteo, US units; review service terms before commercial use.
+- Weather: search for a city or enter coordinates, then choose temperature, feels like, condition, humidity, wind, high/low or rain chance. New weather widgets start with your last location. Units follow your region, or pick °F or °C yourself. A reading more than two hours old is dimmed and marked with its age. Data and city search from Open-Meteo; review service terms before commercial use.
 - Slideshow: choose up to 20 local images, reorder and select 15–120 minute interval.
 - Artwork accent: enable per rendered layer in Style. Requires a media session with album art and notification access.
 - HA control: select light/switch toggle, script or scene and entity ID. Open Home Assistant connection, enter HTTPS origin and long-lived access token. Token encrypted via Android Keystore and excluded from JSON. Tapping the installed widget opens a confirmation dialog before sending a REST service call. No plain HTTP or self-signed TLS support.
 
 Native clock layers update in the launcher. Other data and slideshows refresh periodically through WorkManager, subject to Android battery restrictions; music progress also refreshes via the notification listener. Layout exports exclude image and font bytes and credentials. The preview approximates launcher sizing. Device testing is required; true wallpaper blur, calendar events, SVG and full icon packs are not implemented.
+
+Clocks, agendas, forecasts and world clocks follow the phone's 12 or 24-hour setting.
+
+Merging to main publishes a release only after the unit tests, both emulator display sizes and a launch check of the optimized APK pass. `gradle :app:assembleRelease` builds that APK.
 
 Build locally with Android SDK 35, JDK 17 and Gradle 8.11.1.

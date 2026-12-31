@@ -166,4 +166,9 @@ internal object SignatureArt {
     }
 }
 
-internal data class ForecastPoint(val time:String,val degrees:Int,val code:Int)
+/** [time] is ready to show. [short] fits the narrow hourly columns. */
+internal data class ForecastPoint(val time:String,val degrees:Int,val code:Int,val short:String=time.substringBefore(":")){
+    companion object{
+        fun of(raw:String,degrees:Int,code:Int,full:Boolean)=ForecastPoint(HourStyle.hour(raw,full),degrees,code,HourStyle.tiny(raw,full))
+    }
+}

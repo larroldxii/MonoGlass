@@ -87,7 +87,7 @@ internal object LumenArt {
         val h=r.height()
         points.forEachIndexed{i,a->
             val x=r.left+(i+.5f)*step
-            label(c,x,r.top+h*.14f,step*.78f,h*.18f,if(step<h*.5f)a.time.substringBefore(":") else a.time.takeLast(5),fade(ink,.74f),face)
+            label(c,x,r.top+h*.14f,step*.78f,h*.18f,if(step<h*.5f)a.short else a.time,fade(ink,.74f),face)
             val sky=when(a.code){
                 0->"Clear";1,2,3->"Cloudy";45,48->"Fog";in 71..77,85,86->"Snow";in 95..99->"Thunderstorm";else->"Rain"
             }
