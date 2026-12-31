@@ -15,14 +15,15 @@ import androidx.compose.ui.window.*
 internal object MusicDeck {
     private val originals=listOf("Afterglow","Turntable","Midnight radio").mapIndexed{index,name->
         StudioLibrary.Design(name,listOf("Soft album backdrop and fading glass","Spinning record in preview","Minimal player with a waveform")[index],"Hi-Fi",false){
-            if(index==1)return@Design FirstPage.turntable()
+            val disc=index==1
             fun layer(kind:String,compact:LayerBox,wide:LayerBox,size:Int=16)=CanvasLayer.create(kind)
                 .copy(x=compact.x,y=compact.y,width=compact.width,height=compact.height,wideBox=wide,size=size)
             val art=layer("Album art",LayerBox(.27f,.04f,.46f,.46f),LayerBox(.035f,.10f,.36f,.8f))
-                .copy(radius=18)
+                .copy(spin=disc,mask=if(disc)"Circle" else "Rounded",radius=18)
             val items=buildList{
                 if(index!=2)add(CanvasLayer.create("Album art").copy(x=0f,y=0f,width=1f,height=1f,blur=13,opacity=34,radius=24))
                 add(art)
+                if(disc)add(layer("Shape",LayerBox(.47f,.24f,.06f,.06f),LayerBox(.185f,.435f,.06f,.13f)).copy(shapeStyle="Circle",color="#121214"))
                 add(layer("Track title",LayerBox(.06f,.51f,.88f,.095f),LayerBox(.43f,.09f,.53f,.17f),19).copy(weight=700))
                 add(layer("Artist",LayerBox(.06f,.61f,.88f,.07f),LayerBox(.43f,.265f,.53f,.13f),13).copy(opacity=80))
                 add(layer(if(index==2)"Music bars" else "Progress",LayerBox(.08f,.69f,.63f,.075f),LayerBox(.45f,.42f,.34f,.11f)).copy(stroke=4,progressStyle="Dot"))
@@ -34,7 +35,9 @@ internal object MusicDeck {
             Preset(type="Custom",name=name,folder="Hi-Fi",opacity=94,radius=24,smart=SmartRule(mode="Album artwork"),layers=items,wideAt=360)
         }
     }
-    val designs=originals+listOf("Plexamp","Spotify").mapIndexed{index,player->
+    // Turntable opens the gallery in the flat look. The Plexamp player below still builds on the original.
+    private val cards=originals.map{if(it.title=="Turntable")StudioLibrary.Design(it.title,it.description,it.category,it.wide,FirstPage::turntable) else it}
+    val designs=cards+listOf("Plexamp","Spotify").mapIndexed{index,player->
         val name=if(index==0)"Plexamp · Vinyl" else "Spotify · Horizon"
         StudioLibrary.Design(name,"Black glass and transport controls for "+player,"Hi-Fi",false){
             val base=originals[1-index].create()

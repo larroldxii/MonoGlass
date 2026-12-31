@@ -1646,11 +1646,13 @@ class StudioNavigationTest {
         val c=compose.activity
         val app=c.packageName
         navigate("Gallery")
+        compose.onNodeWithTag("category_Productivity").performScrollTo().performClick()
+        waitForTag("detail_App list")
         compose.onNodeWithTag("template_App list",useUnmergedTree=true).performScrollTo().performClick()
         waitForTag("quick_preview")
         compose.onNodeWithText("Content").performScrollTo().performClick()
         compose.onNodeWithTag("choose_apps").performScrollTo().performClick()
-        compose.onNodeWithText("Search apps").performTextInput("MonoGlass")
+        compose.onNodeWithText("Search apps").type("MonoGlass")
         waitForTag("pick_"+app)
         compose.onNodeWithTag("pick_"+app).performClick().assertIsOn()
         compose.onNodeWithText("Done").performClick()
