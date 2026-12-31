@@ -71,7 +71,7 @@ internal object Signature {
                 layer("Clock",.035f,.26f,.93f,.45f,82,LayerBox(.014f,.31f,.35f,.36f)).copy(weight=300),
                 layer("System info",.08f,.74f,.84f,.13f,15,LayerBox(.025f,.69f,.33f,.12f)).copy(option="Next alarm"),
                 layer("Text",.395f,.15f,.32f,.14f,12,only="Unfolded").copy(value="UP NEXT",align="Left",tracking=8),
-                layer("Agenda",.395f,.31f,.345f,.53f,14,only="Unfolded").copy(option="Compact",value="Timeline"),
+                layer("Agenda",.395f,.31f,.35f,.53f,13,only="Unfolded").copy(option="Compact",value="Timeline"),
                 layer("Weather",.75f,.24f,.22f,.32f,28,only="Unfolded"),
                 layer("Weather",.75f,.56f,.22f,.2f,14,only="Unfolded").copy(option="Condition"))
         }

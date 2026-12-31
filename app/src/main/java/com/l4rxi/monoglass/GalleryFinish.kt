@@ -37,7 +37,12 @@ internal object GalleryFinish {
         else->p.copy(borderWidth=p.borderWidth.coerceAtMost(1),edgeGlow=p.edgeGlow.coerceAtMost(18))
     }
 
-    fun apply(source:Preset,category:String):Preset {
+    // Ordinary phones never reach the unfolded width, so short wide widgets pick their layout by shape.
+    // One-row widgets get a layout of their own.
+    fun apply(source:Preset,category:String)=finish(source,category).let{
+        it.copy(kit=it.kit.copy(home=it.kit.home.copy(landscape=true,strip=true)))
+    }
+    private fun finish(source:Preset,category:String):Preset {
         // Nocturne layouts are composed as finished sheets with their own type scale.
         if(source.glassStyle==NocturneArt.surface)return BlackStyle.display(source)
         val base=surface(responsive(source),category)
@@ -78,6 +83,8 @@ internal object GalleryFinish {
                 "Photo","Album art"->when{
                     p.name=="Turntable" && placed.spin->placed.copy(option="Groove")
                     hero && p.layers.size>1->placed.copy(opacity=placed.opacity.coerceAtMost(40))
+                    // A single photo follows the corners of its card.
+                    hero && placed.option.isEmpty()->placed.copy(x=0f,y=0f,width=1f,height=1f,wideBox=LayerBox(0f,0f,1f,1f),radius=p.radius)
                     placed.radius>2 && placed.mask=="Rounded"->placed.copy(radius=placed.radius.coerceIn(12,18))
                     else->placed
                 }

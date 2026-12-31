@@ -423,7 +423,12 @@ class StudioNavigationTest {
         compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
         waitForTag("quick_preview")
         compose.onNodeWithText("Compare layouts").performScrollTo().performClick()
-        compose.onNodeWithTag("landscape_fit").performScrollTo().performClick().assertIsSelected()
+        // New templates start with both shape-based layouts on, and each can be switched off.
+        for(tag in listOf("landscape_fit","strip_fit")){
+            compose.onNodeWithTag(tag).performScrollTo().assertIsSelected()
+            compose.onNodeWithTag(tag).performClick().assertIsNotSelected()
+            compose.onNodeWithTag(tag).performScrollTo().performClick().assertIsSelected()
+        }
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Advanced").performClick()
         compose.onNodeWithText("Background").performScrollTo().performClick()

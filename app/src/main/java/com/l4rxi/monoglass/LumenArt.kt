@@ -85,14 +85,23 @@ internal object LumenArt {
     fun hours(c:Canvas,r:RectF,ink:Int,points:List<ForecastPoint>,face:Typeface){
         val step=r.width()/points.size
         val h=r.height()
+        // One size for the row, set by its longest label.
+        fun size(width:Float,most:Float,items:List<String>)=paint(ink).run{
+            textSize=most
+            typeface=face
+            most*min(1f,width/items.maxOf{measureText(it)}.coerceAtLeast(1f))
+        }
+        val times=points.map{if(step<h*.5f)it.short else it.time}
+        val timeSize=size(step*.78f,h*.18f,times)
+        val heatSize=size(step*.91f,h*.22f,points.map{"${it.degrees}°"})
         points.forEachIndexed{i,a->
             val x=r.left+(i+.5f)*step
-            label(c,x,r.top+h*.14f,step*.78f,h*.18f,if(step<h*.5f)a.short else a.time,fade(ink,.74f),face)
+            label(c,x,r.top+h*.14f,step*.78f,timeSize,times[i],fade(ink,.74f),face)
             val sky=when(a.code){
                 0->"Clear";1,2,3->"Cloudy";45,48->"Fog";in 71..77,85,86->"Snow";in 95..99->"Thunderstorm";else->"Rain"
             }
             icon(c,RectF(x-step*.4f,r.top+h*.29f,x+step*.4f,r.top+h*.65f),ink,sky)
-            label(c,x,r.top+h*.84f,step*.91f,h*.22f,"${a.degrees}°",ink,face)
+            label(c,x,r.top+h*.84f,step*.91f,heatSize,"${a.degrees}°",ink,face)
         }
     }
 

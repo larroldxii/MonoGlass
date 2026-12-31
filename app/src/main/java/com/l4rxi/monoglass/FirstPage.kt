@@ -62,9 +62,9 @@ internal object FirstPage {
     }
 
     fun vinyl()=sheet("Vinyl player"){
-        put("Album art",listOf(5,5,50,50),listOf(3,7,40,86),option="Tonearm",align="Center"){it.copy(mask="Circle",spin=true)}
-        put("Track title",listOf(58,13,38,16),listOf(47,10,49,18),20,weight=600)
-        put("Artist",listOf(58,29,38,12),listOf(47,28,49,13),14,"Record",opacity=72)
+        put("Album art",listOf(5,5,46,48),listOf(3,7,40,86),option="Tonearm",align="Center"){it.copy(mask="Circle",spin=true)}
+        put("Track title",listOf(53,14,44,16),listOf(47,10,49,18),19,weight=600)
+        put("Artist",listOf(53,29,44,12),listOf(47,28,49,13),14,"Record",opacity=72)
         put("Music bars",listOf(8,58,84,14),listOf(47,43,48,15),option="Mirror",value="Position")
         transport.forEachIndexed{i,kind->
             put(kind,listOf(10+i*27,75,26,20),listOf(46+i*17,61,16,32),option="Transport",align="Center")

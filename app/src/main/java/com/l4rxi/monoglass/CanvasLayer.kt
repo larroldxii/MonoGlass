@@ -353,6 +353,7 @@ object CanvasArt {
                     else AdvancedElements.analog(c,r,tint(l),time)
                 }
                 "Calendar"->if(l.option=="Dates")NocturneArt.month(c,r,tint(l),face(ctx,l))
+                else if(l.option=="Week strip" || l.option=="Week dates")NocturneArt.week(c,r,tint(l),face(ctx,l),l.option=="Week strip")
                 else if(l.option=="Week agenda")EditionArt.week(ctx,c,r,tint(l),sample)
                 else if(l.option=="Paper" || l.option=="Sunday grid")SignatureArt.paper(c,r,tint(l),face(ctx,l),l.option=="Sunday grid") else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
                 "Countdown"->if(l.option=="Deadline")EditionArt.deadline(c,r,l,tint(l),java.time.LocalDate.now(),

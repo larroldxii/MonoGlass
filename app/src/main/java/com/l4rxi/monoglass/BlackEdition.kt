@@ -24,7 +24,7 @@ internal object BlackEdition {
         listOf("Battery","RAM used","Storage used").forEachIndexed{i,source->
             val y=5+i*31
             val x=3+i*32
-            caption(listOf("POWER","RAM","DISK")[i],if(dials)39 else 4,y+3,38)
+            caption(listOf("POWER","RAM","DISK")[i],if(dials)40 else 4,y+3,if(dials)54 else 38)
             wide(x,76,30,16)
             if(dials){
                 add("Ring",5,y,31,28,13,source,"Dial"){it.copy(stroke=3)}

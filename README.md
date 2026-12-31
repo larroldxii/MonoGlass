@@ -13,6 +13,8 @@ Choose Nocturne in the gallery for eight widgets on deep black glass, each with 
 
 The gallery opens on 80 selected designs. The rest are in Archive, the last category, and search looks through every template. Collections stay complete, and your favorites and recent templates still include archived designs.
 
+New widgets choose their layout by shape. A wide, short widget uses the wide layout at ordinary phone widths, and a widget one row tall gets a one-row layout with full-size text. Widgets you already placed keep their layout. To change this for a widget, open Compare layouts in the quick editor and use Fit short landscape widgets or One-row layout.
+
 The quick editor groups the nine surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
 
 ## Backups

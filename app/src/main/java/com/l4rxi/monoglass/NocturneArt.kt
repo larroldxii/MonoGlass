@@ -158,4 +158,40 @@ internal object NocturneArt {
             centered(c,n.toString(),x,y,p)
         }
     }
+
+    /** This week in one row. A month grid needs more height than a single launcher cell. */
+    fun week(c:Canvas,r:RectF,ink:Int,face:Typeface,named:Boolean,today:LocalDate=LocalDate.now(),locale:Locale=Locale.getDefault()){
+        val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{typeface=face}
+        var left=r.left
+        if(named){
+            val width=r.height()*1.05f
+            p.textSize=r.height()*.34f
+            val month=today.month.getDisplayName(TextStyle.SHORT,locale)
+            p.textSize*=min(1f,width*.86f/p.measureText(month).coerceAtLeast(1f))
+            p.color=ink
+            c.drawText(month,left,r.top+r.height()*.33f-(p.ascent()+p.descent())/2,p)
+            p.textSize=r.height()*.21f
+            p.color=fade(ink,.6f)
+            c.drawText(today.year.toString(),left,r.top+r.height()*.71f-(p.ascent()+p.descent())/2,p)
+            left+=width
+        }
+        val step=(r.right-left)/7
+        val first=today.with(WeekFields.of(locale).dayOfWeek(),1)
+        p.textAlign=Paint.Align.CENTER
+        for(i in 0..6){
+            val day=first.plusDays(i.toLong())
+            val x=left+(i+.5f)*step
+            p.textSize=min(r.height()*.2f,step*.4f)
+            p.color=fade(ink,if(day==today)1f else .55f)
+            centered(c,day.dayOfWeek.getDisplayName(TextStyle.NARROW,locale),x,r.top+r.height()*.2f,p)
+            val y=r.top+r.height()*.66f
+            p.textSize=min(r.height()*.27f,step*.52f)
+            if(day==today){
+                p.color=ink
+                c.drawCircle(x,y,min(r.height()*.29f,step*.49f),p)
+                p.color=if(Color.red(ink)>128)Color.BLACK else Color.WHITE
+            }else p.color=fade(ink,if(day<today).45f else .95f)
+            centered(c,day.dayOfMonth.toString(),x,y,p)
+        }
+    }
 }

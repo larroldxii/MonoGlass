@@ -145,6 +145,49 @@ class StudioRegressionTest {
         assertEquals(emptyList<String>(),overlaps)
     }
 
+    @Test fun oneRowLayoutsStayInsideAndKeepControls(){
+        val problems=mutableListOf<String>()
+        for(design in StudioLibrary.designs){
+            val card=Preset.parse(design.build().json())
+            assertTrue(design.title,card.kit.home.strip && card.kit.home.landscape)
+            for((width,height) in listOf(150 to 70,170 to 80,250 to 60,350 to 80,440 to 100,700 to 90)){
+                val source=StudioParts.visible(StudioParts.swap(card),true,false)
+                val row=Strip.arrange(source,width,height)?:continue
+                assertEquals(design.title,row.layers.size,row.layers.map{it.id}.toSet().size)
+                val known=source.layers.associateBy{it.id}
+                for(l in row.layers){
+                    assertEquals(design.title,known.getValue(l.id).action,l.action)
+                    if(l.x< -.001f || l.y< -.001f || l.x+l.width>1.001f || l.y+l.height>1.001f || l.width<=0f || l.height<=0f)
+                        problems+="${design.title} $width bounds ${l.kind}"
+                }
+                if(source.layers.any{it.kind=="Play / pause"})
+                    assertTrue(design.title,row.layers.any{it.kind=="Play / pause"})
+                val front=row.layers.filter{it.kind!="Shape" && !(it.width>.99f && it.height>.99f)}
+                front.forEachIndexed{i,a->for(b in front.drop(i+1))
+                    if(a.x+a.width>b.x+.002f && b.x+b.width>a.x+.002f && a.y+a.height>b.y+.002f && b.y+b.height>a.y+.002f)
+                        problems+="${design.title} $width ${a.kind} / ${b.kind}"
+                }
+            }
+        }
+        assertEquals(emptyList<String>(),problems)
+    }
+
+    @Test fun shapeBasedLayoutsAreForNewWidgetsOnly(){
+        val card=StudioLibrary.designs.first{it.title=="Now playing"}.build()
+        val saved=card.copy(kit=card.kit.copy(home=HomeOptions()))
+        assertEquals(StudioParts.forWidth(saved,350).layers.map{it.id},StudioParts.forSize(saved,350,80).layers.map{it.id})
+        val wide=StudioParts.swap(card).layers.first{it.kind=="Album art"}
+        assertEquals(wide.width,StudioParts.forSize(card,350,180).layers.first{it.kind=="Album art"}.width,.001f)
+        assertFalse(Strip.fits(350,160))
+        assertFalse(Strip.fits(80,80))
+        assertTrue(Strip.fits(350,80))
+        assertFalse(HomeOptions.parse(JSONObject()).strip)
+        assertTrue(HomeOptions.parse(HomeOptions(strip=true).json()).strip)
+        val month=StudioLibrary.designs.first{it.title=="Month at a glance"}.build()
+        assertEquals("Week strip",StudioParts.forSize(month,350,80).layers.single().option)
+        assertEquals("Sunday grid",month.layers.single().option)
+    }
+
     @Test fun gallerySamplesFillDeviceReadings(){
         val p=Preset(type="Custom",layers=listOf(
             CanvasLayer(value="{battery}% battery"),
