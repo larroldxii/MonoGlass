@@ -19,7 +19,7 @@ internal object PremiumGallery {
         }
         fun label(side:Int,t:String,y:Int=9)=put(side,"Text",5,y,90,20,14,value=t){
             // Keep a heading close to its reading when the panel has its full height.
-            it.copy(tracking=8,color="#BDBDBD",weight=500,wideBox=it.wideBox?.let{b->if(y<=17)b.copy(y=.17f) else b})
+            it.copy(tracking=8,color="#BDBDBD",weight=500,wideBox=it.wideBox?.let{b->if(y<=17)b.copy(y=.17f,height=.13f) else b})
         }
         fun time(face:String="",side:Int=0)=put(side,"Clock",4,12,92,76,64,face)
         fun date(side:Int,y:Int=10)=put(side,"Date",4,y,92,26,21)

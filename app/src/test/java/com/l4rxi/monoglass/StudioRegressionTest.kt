@@ -129,6 +129,22 @@ class StudioRegressionTest {
         assertTrue(chips.containsAll(listOf("Nocturne","Signature","Lumen","Hi-Fi","OLED","Meridian","Fold Exclusive")))
     }
 
+    @Test fun generatedCollectionsKeepLayersApart(){
+        val cards=PremiumGallery.designs+PremiumGallery.additions+PremiumGallery.studio+PremiumGallery.edition
+        val overlaps=mutableListOf<String>()
+        for(design in cards.distinct())for(width in listOf(240,359,360,440)){
+            val card=Preset.parse(design.build().json())
+            // Shapes and edge-to-edge artwork sit behind the content on purpose.
+            val layers=StudioParts.forWidth(card,width).layers.filter{it.kind!="Shape" && it.showWhen=="Always" &&
+                !(it.kind=="Album art" && it.width>.9f && it.height>.9f)}
+            layers.forEachIndexed{i,a->for(b in layers.drop(i+1))
+                if(a.x+a.width>b.x+.001f && b.x+b.width>a.x+.001f && a.y+a.height>b.y+.001f && b.y+b.height>a.y+.001f)
+                    overlaps+=design.title+" "+width+" "+a.kind+" / "+b.kind
+            }
+        }
+        assertEquals(emptyList<String>(),overlaps)
+    }
+
     @Test fun gallerySamplesFillDeviceReadings(){
         val p=Preset(type="Custom",layers=listOf(
             CanvasLayer(value="{battery}% battery"),
