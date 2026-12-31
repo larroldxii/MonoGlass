@@ -1655,17 +1655,24 @@ class StudioNavigationTest {
         compose.onNodeWithTag("pick_"+app).performClick().assertIsOn()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Choose apps (1/4)").assertExists()
+        compose.onNodeWithTag("icons_phone").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("icons_pack").performClick().assertIsSelected()
+        compose.onNodeWithTag("icons_tiles").performClick().assertIsSelected()
         // Real installed icons draw at every size.
         for(title in listOf("App list","App grid")){
             var p=StudioLibrary.designs.single{it.title==title}.build()
             val installed=c.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER),0)
                 .map{it.activityInfo.packageName}.distinct()
             installed.forEach{p=AppPicks.toggle(p,it)}
+            val tiles=p
+            for(source in listOf("",AppPicks.phone,AppPicks.packed("missing.pack"))){
+            p=AppPicks.withSource(tiles,source)
             for((w,h) in listOf(170 to 170,350 to 160,350 to 80)){
                 val view=StudioParts.forSize(p,w,h)
                 val image=CanvasArt.render(c,view,w,h,1f)
                 val empty=CanvasArt.render(c,view.copy(layers=emptyList()),w,h,1f)
                 check(!image.sameAs(empty)){title}
+            }
             }
         }
     }

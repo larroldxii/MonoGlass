@@ -13,7 +13,7 @@ Choose Nocturne in the gallery for eight widgets on deep black glass, each with 
 
 The main gallery widgets use the Flat look: plain near-black cards with small corners, one bold reading, white line icons and open space. Flat is also a surface preset.
 
-App list shows four apps with their names, and App grid shows nine icons, or ten when the widget is wide. Choose the apps together under Content. Apps with a themed icon show it in white, and other icons are shown without color.
+App list shows four apps with their names, and App grid shows nine icons, or ten when the widget is wide. Choose the apps together under Content. Apps with a themed icon show it in white, and other icons are shown without color. Under Icons you can switch to Phone icons, which uses the icons your phone gives to apps, or to an installed icon pack. On Samsung phones, Phone icons should include icons applied with Theme Park.
 
 The gallery opens on 82 selected designs. The rest are in Archive, the last category, and search looks through every template. Collections stay complete, and your favorites and recent templates still include archived designs.
 
