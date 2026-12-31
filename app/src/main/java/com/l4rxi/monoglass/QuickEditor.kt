@@ -235,7 +235,13 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 }
                 MotionSample(p,previewSize)
                 val weather=p.layers.filter{it.kind=="Weather"}
-                if(weather.isNotEmpty()){val first=weather.first();Text("Weather location",fontWeight=FontWeight.Medium);OutlinedTextField(first.latitude,{v->changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(latitude=v.take(24))else it}))},label={Text("Latitude")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedTextField(first.longitude,{v->changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(longitude=v.take(24))else it}))},label={Text("Longitude")},singleLine=true,modifier=Modifier.fillMaxWidth());OutlinedButton(onClick={message="Fetching weather…";Weather.request(context,first){ok->message=if(ok)"Weather updated" else "Check coordinates and connection"}},modifier=Modifier.fillMaxWidth()){Text("Update weather")}}
+                if(weather.isNotEmpty()){
+                    val first=weather.first()
+                    Text("Weather location",fontWeight=FontWeight.Medium)
+                    WeatherPlaceFields(first.latitude,first.longitude){lat,lon->
+                        changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(latitude=lat,longitude=lon) else it}))
+                    }
+                }
                 TextButton(onClick={visibilityOpen=!visibilityOpen}){Text(if(visibilityOpen)"Hide element list" else "Show or hide elements")}
                 if(visibilityOpen)p.layers.forEach{l->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(l.label,Modifier.weight(1f));Switch(checked=!l.hidden,onCheckedChange={update(l.copy(hidden=!it))})}}
                 OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Edit layout or add elements")}

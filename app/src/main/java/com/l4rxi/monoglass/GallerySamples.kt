@@ -70,22 +70,22 @@ internal object GallerySamples {
     }
     private fun reading(s:String)=Expressions.token.replace(s){percent(it.value)}
 
-    fun weather(option:String)=when(option){
-        "Feels like"->"66°F"
+    fun weather(option:String,units:Units=Units(true,true),full:Boolean=true)=when(option){
+        "Feels like"->units.degrees(18.9)
         "Condition"->"Clear"
         "Humidity"->"48% RH"
-        "Wind"->"8 mph"
-        "Today high / low"->"72° / 54°"
+        "Wind"->units.wind(12.9)
+        "Today high / low"->"${units.temp(22.2)}° / ${units.temp(12.2)}°"
         "Rain chance"->"12%"
-        "Sunrise"->"06:42"
-        "Sunset"->"18:26"
+        "Sunrise"->HourStyle.show("06:42",full)
+        "Sunset"->HourStyle.show("18:26",full)
         "Live capsule"->"UP NEXT\nDesign review"
-        "Hourly","Forecast switch"->"12 PM   68°\n1 PM   69°\n2 PM   71°\n3 PM   72°\n4 PM   70°\n5 PM   68°"
-        "Seven days"->"Mon   68°\nTue   69°\nWed   72°\nThu   71°\nFri   66°\nSat   70°\nSun   72°"
-        else->"68°F"
+        "Hourly","Forecast switch"->listOf(20.0,20.6,21.7,22.2,21.1,20.0).mapIndexed{i,v->HourStyle.hour("${12+i}:00",full)+"   ${units.temp(v)}°"}.joinToString("\n")
+        "Seven days"->listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun").zip(listOf(20.0,20.6,22.2,21.7,18.9,21.1,22.2)).joinToString("\n"){(day,v)->"$day   ${units.temp(v)}°"}
+        else->units.degrees(20.0)
     }
 
-    fun project(p:Preset):Preset {
+    fun project(p:Preset,full:Boolean=true):Preset {
         var shortcut=0
         val icons=listOf("Camera","Music","Mail","Home","Phone","Search")
         return p.copy(layers=p.layers.map{raw->
@@ -95,7 +95,7 @@ internal object GallerySamples {
                 "App shortcut"->l.copy(glyph=icons[shortcut++%icons.size],iconTint=true)
                 "System info"->when(l.option){
                     "Bluetooth battery"->l.copy(kind="Text",value="82%")
-                    "Next alarm"->l.copy(kind="Text",value="Tue 06:45")
+                    "Next alarm"->l.copy(kind="Text",value="Tue "+HourStyle.show("06:45",full))
                     else->l
                 }
                 "Screen time"->l.copy(kind="Text",value="2h 14m")

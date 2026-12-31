@@ -126,7 +126,7 @@ internal object DesignLibrary {
                     p=p.copy(gradientStart=if(i==1)"#CBD4A7" else "#111215",gradientEnd=if(i==1)"#8D9F79" else "#030405",radius=10)
                     when(i){
                         0->{add("Clock",4,8,92,36,55,opt="Matrix");add("Progress",30,51,40,30,opt="Dots"){it.copy(meter="battery")};date(82)}
-                        1->{label("DIGITAL   •   24H",2);add("Clock",5,15,90,33,50,opt="Segments");line(55);add("Battery",6,69,88,22,21)}
+                        1->{label("DIGITAL",2);add("Clock",5,15,90,33,50,opt="Segments");line(55);add("Battery",6,69,88,22,21)}
                         2->{add("Music bars",6,5,88,29);label("STEREO",36);add("Clock",6,57,88,35,42)}
                         3->{clock();label("BATTERY TEMP",55);add("System info",6,68,88,20,22,opt="Battery temperature")}
                         4->{label("> SYSTEM.UPTIME",5);add("System info",6,20,88,24,21,opt="Uptime");label("> NETWORK",55);add("Network",6,70,88,20)}

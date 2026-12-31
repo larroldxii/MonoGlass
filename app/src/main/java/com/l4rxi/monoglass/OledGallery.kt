@@ -48,5 +48,5 @@ internal fun capsuleText(context: Context, preset: Preset, layer: CanvasLayer): 
     return Weather.field(context,layer.copy(option="Temperature")) + "\n" +
         Weather.field(context,layer.copy(option="Condition")).let {
             if (it == "Set location") "Weather in Properties" else it
-        }
+        } + (Weather.age(context,layer)?.let { " · $it" } ?: "")
 }

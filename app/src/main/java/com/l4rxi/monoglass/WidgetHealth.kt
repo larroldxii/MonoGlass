@@ -130,7 +130,7 @@ internal object WidgetHealth {
         val age=Weather.oldest(c,p)?.let{now-it}
         return when {
             prefs(c).getBoolean("failed$id",false)->"Widget update failed. Try refreshing."
-            Weather.invalidLocation(p)->"Edit the weather coordinates."
+            Weather.invalidLocation(p)->"Set a weather location in the editor."
             age!=null && prefs(c).getBoolean("weather$id",false)->"Weather refresh failed. Check your connection."
             age!=null && age !in 0L..3600000L->"Weather data is missing or over an hour old."
             last==0L->"No update recorded yet"

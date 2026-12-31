@@ -146,6 +146,14 @@ class StudioNavigationTest {
         }
     }
 
+    /** The keyboard opens a moment after a field gets focus and moves the page under the next tap. */
+    private fun SemanticsNodeInteraction.type(text:String){
+        performTextReplacement(text)
+        compose.waitForIdle()
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.waitForIdle()
+    }
+
     private fun waitForTag(tag:String){
         try{
             compose.waitUntil(timeoutMillis=10000){compose.onAllNodesWithTag(tag,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
@@ -172,7 +180,7 @@ class StudioNavigationTest {
             compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
             waitForTag("editor_compact")
             val name=compose.onNodeWithTag("preset_name")
-            name.performScrollTo().performTextReplacement("Live fold test")
+            name.performScrollTo().type("Live fold test")
             compose.waitForIdle()
             name.assert(hasText("Live fold test"))
             compose.activityRule.scenario.onActivity{activity->
@@ -252,7 +260,7 @@ class StudioNavigationTest {
         val name=compose.onNodeWithTag("preset_name")
         repeat(3){i->
             val expected="Fold test draft "+i
-            name.performScrollTo().performTextReplacement(expected)
+            name.performScrollTo().type(expected)
             compose.activityRule.scenario.recreate()
             compose.waitForIdle()
             compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertExists()
@@ -268,7 +276,7 @@ class StudioNavigationTest {
             navigate("Create")
             compose.onNodeWithTag("create_$type", useUnmergedTree = true).performScrollTo().performClick()
             compose.onNodeWithText(size).performScrollTo().performClick()
-            name.performScrollTo().performTextReplacement(title)
+            name.performScrollTo().type(title)
             // The keyboard moves the navigation bar. Wait for its final bounds before tapping.
             compose.waitForIdle()
             if(android.os.Build.VERSION.SDK_INT>=30){
@@ -349,7 +357,7 @@ class StudioNavigationTest {
         navigate("Create")
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
         val name=compose.onNodeWithTag("preset_name")
-        name.performScrollTo().performTextReplacement("Launcher resume draft")
+        name.performScrollTo().type("Launcher resume draft")
         compose.waitForIdle()
         compose.activityRule.scenario.onActivity{activity->
             // ActivityScenario identifies this activity by its original launch intent.
@@ -543,7 +551,7 @@ class StudioNavigationTest {
         navigate("Create")
         compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
         val field=compose.onNodeWithTag("preset_name")
-        field.performScrollTo().performTextReplacement("Studio sample")
+        field.performScrollTo().type("Studio sample")
         field.assert(hasText("Studio sample"))
         compose.activityRule.scenario.recreate()
         waitForTag("basic_editor_page")
@@ -601,7 +609,7 @@ class StudioNavigationTest {
         compose.onNodeWithTag("create_Text",useUnmergedTree=true).performScrollTo().performClick()
         compose.onNodeWithText("Wide").performScrollTo().performClick()
         waitForTag("live_preview_Wide")
-        compose.onNode(hasSetTextAction() and hasText("Title")).performScrollTo().performTextReplacement("Live test title")
+        compose.onNode(hasSetTextAction() and hasText("Title")).performScrollTo().type("Live test title")
         compose.onNodeWithTag("live_preview_Wide",useUnmergedTree=true)
             .assert(hasAnyDescendant(hasText("Live test title")))
     }
@@ -980,7 +988,7 @@ class StudioNavigationTest {
         compose.onNodeWithText("Version saved").assertExists()
         compose.onNodeWithText("Done").performClick()
         val field=compose.onNodeWithTag("preset_name")
-        field.performScrollTo().performTextReplacement("Temporary")
+        field.performScrollTo().type("Temporary")
         field.assert(hasText("Temporary"))
         // Wait for the IME to finish moving the bottom toolbar before injecting a touch.
         val revert=compose.onNodeWithText("Revert edits").assertIsEnabled()
@@ -1018,7 +1026,7 @@ class StudioNavigationTest {
     }
     @Test fun settingsFiltersByTopic(){
         navigate("Settings")
-        compose.onNodeWithTag("settings_search").performScrollTo().performTextReplacement("performance")
+        compose.onNodeWithTag("settings_search").performScrollTo().type("performance")
         compose.onNodeWithText("Widget performance").assertExists()
         compose.onNodeWithText("Software update").assertDoesNotExist()
         compose.onNodeWithTag("settings_search").performTextClearance()
@@ -1069,7 +1077,7 @@ class StudioNavigationTest {
         compose.onNodeWithTag("category_All").performScrollTo().performClick()
         waitForTag("template_Time / mono")
         compose.onNodeWithContentDescription("Search templates").performClick()
-        compose.onNodeWithTag("template_search").performTextReplacement("glass reflections")
+        compose.onNodeWithTag("template_search").type("glass reflections")
         waitForTag("template_Glass reflections")
     }
 
@@ -1098,7 +1106,7 @@ class StudioNavigationTest {
         fun tap(tag:String){compose.onNodeWithTag(tag,useUnmergedTree=true).performScrollTo().performClick()}
         tap("category_Music & media")
         compose.onNodeWithContentDescription("Search templates").performClick()
-        compose.onNodeWithTag("template_search").performTextReplacement("playing wide music")
+        compose.onNodeWithTag("template_search").type("playing wide music")
         waitForTag("detail_Now playing")
         tap("detail_Now playing")
         waitForTag("quick_adjust")
@@ -1132,7 +1140,7 @@ class StudioNavigationTest {
         tap("category_Favorites")
         tap("new_group")
         waitForTag("group_name")
-        compose.onNodeWithTag("group_name").performTextReplacement(name)
+        compose.onNodeWithTag("group_name").type(name)
         tap("member_"+title)
         compose.onNodeWithTag("save_group").performClick()
         compose.waitForIdle()
@@ -1228,7 +1236,7 @@ class StudioNavigationTest {
             compose.onNodeWithTag("studio_Variations").performClick()
             tap("variation_Frost")
             compose.onNodeWithTag("studio_Saved").performClick()
-            compose.onNodeWithTag("style_name").performScrollTo().performTextReplacement(key)
+            compose.onNodeWithTag("style_name").performScrollTo().type(key)
             compose.onNodeWithText("Save personal style").performScrollTo().performClick()
             tap("studio_bulk")
             compose.onNodeWithTag("studio_targets").performScrollToNode(hasText(key+" · Unfiled"))
@@ -1252,7 +1260,7 @@ class StudioNavigationTest {
             navigate("Create")
             compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
             compose.onNodeWithTag("personal_styles").performScrollTo().performClick()
-            compose.onNodeWithTag("style_name").performScrollTo().performTextReplacement(key)
+            compose.onNodeWithTag("style_name").performScrollTo().type(key)
             compose.onNodeWithText("Save personal style").performScrollTo().performClick()
             compose.onNodeWithText("Apply · "+key).performScrollTo().performClick()
             compose.onNodeWithText("Applied "+key).assertExists()
@@ -1352,7 +1360,7 @@ class StudioNavigationTest {
                     val view=CanvasArt.views(c,654321,layout,w,h).apply(c,android.widget.FrameLayout(c))
                     if(p.layers.any{it.option in listOf("Matrix","Segments")}){
                         val clock=view.findViewById<android.widget.TextClock>(R.id.layer_clock)
-                        check(clock.format12Hour.toString()=="HH:mm" && clock.format24Hour.toString()=="HH:mm")
+                        check(clock.format12Hour.toString()=="h:mm" && clock.format24Hour.toString()=="HH:mm")
                         val font=if(p.layers.first{it.kind=="Clock"}.option=="Matrix")R.font.mg_matrix else R.font.mg_segments
                         check(clock.typeface==c.resources.getFont(font))
                     }
@@ -2015,5 +2023,49 @@ class StudioNavigationTest {
             task?.moveToFront()
             instrumentation.waitForIdleSync()
         }
+    }
+
+    @Test fun oldWeatherAndSpeechReachTheWidget(){
+        val c=compose.activity
+        val prefs=c.getSharedPreferences("weather",0)
+        val key="12.3400,56.7800"
+        fun store(age:Long)=prefs.edit().putString(key,org.json.JSONObject().put("updated",System.currentTimeMillis()-age)
+            .put("celsius",21.05).put("condition","Cloudy").put("humidity","48%").toString()).commit()
+        val weather=CanvasLayer.create("Weather").copy(option="Temperature",latitude="12.34",longitude="56.78",x=0f,y=0f,width=1f,height=1f,size=40)
+        val p=Preset(type="Custom",name="Speech",layers=listOf(weather))
+        fun speech()=CanvasArt.views(c,-556,p,240,160).apply(c,android.widget.FrameLayout(c))
+            .findViewById<android.view.View>(R.id.custom_bitmap).contentDescription.toString()
+        try{
+            store(0)
+            val fresh=CanvasArt.render(c,p,240,160,1f)
+            compose.runOnIdle{check("Temperature" in speech() && "ago" !in speech())}
+            store(5*3600000L+1000)
+            check(!fresh.sameAs(CanvasArt.render(c,p,240,160,1f)))
+            compose.runOnIdle{check(speech().endsWith("Weather from 5h ago"))}
+        }finally{prefs.edit().remove(key).commit()}
+    }
+
+    @Test fun widgetPickerPreviewsInflate(){
+        val c=compose.activity
+        compose.runOnIdle{
+            listOf(R.layout.preview_widget,R.layout.preview_quiet).forEach{layout->
+                check(android.widget.RemoteViews(c.packageName,layout).apply(c,android.widget.FrameLayout(c)).width>=0)
+            }
+        }
+        val providers=android.appwidget.AppWidgetManager.getInstance(c).installedProviders.filter{it.provider.packageName==c.packageName}
+        check(providers.size==2 && providers.all{it.previewImage!=0})
+    }
+
+    @Test fun weatherLocationFieldsAndUnits(){
+        val choice=Units.choice(compose.activity)
+        try{
+            navigate("Create")
+            compose.onNodeWithTag("create_Weather",useUnmergedTree=true).performScrollTo().performClick()
+            waitForTag("weather_city")
+            compose.onNodeWithTag("units_°C · km/h").performScrollTo().performClick().assertIsSelected()
+            check(Units.current(compose.activity)==Units(false,false))
+            compose.onNodeWithTag("weather_manual").performScrollTo().performClick()
+            compose.onNodeWithText("Latitude").performScrollTo().assertIsDisplayed()
+        }finally{Units.choose(compose.activity,choice)}
     }
 }

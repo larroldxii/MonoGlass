@@ -41,6 +41,7 @@ class QuietWidget:AppWidgetProvider(){
             v.setViewVisibility(R.id.quiet_date,if(info=="Date")View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.quiet_power,if(info=="Battery")View.VISIBLE else View.GONE)
             if(info=="Battery")v.setTextViewText(R.id.quiet_power,AdvancedElements.battery(c)?.let{"$it%"}?:"—")
+            v.setContentDescription(R.id.quiet_power,WidgetSpeech.battery(c))
             return v
         }
         fun update(c:Context,m:AppWidgetManager,id:Int){

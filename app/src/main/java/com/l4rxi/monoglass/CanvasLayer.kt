@@ -158,6 +158,8 @@ object CanvasArt {
         if(l.outline>0){val edge=Paint(paint).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100};c.drawText(text,x,baseline,edge)}
         c.drawText(text,x,baseline,paint)
     }
+    private fun sampleAgenda(ctx:Context,gap:String)=listOf("09:30" to "Team sync","11:00" to "Review","14:00" to "Studio")
+        .map{(time,title)->HourStyle.show(time,HourStyle.is24(ctx))+gap+title}
     private fun image(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,b:Bitmap,tinted:Boolean=false,angle:Float=0f,fit:Boolean=false) {
         val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply{alpha=l.opacity*255/100;if(tinted)colorFilter=PorterDuffColorFilter(Color.parseColor(l.color),PorterDuff.Mode.SRC_IN) else if(l.kind=="Icon"||l.kind=="App shortcut")colorFilter=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(0f)})}
         if(l.kind=="Photo" && l.option=="Texture"){
@@ -175,7 +177,7 @@ object CanvasArt {
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
     fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,playback:PlaybackFrame?=null,sky:String?=null,overflow:((String)->Unit)?=null):Bitmap {
-        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p) else p,playback),ctx)
+        val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p,HourStyle.is24(ctx)) else p,playback),ctx)
         val bitmap=WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
         val c=Canvas(bitmap)
         val ctrl=if(!sample && playback==null && (p.kit.albumGlow || p.layers.any(WidgetHealth::mediaLayer)))Music.controller(ctx,p.kit.player) else null
@@ -200,11 +202,14 @@ object CanvasArt {
             if(backdrop && p.glassStyle!=NocturneArt.surface)SignatureArt.scene(c,bounds,p,scale,49,weather=true)
             val chart=if(station.height>.4f)RectF(w*.47f,h*.38f,w*.94f,h*.91f)
                 else RectF(w*.08f,h*.57f,w*.92f,h*.94f)
-            EditionArt.daylight(c,chart,sunlight,tint(station))
+            EditionArt.daylight(c,chart,sunlight,tint(station),HourStyle.is24(ctx))
             c.restore()
         }
         if(!nativeClock && animationMs>0 && sky!=null)Atmosphere.draw(c,p,w,h,scale,sky,animationMs)
         var locationAsked=false
+        // The roomiest weather layer carries the note about an old reading.
+        val ageLayer=p.layers.filter{!it.hidden && it.kind=="Weather" && it.option!="Live capsule"}
+            .maxByOrNull{p.layout.box(it,w.toFloat(),h.toFloat()).height()}?.id
         val musicFraction=if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f)else null
         val flipped=p.layers.filter{!it.hidden && (it.kind=="Album art" && it.spin && it.option=="Track details" || it.action==HomePanels.art && !it.spin)}
         p.layers.filterNot{it.hidden}.forEach{layer->
@@ -373,13 +378,13 @@ object CanvasArt {
                         else SignatureArt.precision(c,bounds,tint(l),part,face(ctx,l),l.showValue)
                     }else AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:(if(sample)GallerySamples.levels[l.option] else null)?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
-                "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant()))
+                "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant(),HourStyle.is24(ctx)))
                 "Agenda" -> if(l.value=="Timeline" && l.option!="Next countdown"){
-                    val rows=if(sample)listOf("09:30  Team sync","11:00  Review","14:00  Studio") else UtilityElements.agenda(ctx)
+                    val rows=if(sample)sampleAgenda(ctx,"  ") else UtilityElements.agenda(ctx)
                     WidgetDetails.timeline(c,r,tint(l),l.size*scale,if(l.option=="Compact")rows.take(2) else rows)
                 }else if(sample){
                     if(l.option=="Next countdown")text(ctx,c,r,l,scale,"In 24m\nDesign review")
-                    else UtilityElements.rows(c,r,l,scale,listOf("09:30   Team sync","11:00   Review","14:00   Studio"),false)
+                    else UtilityElements.rows(c,r,l,scale,sampleAgenda(ctx,"   "),false)
                 }else if (l.option=="Next countdown") {
                     val event = UtilityElements.agenda(ctx,countdown=true).firstOrNull()
                     text(ctx,c,r,l,scale,event?.replaceFirst("  ","\n") ?: if (
@@ -418,7 +423,21 @@ object CanvasArt {
                     text(ctx,c,bounds,l,scale,(if(sample)GallerySamples.readings[l.option] else null)?:AdvancedElements.system(ctx,l.option))
                 }
                 "Weather"->{
-                    val field=if(sample && sky!=null && l.option=="Condition")sky else if(sample)GallerySamples.weather(l.option) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)
+                    val age=if(sample || locationAsked || l.option=="Live capsule")null else Weather.age(ctx,l)
+                    var noted=false
+                    if(age!=null){
+                        // Old readings stay visible but say so. The first weather layer makes room for the note.
+                        paint.alpha=paint.alpha*60/100
+                        if(l.id==ageLayer && r.height()>=34*scale){
+                            val split=r.bottom-min(r.height()*.26f,15*scale)
+                            text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(size=11,font="Sans",fontFile="",glow=0,outline=0,shadow=0),scale,age)
+                            r.bottom=split
+                            noted=true
+                        }
+                    }
+                    val inline=age!=null && l.id==ageLayer && r.height()<34*scale && !noted && l.option!="Condition"
+                    val l=if(age==null)l else l.copy(opacity=l.opacity*60/100)
+                    val field=if(sample && sky!=null && l.option=="Condition")sky else if(sample)GallerySamples.weather(l.option,Units.current(ctx),HourStyle.is24(ctx)) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)+if(inline)" · $age" else ""
                     val points=if((l.value=="Curve" || l.value=="Lumen hours" || l.value=="Nocturne hours") && l.option=="Hourly")Weather.curve(ctx,l,sample) else emptyList()
                     val setup=field=="Set location"
                     if(setup && locationAsked){
@@ -473,7 +492,7 @@ object CanvasArt {
                 "HA control"->{
                     c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);alpha=l.opacity*35/100})
                     val status=if(!sample)HomeAssistant.status(ctx,l) else when(l.option){
-                        "Temperature"->"71°F"
+                        "Temperature"->Units.current(ctx).degrees(21.7)
                         "Humidity"->"48%"
                         "Brightness"->if(l.shapeStyle=="Room tile")"On · 65%" else "65%"
                         "Activate scene"->"Evening"
@@ -488,8 +507,8 @@ object CanvasArt {
                     }
                 }
                 "Clock"->if(!nativeClock)text(ctx,c,r,l,scale,when(l.option){
-                    "Matrix","Segments"->java.text.SimpleDateFormat("HH:mm",java.util.Locale.getDefault()).format(now)
-                    "Hours"->java.text.SimpleDateFormat("HH",java.util.Locale.getDefault()).format(now)
+                    "Matrix","Segments"->java.text.SimpleDateFormat(if(HourStyle.is24(ctx))"HH:mm" else "h:mm",java.util.Locale.getDefault()).format(now)
+                    "Hours"->java.text.SimpleDateFormat(if(HourStyle.is24(ctx))"HH" else "h",java.util.Locale.getDefault()).format(now)
                     "Minutes"->java.text.SimpleDateFormat("mm",java.util.Locale.getDefault()).format(now)
                     else->android.text.format.DateFormat.format(if(android.text.format.DateFormat.is24HourFormat(ctx))"HH:mm" else "h:mm",now).toString()
                 })
@@ -539,6 +558,7 @@ object CanvasArt {
             .onFailure{StudioDiagnostics.record(ctx,"Motion unavailable",it)}.getOrDefault(emptyList())
         val v=RemoteViews(ctx.packageName,if(frames.isEmpty())R.layout.custom_widget else R.layout.live_widget)
         v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,w,h,scale,true))
+        v.setContentDescription(R.id.custom_bitmap,runCatching{WidgetSpeech.describe(ctx,p)}.getOrDefault("MonoGlass widget"))
         if(frames.isNotEmpty()){
             v.removeAllViews(R.id.live_loop)
             frames.forEach{v.addView(R.id.live_loop,it)}
@@ -577,16 +597,15 @@ object CanvasArt {
                 return@forEach
             }
             if(clock){
-                child.setTextColor(target,tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));val chars=if(l.kind=="Date")when(l.option){"Weekday"->10f;"Month"->9f;"Month day"->7f;"Day"->2f;else->12f} else if(l.option in listOf("Hours","Minutes"))2f else 5f
+                child.setTextColor(target,tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));val chars=if(l.kind=="Date")when(l.option){"Weekday"->10f;"Month"->9f;"Month day"->7f;"Day"->2f;else->12f} else if(l.option in listOf("Hours","Minutes"))2f else if(l.kind=="World clock" && !HourStyle.is24(ctx))6.6f else 5f
                 if(l.kind=="Clock" && l.option in listOf("Hours","Minutes","Matrix","Segments")){
-                    val format=when(l.option){"Hours"->"HH";"Minutes"->"mm";else->"HH:mm"}
-                    child.setCharSequence(target,"setFormat12Hour",format)
-                    child.setCharSequence(target,"setFormat24Hour",format)
+                    child.setCharSequence(target,"setFormat12Hour",when(l.option){"Hours"->"h";"Minutes"->"mm";else->"h:mm"})
+                    child.setCharSequence(target,"setFormat24Hour",when(l.option){"Hours"->"HH";"Minutes"->"mm";else->"HH:mm"})
                 }
                 val pixels=minOf(l.size*ctx.resources.displayMetrics.scaledDensity,r.height()*.76f,r.width()/(chars*(if(l.kind=="Date").62f else .59f)))
                 child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_PX,pixels.coerceAtLeast(1f))
                 child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
-                if(l.kind=="World clock"){child.setString(target,"setTimeZone",UtilityElements.zone(l.option).id);child.setCharSequence(target,"setFormat12Hour","HH:mm");child.setCharSequence(target,"setFormat24Hour","HH:mm")}
+                if(l.kind=="World clock"){child.setString(target,"setTimeZone",UtilityElements.zone(l.option).id);child.setCharSequence(target,"setFormat12Hour",HourStyle.worldPattern());child.setCharSequence(target,"setFormat24Hour","HH:mm")}
                 if(l.kind=="Date"){
                     val pattern=WidgetDetails.datePattern(l.option)
                     child.setCharSequence(target,"setFormat12Hour",pattern)

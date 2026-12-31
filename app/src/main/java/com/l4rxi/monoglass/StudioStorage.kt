@@ -41,7 +41,7 @@ import org.json.JSONObject
             daily=enabled
         })
     }
-    Text("Shares the two local backup slots with automatic saves. Uninstalling removes both.",style=MaterialTheme.typography.bodySmall)
+    Text("Shares the two local backup slots with automatic saves. Uninstalling removes both. A backup folder keeps its own copies.",style=MaterialTheme.typography.bodySmall)
 }
 
 internal fun rememberFont(c:Context,uri:Uri,file:String){

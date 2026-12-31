@@ -110,7 +110,7 @@ internal object NocturneArt {
             val x=r.left+(i+.5f)*step
             val tone=if(i==0)1f else .66f
             text.color=fade(ink,tone*.8f)
-            centered(c,point.time.substringBefore(":"),x,r.top+text.textSize*.62f,text)
+            centered(c,point.short,x,r.top+text.textSize*.62f,text)
             val icon=min(step*.70f,r.height()*(if(tall).2f else .36f))
             val y=r.top+r.height()*(if(tall).27f else .5f)
             val sky=when(point.code){

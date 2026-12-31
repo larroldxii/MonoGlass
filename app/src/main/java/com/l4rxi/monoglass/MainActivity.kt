@@ -180,7 +180,7 @@ open class MainActivity:ComponentActivity(){
         fun useTemplate(title:String,item:Preset,size:String){
             recentTitles=(listOf(title)+recentTitles).distinct().take(12)
             recentPrefs.edit().putString("titles",recentTitles.joinToString("\n")).apply()
-            openDesign(item, size)
+            openDesign(Places.fill(item,Places.last(this@MainActivity)), size)
         }
         var compareFirst by rememberSaveable{mutableStateOf<String?>(null)}
         var compareSecond by rememberSaveable{mutableStateOf<String?>(null)}
@@ -353,7 +353,7 @@ open class MainActivity:ComponentActivity(){
                     Text("Start with a widget",modifier=Modifier.testTag("create_page"),fontSize=23.sp,fontWeight=FontWeight.SemiBold)
                     Text("Choose a widget type. You can change the look without building layers.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
                     DraftsPanel(drafts, resume = { openDesign(it) }, discard = { discardDraft(it) })
-                    Preset.types.filter{it!="Custom"}.chunked(columns).forEach{ row->Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.fillMaxWidth()){row.forEach{type->Card(onClick={openDesign(StudioThemes.apply(newPreset(type),theme))},modifier=Modifier.weight(1f).testTag("create_"+type),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(symbol(type),fontSize=26.sp);Text(type,fontWeight=FontWeight.Medium);Text("Customize",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}}};repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
+                    Preset.types.filter{it!="Custom"}.chunked(columns).forEach{ row->Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.fillMaxWidth()){row.forEach{type->Card(onClick={openDesign(StudioThemes.apply(newPreset(type,Places.last(this@MainActivity)),theme))},modifier=Modifier.weight(1f).testTag("create_"+type),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(symbol(type),fontSize=26.sp);Text(type,fontWeight=FontWeight.Medium);Text("Customize",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}}};repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
                     OutlinedButton(onClick={openDesign(newPreset("Custom"))},modifier=Modifier.fillMaxWidth()){Text("Start from scratch · Advanced canvas")}
                 }
                 if(page=="Gallery"){
@@ -512,6 +512,7 @@ open class MainActivity:ComponentActivity(){
                         PlayerPanel()
                     }
                     if(matches(topics[7])){
+                        FolderBackupPanel()
                         RecoveryPanel{drafts=store.drafts();saved=store.presets();folderFilter=null}
                     }
                     if(matches(topics[8])){
@@ -563,7 +564,11 @@ open class MainActivity:ComponentActivity(){
                         if(draft.apps.isNotEmpty()){Text("App order",color=MaterialTheme.colorScheme.secondary);draft.apps.forEachIndexed{index,pkg->val label=remember(pkg){runCatching{packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg,0)).toString()}.getOrDefault(pkg)};Row(verticalAlignment=Alignment.CenterVertically){Text(label,modifier=Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis);TextButton(enabled=index>0,onClick={val list=draft.apps.toMutableList();java.util.Collections.swap(list,index,index-1);edit(draft.copy(apps=list))}){Text("↑")};TextButton(enabled=index<draft.apps.lastIndex,onClick={val list=draft.apps.toMutableList();java.util.Collections.swap(list,index,index+1);edit(draft.copy(apps=list))}){Text("↓")}}}}
                     }
                     "Music"->{OutlinedButton(onClick={startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text("Enable notification access")};Toggle("Album artwork",draft.showArt){edit(draft.copy(showArt=it))};Toggle("Track progress and duration",draft.showProgress){edit(draft.copy(showProgress=it))};Text("Uses active media sessions. Resize larger to show artwork and progress.",color=MaterialTheme.colorScheme.secondary,fontSize=12.sp)}
-                    "Text","Weather"->{val weather=draft.type=="Weather";OutlinedTextField(draft.title,{edit(draft.copy(title=it.take(160)),"title")},label={Text(if(weather)"Latitude" else "Title")},modifier=Modifier.fillMaxWidth());OutlinedTextField(draft.subtitle,{edit(draft.copy(subtitle=it.take(200)),"subtitle")},label={Text(if(weather)"Longitude" else "Subtitle")},modifier=Modifier.fillMaxWidth());if(weather)Text("Open-Meteo · °F · coordinates are sent to the weather service when refreshed.",color=MaterialTheme.colorScheme.secondary,fontSize=12.sp)}
+                    "Weather"->WeatherPlaceFields(draft.title,draft.subtitle){lat,lon->edit(draft.copy(title=lat,subtitle=lon),"title")}
+                    "Text"->{
+                        OutlinedTextField(draft.title,{edit(draft.copy(title=it.take(160)),"title")},label={Text("Title")},modifier=Modifier.fillMaxWidth())
+                        OutlinedTextField(draft.subtitle,{edit(draft.copy(subtitle=it.take(200)),"subtitle")},label={Text("Subtitle")},modifier=Modifier.fillMaxWidth())
+                    }
                 }
                 Text("Appearance",fontSize=21.sp,fontWeight=FontWeight.Medium)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Glass","Solid","Clear").forEach{style->FilterChip(selected=draft.glassStyle==style,onClick={edit(draft.copy(glassStyle=style))},label={Text(style)})}}
@@ -634,7 +639,7 @@ class WidgetEditorActivity:MainActivity()
 class StudioHomeActivity:MainActivity()
 class StudioSettingsActivity:MainActivity()
 
-private fun newPreset(t:String)=if(t=="Weather")Preset(name="Black weather",type=t,title="41.8781",subtitle="-87.6298")else if(t=="Custom")Preset(name="Untitled widget",type=t)else Preset(name="Black ${t.lowercase()}",type=t)
+private fun newPreset(t:String,place:Pair<String,String>?=null)=if(t=="Weather")Preset(name="Black weather",type=t,title=place?.first?:"41.8781",subtitle=place?.second?:"-87.6298")else if(t=="Custom")Preset(name="Untitled widget",type=t)else Preset(name="Black ${t.lowercase()}",type=t)
 private fun symbol(t:String)=when(t){"Clock"->"◷";"Photo"->"▧";"Apps","App grid"->"▦";"Music"->"♫";"Weather"->"☁";"Battery"->"▰";"Custom"->"⊞";else->"Aa"}
 @Composable private fun Setting(label:String,value:Int,range:IntRange,unit:String,onChange:(Int)->Unit){Column{Row(Modifier.fillMaxWidth()){Text(label,modifier=Modifier.weight(1f));Text("$value$unit",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)};Slider(value=value.toFloat(),onValueChange={onChange(it.toInt())},valueRange=range.first.toFloat()..range.last.toFloat())}}
 @Composable private fun Toggle(label:String,checked:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,modifier=Modifier.weight(1f));Switch(checked,onChange)}}

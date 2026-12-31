@@ -136,7 +136,7 @@ internal object MusicDeck {
                     Text(p.layers.map{it.kind}.distinct().joinToString("  ·  "))
                     if(p.wideAt>0)Text("Changes layout at "+p.wideAt+" dp of widget width.")
                     if(WidgetHealth.media(p))Text("Allow notification access for music and start playback.")
-                    if(Weather.locations(p).isNotEmpty())Text("Set your coordinates in Content before placing.")
+                    if(Weather.locations(p).isNotEmpty())Text("Search for your city in Content before placing.")
                     if(p.kit.player!="Auto")Text("Start "+p.kit.player+" to connect this widget. Change the player under Advanced → Background.")
                     if(p.layers.any{it.kind=="HA control"})Text("Select a tile and browse rooms and devices to connect it.")
                     if(spin)Text("Record animation plays in the preview. The launcher shows still artwork.")

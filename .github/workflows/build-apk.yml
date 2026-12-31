@@ -9,6 +9,8 @@ concurrency:
   group: monoglass-apk-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  tests:
+    uses: ./.github/workflows/navigation-test.yml
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -29,8 +31,8 @@ jobs:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Run regression tests
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
-      - name: Compile debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug -PmonoglassVersionCode="$GITHUB_RUN_NUMBER" -PmonoglassVersionName="0.6.$((GITHUB_RUN_NUMBER-200))"
+      - name: Compile optimized APK
+        run: gradle --no-daemon --stacktrace :app:assembleRelease -PmonoglassVersionCode="$GITHUB_RUN_NUMBER" -PmonoglassVersionName="0.6.$((GITHUB_RUN_NUMBER-200))"
       - name: Prepare and verify APK
         id: sign
         env:
@@ -40,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          input=app/build/outputs/apk/debug/app-debug.apk
+          input=app/build/outputs/apk/release/app-release.apk
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$EXPECTED_CERT_SHA256" ]]; then
             umask 077
@@ -61,7 +63,7 @@ jobs:
             cp "$input" MonoGlass.apk
             echo 'debug' > signing-mode.txt
             echo 'mode=debug' >> "$GITHUB_OUTPUT"
-            echo '::warning::Permanent signing is not configured. Debug APK is a CI artifact only; public release skipped.'
+            echo '::warning::Permanent signing is not configured. This APK is a CI artifact only; public release skipped.'
           else
             echo 'All three signing secrets must be configured together.' >&2
             exit 1
@@ -77,7 +79,7 @@ jobs:
             signing-certificate-sha256.txt
           if-no-files-found: error
   release:
-    needs: build
+    needs: [build, tests]
     if: needs.build.outputs.signing_mode == 'stable' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
     permissions:

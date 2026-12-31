@@ -1,0 +1,64 @@
+package com.l4rxi.monoglass
+
+import android.content.Context
+import android.media.MediaMetadata
+import android.media.session.PlaybackState
+import android.os.BatteryManager
+import kotlin.math.roundToInt
+
+/** Says what a drawn widget shows. Native clocks and checklists already speak for themselves. */
+internal object WidgetSpeech {
+    const val limit=600
+    fun song(title:String?,artist:String?,playing:Boolean):String{
+        if(title.isNullOrBlank())return "Nothing playing"
+        return (if(playing)"Playing " else "Paused, ")+title+if(artist.isNullOrBlank())"" else " by $artist"
+    }
+    fun join(parts:List<String>)=parts.map{it.replace(Regex("\\s*\\n\\s*"),", ").replace(Regex(" {2,}")," ").trim()}
+        .filter{it.any(Char::isLetterOrDigit)}.distinct().joinToString(". ").take(limit)
+
+    fun battery(c:Context):String{
+        val level=AdvancedElements.battery(c)?.let{"Battery $it%"}?:"Battery level unavailable"
+        return level+if(c.getSystemService(BatteryManager::class.java)?.isCharging==true)", charging" else ""
+    }
+    /** [p] is the resolved design, with formulas already replaced by their values. */
+    fun describe(c:Context,p:Preset):String{
+        val shown=p.layers.filterNot{it.hidden}
+        val music=setOf("Track title","Artist","Album art","Music bars","Play / pause")
+        val song by lazy{
+            val ctrl=Music.controller(c,p.kit.player)
+            val meta=ctrl?.metadata
+            song(meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
+                meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
+                ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING)
+        }
+        val old=shown.firstOrNull{it.kind=="Weather" && it.option!="Live capsule"}?.let{Weather.age(c,it)}
+        val parts=shown.mapNotNull{l->
+            when(l.kind){
+                in music->song
+                "Text"->l.value
+                "Battery"->battery(c)
+                "Ring"->when(l.option){
+                    "Battery"->battery(c)
+                    "Music"->song
+                    "Habits"->"Habits ${(p.habitProgress()*100).roundToInt()}%"
+                    else->AdvancedElements.fraction(c,l.option,null)?.let{l.option+" ${(it*100).roundToInt()}%"}
+                }
+                "System info"->l.option+" "+AdvancedElements.system(c,l.option)
+                "Weather"->when(l.option){
+                    "Live capsule"->capsuleText(c,p,l)
+                    "Condition","Hourly","Seven days"->Weather.field(c,l)
+                    else->l.option.ifBlank{"Temperature"}+" "+Weather.field(c,l)
+                }
+                "Countdown"->"Countdown "+AdvancedElements.countdown(l.value)
+                "Agenda"->UtilityElements.agenda(c,countdown=l.option=="Next countdown").joinToString("\n")
+                "Screen time"->"Screen time "+UtilityElements.usage(c)
+                "Network"->UtilityElements.network(c)
+                "HA control"->l.label+" "+HomeAssistant.status(c,l)
+                "Calendar"->"Calendar, "+java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG))
+                "Photo","Slideshow","Photo collage"->"Photo"
+                else->null
+            }
+        }
+        return join(parts+listOfNotNull(old?.let{"Weather from $it"})).ifEmpty{p.name.ifBlank{"MonoGlass widget"}}
+    }
+}

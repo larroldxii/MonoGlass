@@ -18,7 +18,7 @@ object UtilityElements {
     val zones=listOf("America/Chicago","America/New_York","America/Los_Angeles","Europe/London","Europe/Paris","Asia/Tokyo","Asia/Singapore","Australia/Sydney","UTC")
     val shortcuts=listOf("Wi-Fi","Bluetooth","Display","Sound","Battery","Settings","Calendar","Alarm","Storage","Accessibility")
     fun zone(value:String)=runCatching{ZoneId.of(value)}.getOrDefault(ZoneId.systemDefault())
-    fun time(value:String,instant:Instant=Instant.now())=instant.atZone(zone(value)).format(DateTimeFormatter.ofPattern("HH:mm",Locale.getDefault()))
+    fun time(value:String,instant:Instant=Instant.now(),full:Boolean=true)=HourStyle.format(instant.atZone(zone(value)).toLocalTime(),full)
     fun tasks(value:String)=value.lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.take(8).toList()
     fun checked(row:String)=row.trimStart().startsWith("[x] ",ignoreCase=true)
     fun taskLabel(row:String)=if(checked(row)||row.startsWith("[ ] "))row.drop(4) else row
@@ -45,7 +45,7 @@ object UtilityElements {
             val projection=arrayOf(CalendarContract.Instances.TITLE,CalendarContract.Instances.BEGIN,CalendarContract.Instances.ALL_DAY)
             val result=mutableListOf<String>();ctx.contentResolver.query(uri,projection,null,null,CalendarContract.Instances.BEGIN+" ASC")?.use{cursor->
                 while(cursor.moveToNext()&&result.size<5){if (upcomingOnly && (cursor.getInt(2)==1 || cursor.getLong(1)<now)) continue
-                    val stamp=Instant.ofEpochMilli(cursor.getLong(1)).atZone(if(cursor.getInt(2)==1)ZoneOffset.UTC else ZoneId.systemDefault());val fmt=DateTimeFormatter.ofPattern(if(cursor.getInt(2)==1)"EEE · MMM d" else "EEE HH:mm",Locale.getDefault());val minutes = (cursor.getLong(1)-now+59999)/60000
+                    val stamp=Instant.ofEpochMilli(cursor.getLong(1)).atZone(if(cursor.getInt(2)==1)ZoneOffset.UTC else ZoneId.systemDefault());val fmt=DateTimeFormatter.ofPattern(if(cursor.getInt(2)==1)"EEE · MMM d" else "EEE "+HourStyle.pattern(HourStyle.is24(ctx)),Locale.getDefault());val minutes = (cursor.getLong(1)-now+59999)/60000
                     val whenText = if (!countdown) stamp.format(fmt) else if (minutes>=60)
                         "In ${minutes/60}h ${minutes%60}m" else "In ${minutes}m"
                     result.add(whenText+"  "+(cursor.getString(0)?:"Event").take(80))}
