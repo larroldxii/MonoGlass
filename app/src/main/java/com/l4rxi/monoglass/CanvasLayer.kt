@@ -426,7 +426,7 @@ object CanvasArt {
                     val age=if(sample || locationAsked || l.option=="Live capsule")null else Weather.age(ctx,l)
                     var noted=false
                     if(age!=null){
-                        // Old readings stay visible but say so. The first weather layer makes room for the note.
+                        // Old readings stay visible but say so. The roomiest weather layer makes space for the note.
                         paint.alpha=paint.alpha*60/100
                         if(l.id==ageLayer && r.height()>=34*scale){
                             val split=r.bottom-min(r.height()*.26f,15*scale)
