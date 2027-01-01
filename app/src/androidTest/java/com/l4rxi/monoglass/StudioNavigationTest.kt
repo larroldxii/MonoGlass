@@ -456,12 +456,13 @@ class StudioNavigationTest {
         waitForTag("quick_preview")
         compose.onNodeWithText("Content").performScrollTo().performClick()
         compose.onNodeWithTag("tap_agenda").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithTag("quick_preview").performClick()
+        // On a cover screen the preview scrolls away with the page.
+        compose.onNodeWithTag("quick_preview").performScrollTo().performClick()
         waitForTag("interactive_preview")
         val area=compose.onNodeWithTag("interactive_preview")
-        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.5f,height*.6f))}
+        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.4f,height*.3f))}
         compose.onNodeWithText("Clock agenda · 2 / 2").assertExists()
-        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.5f,height*.6f))}
+        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.4f,height*.3f))}
         compose.onNodeWithText("Clock agenda · 1 / 2").assertExists()
     }
 
@@ -1585,7 +1586,7 @@ class StudioNavigationTest {
                     val (width,height)=HomeSize.card(space,220)
                     val view=body.apply(c,host)
                     check(view!=null)
-                    val preview=StudioParts.forWidth(p,width)
+                    val preview=SizeForms.arrange(p,width,height)?:StudioParts.forWidth(p,width)
                     val density=c.resources.displayMetrics.density
                     // Automatic tap targets go below chosen actions.
                     val clocks=preview.layers.sortedBy{if(TapTargets.automatic(preview,it)==null)1 else 0}.filter{!it.hidden && it.kind in listOf("Clock","Date","World clock","Analog clock") && !WidgetFonts.drawnDate(it)}

@@ -68,7 +68,7 @@ internal fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
     // Detached RemoteViews clocks never receive the launcher's window-attach event.
     if(p.type=="Custom"){
         val (w,h)=HomeSize.card(width,height)
-        val design=StudioParts.forWidth(p,w)
+        val design=SizeForms.arrange(p,w,h)?:StudioParts.forWidth(p,w)
         val scale=minOf(context.resources.displayMetrics.density,600f/maxOf(width,height))
         val card=CanvasArt.render(context,design,(w*scale).roundToInt(),(h*scale).roundToInt(),scale)
         if(w==width && h==height)return card
