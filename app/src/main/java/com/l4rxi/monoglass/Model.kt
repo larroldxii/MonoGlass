@@ -143,6 +143,29 @@ class Store(private val ctx: Context) {
         }
         return count
     }
+    /** Unfinished edits of a moved design follow it. Saving them would otherwise move it back. */
+    fun move(ids:Set<String>,folder:String):Int{
+        drafts().filter{it.preset.id in ids}.forEach{saveDraft(it.copy(preset=it.preset.copy(folder=folder)),it.updatedAt)}
+        return bulk(ids){it.copy(folder=folder)}
+    }
+    /** Puts these designs back as they were in [before], in their old order. Other designs keep later changes. */
+    fun undo(before:List<Preset>,ids:Set<String>){
+        val now=library()
+        val current=now.associateBy{it.id}
+        val old=before.filter{it.id in ids}.associateBy{it.id}
+        drafts().forEach{draft->
+            val was=old[draft.preset.id]?:return@forEach
+            val folder=current[was.id]?.folder?:return@forEach
+            if(draft.preset.folder==folder && folder!=was.folder)
+                saveDraft(draft.copy(preset=draft.preset.copy(folder=was.folder)),draft.updatedAt)
+        }
+        val known=before.map{it.id}.toSet()
+        val saved=before.mapNotNull{old[it.id]?:current[it.id]}+now.filter{it.id !in known}
+        // The latest deletion is first. An older one with the same id stays recoverable.
+        val missing=(old.keys-current.keys).toMutableSet()
+        replaceLists(saved,deleted().filterNot{missing.remove(it.id)})
+    }
+    fun emptyTrash(){prefs.edit().remove("deleted").apply()}
     fun deleted():List<Preset>{
         val a=JSONArray(prefs.getString("deleted","[]"))
         return List(a.length()){Preset.parse(a.getJSONObject(it))}

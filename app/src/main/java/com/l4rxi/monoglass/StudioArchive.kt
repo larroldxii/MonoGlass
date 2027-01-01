@@ -50,6 +50,14 @@ internal object StudioArchive {
         add(p.photo);p.layers.forEach{l->add(l.photo);add(l.iconFile);add(l.fontFile);add(l.gifFile);addAll(l.photos)}
     }.filter{it.matches(safeName)}.distinct()
     fun shareCopy(p:Preset)=p.copy(folder="",kit=p.kit.copy(pages=emptyList()),smart=if(p.smart.mode=="Saved styles")SmartRule() else p.smart.remap(emptyMap()).copy(dayLook="",nightLook=""),layers=p.layers.map{l->l.copy(componentId="",componentLayer="",latitude="",longitude="",url="",value=if(l.kind=="HA control")"" else l.value,action=if(l.action in listOf("Home Assistant","Open URL"))"None" else l.action)}).let{if(it.type=="Weather")it.copy(title="",subtitle="")else it}
+    /** Copies for a pack. Links between the designs in it are kept, and everything else private is left out. */
+    fun packCopies(items:List<Preset>,folders:Boolean):List<Preset> {
+        val ids=items.associate{it.id to it.id}
+        return items.map{p->
+            val smart=if(p.smart.mode=="Saved styles")SmartRule() else p.smart.remap(ids).copy(dayLook="",nightLook="")
+            shareCopy(p).copy(folder=if(folders)p.folder else "",kit=p.kit.copy(pages=p.kit.pages.filter{it in ids}),smart=smart)
+        }
+    }
     fun all(c:Context):List<Preset> {
         val store=Store(c)
         val saved=store.presets()

@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
-@Composable internal fun ManageLibrary(visible:List<Preset>,saved:List<Preset>,busy:Boolean,refresh:(String)->Unit){
+@Composable internal fun ManageLibrary(visible:List<Preset>,saved:List<Preset>,busy:Boolean,refresh:(message:String,undo:LibraryUndo?,restored:Boolean)->Unit){
     val c=LocalContext.current
     val store=remember{Store(c)}
     var revision by remember{mutableIntStateOf(0)}
@@ -22,11 +22,12 @@ import androidx.compose.ui.unit.dp
     var ids by rememberSaveable{mutableStateOf(listOf<String>())}
     var folder by rememberSaveable{mutableStateOf("")}
     var style by rememberSaveable{mutableStateOf("")}
-    fun done(message:String){
+    var erase by remember{mutableStateOf(false)}
+    fun done(message:String,undo:LibraryUndo?=null,restored:Boolean=false){
         revision++
-        page=""
+        page=if(restored && store.deleted().isNotEmpty())"Trash" else ""
         ids=emptyList()
-        refresh(message)
+        refresh(message,undo,restored)
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         OutlinedButton(enabled=!busy && visible.isNotEmpty(),onClick={
@@ -36,6 +37,17 @@ import androidx.compose.ui.unit.dp
             modifier=Modifier.weight(1f).testTag("recently_deleted")){Text("Recently deleted ("+trash.size+")")}
     }
     if(page.isEmpty())return
+    if(page=="Trash" && erase){
+        AlertDialog(onDismissRequest={erase=false},title={Text("Delete "+designCount(trash.size)+" for good?")},
+            text={Text("This can't be undone. Home screen widgets keep working.")},
+            confirmButton={TextButton(modifier=Modifier.testTag("erase_trash"),onClick={
+                erase=false
+                store.emptyTrash()
+                done("Recently deleted is empty")
+            }){Text("Delete for good")}},
+            dismissButton={TextButton(onClick={erase=false}){Text("Cancel")}})
+        return
+    }
     if(page=="Trash"){
         AlertDialog(onDismissRequest={page=""},title={Text("Recently deleted")},text={
             Column{
@@ -43,14 +55,17 @@ import androidx.compose.ui.unit.dp
                 LazyColumn(Modifier.heightIn(max=360.dp)){
                     itemsIndexed(trash){index,item->
                         Row(verticalAlignment=Alignment.CenterVertically){
-                            Text(item.name+" · "+item.folder.ifBlank{"Unfiled"},Modifier.weight(1f))
-                            TextButton(modifier=Modifier.testTag("restore_item_"+index),onClick={store.recover(index);done("Restored "+item.name)}){Text("Restore")}
+                            Text(item.name.ifBlank{"Untitled"}+" · "+item.folder.ifBlank{"Unfiled"},Modifier.weight(1f))
+                            TextButton(modifier=Modifier.testTag("restore_item_"+index),onClick={store.recover(index);done("Restored "+item.name.ifBlank{"Untitled"},restored=true)}){Text("Restore")}
                         }
                     }
                 }
             }
-        },confirmButton={TextButton(onClick={val count=store.recover();done("Restored "+count+" designs")}){Text("Restore all")}},
-            dismissButton={TextButton(onClick={page=""}){Text("Close")}})
+        },confirmButton={TextButton(onClick={val count=store.recover();done("Restored "+designCount(count),restored=true)}){Text("Restore all")}},
+            dismissButton={Row{
+                TextButton(modifier=Modifier.testTag("empty_trash"),onClick={erase=true}){Text("Delete all")}
+                TextButton(onClick={page=""}){Text("Close")}
+            }})
         return
     }
     val selected=visible.filter{it.id in ids}.map{it.id}.toSet()
@@ -63,8 +78,8 @@ import androidx.compose.ui.unit.dp
     val count=selected.size
     AlertDialog(onDismissRequest={page=""},title={Text(when(page){
         "Select"->"Selected · "+count
-        "Move"->"Move "+count+" designs"
-        "Style"->"Style "+count+" designs"
+        "Move"->"Move "+designCount(count)
+        "Style"->"Style "+designCount(count)
         else->"Move "+count+" to Recently deleted?"
     })},text={
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -81,7 +96,7 @@ import androidx.compose.ui.unit.dp
                                 verticalAlignment=Alignment.CenterVertically){
                                 Checkbox(checked,null)
                                 Spacer(Modifier.width(10.dp))
-                                Text(item.name+" · "+item.folder.ifBlank{"Unfiled"})
+                                Text(item.name.ifBlank{"Untitled"}+" · "+item.folder.ifBlank{"Unfiled"})
                             }
                         }
                     }
@@ -115,12 +130,19 @@ import androidx.compose.ui.unit.dp
                 }
             }
         }else TextButton(enabled=count>0 && (page!="Style" || source!=null),onClick={
+            val before=store.presets()
+            val target=folderNamed(folder,before)
             val result=when(page){
-                "Move"->store.bulk(selected){it.copy(folder=folder.trim())}
+                "Move"->store.move(selected,target)
                 "Style"->store.bulk(selected){PersonalStyle.copy(requireNotNull(source),it)}
                 else->store.moveToTrash(selected)
             }
-            done(if(page=="Delete")"Moved "+result+" to Recently deleted" else "Updated "+result+" designs")
+            val message=when(page){
+                "Delete"->"Moved "+designCount(result)+" to Recently deleted"
+                "Move"->"Moved "+designCount(result)+" to "+target.ifBlank{"Unfiled"}
+                else->"Updated "+designCount(result)
+            }
+            done(message,if(result>0)LibraryUndo(message,before,selected) else null)
         }){Text(when(page){"Delete"->"Move to trash";"Style"->"Apply style";else->"Move"})}
     },dismissButton={TextButton(onClick={page=if(page=="Select")"" else "Select"}){Text(if(page=="Select")"Cancel" else "Back")}})
 }

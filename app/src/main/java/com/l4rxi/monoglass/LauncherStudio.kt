@@ -142,8 +142,7 @@ internal fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
     val exportSetup=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
         if(uri!=null){
             val items=available.filter{p->placed.any{it.id==p.id}}
-            val ids=items.associate{it.id to it.id}
-            val pack=items.map{p->StudioArchive.shareCopy(p).copy(kit=p.kit.copy(pages=p.kit.pages.filter{it in ids}),smart=p.smart.remap(ids))}
+            val pack=StudioArchive.packCopies(items,folders=false)
             val setup=SetupPack(columns,format,dual,paper,clearGlass,lockPair,placed)
             manage=false
             message="Saving setup…"

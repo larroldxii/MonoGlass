@@ -77,16 +77,23 @@ import androidx.compose.ui.unit.dp
     }, confirmButton = { TextButton(onClick = { open = false }) { Text("Done") } })
 }
 
+// Nearly every design is a Custom one, so what it shows has to be searchable too.
+private fun searchText(p: Preset) = listOf(p.name,p.folder.ifBlank { "Unfiled" },p.type) +
+    p.layers.filterNot { it.hidden }.map { it.kind }.distinct() + listOfNotNull("Music".takeIf { WidgetHealth.media(p) })
+
 internal fun libraryResults(saved: List<Preset>, folder: String?, query: String, sort: String): List<Preset> {
+    val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    // Newest first. The other orders keep this one for equal entries.
     val matches = saved.filter { p ->
-        (folder == null || p.folder == folder) &&
-            listOf(p.name,p.folder.ifBlank { "Unfiled" },p.type).any { it.contains(query.trim(),true) }
-    }
+        (folder == null || p.folder == folder) && (words.isEmpty() || searchText(p).let { text ->
+            words.all { word -> text.any { it.contains(word,true) } }
+        })
+    }.asReversed()
     return when (sort) {
         "Name" -> matches.sortedBy { it.name.lowercase() }
         "Type" -> matches.sortedBy { it.type }
-        "Folder" -> matches.sortedBy { it.folder.lowercase() }
-        else -> matches.asReversed()
+        "Folder" -> matches.sortedWith(compareBy({ it.folder.isBlank() },{ it.folder.lowercase() },{ it.name.lowercase() }))
+        else -> matches
     }
 }
 
@@ -149,10 +156,10 @@ internal fun updateCopy(design: Preset, installed: Preset): Preset {
 
 @Composable internal fun UpdateCopies(context: Context, design: Preset, ids: List<Int>, done: (String)->Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick={ open=true }) { Text("Update home screen copies (${ids.size})") }
+    TextButton(onClick={ open=true }) { Text(if (ids.size==1) "Update home screen" else "Update home screen (${ids.size})") }
     if (!open) return
     var chosen by remember(ids) { mutableStateOf(ids.toSet()) }
-    AlertDialog(onDismissRequest={open=false}, title={ Text("Apply ${design.name}?") }, text={
+    AlertDialog(onDismissRequest={open=false}, title={ Text("Apply ${design.name.ifBlank { "Untitled" }}?") }, text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("Replace layers and appearance. Matching layers keep checklist and switch state, tap actions and connections. Each copy keeps its layout settings, stack and rules.")
             ids.forEach { id ->
