@@ -36,15 +36,24 @@ object UtilityElements {
         lines[pos]=(if(checked(row))"[ ] " else "[x] ")+taskLabel(row)
         return lines.joinToString("\n")
     }
+    /** Calendar days an event covers. All-day events are stored at midnight UTC, whatever the phone's time zone. */
+    fun days(begin:Long,end:Long,allDay:Boolean,zone:ZoneId=ZoneId.systemDefault()):ClosedRange<LocalDate>{
+        val at=if(allDay)ZoneOffset.UTC else zone
+        fun day(ms:Long)=Instant.ofEpochMilli(ms).atZone(at).toLocalDate()
+        return day(begin)..day((end-1).coerceAtLeast(begin))
+    }
     fun agenda(ctx:Context, hours: Int = 168, countdown: Boolean = false):List<String> {
         val upcomingOnly = hours < 168 || countdown
         fun message(value: String) = if (upcomingOnly) emptyList() else listOf(value)
         if(ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED)return message("Allow calendar access")
         return runCatching{
-            val now=System.currentTimeMillis();val uri=CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(now.toString()).appendPath((now+hours*3600000L).toString()).build()
-            val projection=arrayOf(CalendarContract.Instances.TITLE,CalendarContract.Instances.BEGIN,CalendarContract.Instances.ALL_DAY)
-            val result=mutableListOf<String>();ctx.contentResolver.query(uri,projection,null,null,CalendarContract.Instances.BEGIN+" ASC")?.use{cursor->
+            val now=System.currentTimeMillis();val uri=CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath((now-86400000L).toString()).appendPath((now+hours*3600000L).toString()).build()
+            val projection=arrayOf(CalendarContract.Instances.TITLE,CalendarContract.Instances.BEGIN,CalendarContract.Instances.ALL_DAY,CalendarContract.Instances.END)
+            val today=LocalDate.now()
+            val result=mutableListOf<String>();ctx.contentResolver.query(uri,projection,"visible=1",null,CalendarContract.Instances.BEGIN+" ASC")?.use{cursor->
                 while(cursor.moveToNext()&&result.size<5){if (upcomingOnly && (cursor.getInt(2)==1 || cursor.getLong(1)<now)) continue
+                    // The search starts a day early for all-day events, so skip whatever is already over.
+                    if(if(cursor.getInt(2)==1)days(cursor.getLong(1),cursor.getLong(3),true).endInclusive<today else maxOf(cursor.getLong(1),cursor.getLong(3))<now)continue
                     val stamp=Instant.ofEpochMilli(cursor.getLong(1)).atZone(if(cursor.getInt(2)==1)ZoneOffset.UTC else ZoneId.systemDefault());val fmt=DateTimeFormatter.ofPattern(if(cursor.getInt(2)==1)"EEE · MMM d" else "EEE "+HourStyle.pattern(HourStyle.is24(ctx)),Locale.getDefault());val minutes = (cursor.getLong(1)-now+59999)/60000
                     val whenText = if (!countdown) stamp.format(fmt) else if (minutes>=60)
                         "In ${minutes/60}h ${minutes%60}m" else "In ${minutes}m"

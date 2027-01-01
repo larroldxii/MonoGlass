@@ -740,6 +740,36 @@ class StudioRegressionTest {
         val result=CanvasGeometry.pasteStyle(l,source)
         assertEquals(l.copy(color=source.color,glow=12),result)
     }
+    @Test fun pasteStyleKeepsShadowDirectionAndGlowTone(){
+        val source=CanvasLayer.create("Text").copy(shadow=6,shadowX=-9,shadowY=3,glow=8,glowInk="#AAAAAA")
+        val result=CanvasGeometry.pasteStyle(CanvasLayer.create("Text"),source)
+        assertEquals(listOf(-9,3),listOf(result.shadowX,result.shadowY))
+        assertEquals("#AAAAAA",result.glowInk)
+    }
+    @Test fun quickChangesUndoTogetherAndUndoStartsAFreshStep(){
+        fun at(name:String)=Preset(id="one",name=name) to false
+        val timeline=CanvasTimeline()
+        timeline.touch(at("a"),5000);timeline.touch(at("ab"),5300);timeline.touch(at("abc"),5900)
+        assertEquals(listOf("a"),timeline.past.map{it.first.name})
+        timeline.touch(at("abcd"),9000)
+        assertEquals(listOf("a","abcd"),timeline.past.map{it.first.name})
+        timeline.future=listOf(at("later"))
+        timeline.settle()
+        timeline.touch(at("abcde"),9100)
+        assertTrue(timeline.future.isEmpty())
+        assertEquals(3,timeline.past.size)
+    }
+    @Test fun allDayEventsKeepTheirCalendarDay(){
+        val day=java.time.LocalDate.of(2027,1,1)
+        fun utc(d:java.time.LocalDate)=d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        for(offset in listOf(-10,0,13)){
+            val range=UtilityElements.days(utc(day),utc(day.plusDays(1)),true,java.time.ZoneOffset.ofHours(offset))
+            assertEquals(day..day,range)
+        }
+        assertEquals(day..day.plusDays(2),UtilityElements.days(utc(day),utc(day.plusDays(3)),true))
+        // A timed event that ends at midnight does not reach into the next day.
+        assertEquals(day..day,UtilityElements.days(utc(day)+72000000L,utc(day.plusDays(1)),false,java.time.ZoneOffset.UTC))
+    }
     @Test fun updaterAcceptsOnlyOfficialStableRelease(){
         val j=JSONObject("""{"tag_name":"v0.1.100","assets":[{"name":"MonoGlass.apk","browser_download_url":"https://github.com/larroldxii/MonoGlass/releases/download/v0.1.100/MonoGlass.apk","size":10000},{"name":"signing-certificate-sha256.txt"}]}""")
         assertEquals(100L,AppUpdater.parse(j).code)

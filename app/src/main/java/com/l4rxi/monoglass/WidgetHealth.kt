@@ -197,8 +197,7 @@ private fun stamp(time:Long)=if(time<=0L)"None yet" else
                     if(p.layers.any{!it.hidden && it.action in PlayerTools.timers} && !PlayerTools.hasClock(c))
                         Text("Timer buttons need a Clock app that accepts timers.")
                     if(WidgetHealth.media(p) || WidgetHealth.musicExpression(p)){
-                        val enabled=Settings.Secure.getString(c.contentResolver,"enabled_notification_listeners")
-                            .orEmpty().split(':').any{ComponentName.unflattenFromString(it)==ComponentName(c,MusicListener::class.java)}
+                        val enabled=Music.allowed(c)
                         if(!enabled)Text("Notification access is off. Playback controls and album art need this permission.")
                         if(!enabled)OutlinedButton(onClick={launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("Allow music notification access")}
                         else if(Music.controller(c,p.kit.player)==null)Text(if(p.kit.player=="Auto")"No active music session. Start playback in your music app." else "Start playback in "+p.kit.player+" or select Auto in the editor.")

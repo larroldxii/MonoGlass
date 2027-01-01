@@ -118,12 +118,12 @@ class GlassWidget: AppWidgetProvider() {
                     }
                     if(p.apps.isEmpty()){visible(R.id.subtitle);text(R.id.subtitle,"Tap to choose apps")}
                 }
-                "Music"->{val ctrl=Music.controller(c,p.kit.player); val meta=ctrl?.metadata; val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING; size(R.id.title,19f);text(R.id.title,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing");text(R.id.subtitle,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Enable notification access");val art=if(p.showArt&&hdp>=160)Music.art(ctrl) else null;if(art!=null){v.setImageViewBitmap(R.id.album_art,faded(art));visible(R.id.album_art)}
+                "Music"->{val ctrl=Music.controller(c,p.kit.player); val meta=ctrl?.metadata; val playing=ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING; size(R.id.title,19f);text(R.id.title,meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing");text(R.id.subtitle,meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:if(ctrl==null && !Music.allowed(c))"Enable notification access" else "Media controls");val art=if(p.showArt&&hdp>=160)Music.art(ctrl) else null;if(art!=null){v.setImageViewBitmap(R.id.album_art,faded(art));visible(R.id.album_art)}
                     val duration=meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L;val pos=Music.position(ctrl,duration)
                     if(p.layout.alpha>0&&p.showProgress&&duration>0&&hdp>=115){visible(R.id.music_progress);visible(R.id.music_time);v.setProgressBar(R.id.music_progress,1000,(pos.toDouble()/duration*1000).toInt().coerceIn(0,1000),false);text(R.id.music_time,Music.format(pos)+"   −"+Music.format(duration-pos));v.setTextColor(R.id.music_time,secondary)}
                     visible(R.id.buttons); listOf(R.id.button1 to "previous",R.id.button2 to "toggle",R.id.button3 to "next").forEach{(view,action)->v.setOnClickPendingIntent(view,WidgetActions.pending(c,id,action))};listOf(R.id.button1 to "Previous track",R.id.button2 to if(playing)"Pause" else "Play",R.id.button3 to "Next track").forEach{(view,label)->v.setContentDescription(view,label)};text(R.id.button1,"◀");text(R.id.button2,if(playing)"Ⅱ" else "▶");text(R.id.button3,"▶▶")}
                 "Battery"->{val n=c.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1;text(R.id.title,if(n in 0..100)"$n%" else "—");text(R.id.subtitle,"Battery level · periodic update")}
-                "Weather"->{val data=Weather.cached(c,p);text(R.id.title,data?.first?:"—°");text(R.id.subtitle,data?.second?:"Tap to set a location");visible(R.id.buttons);text(R.id.button2,"↻");v.setContentDescription(R.id.button2,"Refresh weather");v.setOnClickPendingIntent(R.id.button2,WidgetActions.pending(c,id,"weather"))}
+                "Weather"->{val data=Weather.cached(c,p);text(R.id.title,data?.first?:"—°");text(R.id.subtitle,data?.second?:if(Weather.located(p))"Tap ↻ to load weather" else "Tap to set a location");visible(R.id.buttons);text(R.id.button2,"↻");v.setContentDescription(R.id.button2,"Refresh weather");v.setOnClickPendingIntent(R.id.button2,WidgetActions.pending(c,id,"weather"))}
             }
             return v
         }
@@ -212,6 +212,9 @@ class WidgetActions: BroadcastReceiver(){
     companion object{fun pending(c:Context,id:Int,action:String):PendingIntent {val i=Intent(c,WidgetActions::class.java).putExtra("action",action).putExtra("id",id).setData(android.net.Uri.parse("monoglass://widget/$id/$action"));return PendingIntent.getBroadcast(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}}
 }
 object Music {
+    /** Whether Android lets MonoGlass see what is playing. */
+    fun allowed(c:Context)=android.provider.Settings.Secure.getString(c.contentResolver,"enabled_notification_listeners")
+        .orEmpty().split(':').any{ComponentName.unflattenFromString(it)==ComponentName(c,MusicListener::class.java)}
     fun art(ctrl:MediaController?):android.graphics.Bitmap? { val m=ctrl?.metadata?:return null;val b=m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_ART)?:m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)?:return null;return WidgetImages.art(b) }
     fun position(ctrl:MediaController?,duration:Long)=positionAt(ctrl?.playbackState,duration)
     fun positionAt(state:PlaybackState?,duration:Long):Long { if(state==null)return 0;val elapsed=if(state.state==PlaybackState.STATE_PLAYING&&state.lastPositionUpdateTime>0)(android.os.SystemClock.elapsedRealtime()-state.lastPositionUpdateTime).coerceAtLeast(0) else 0L;return (state.position+(elapsed*state.playbackSpeed).toLong()).coerceIn(0L,duration.coerceAtLeast(0L)) }

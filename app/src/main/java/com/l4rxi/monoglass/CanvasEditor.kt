@@ -104,9 +104,12 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
     val redo=timeline.future
     var photoTarget by rememberSaveable{mutableStateOf<String?>(null)}
     val current by rememberUpdatedState(p)
-    val changed by rememberUpdatedState<(Preset)->Unit>({next->onChange(if(wide)StudioParts.swap(next) else next)})
-    fun replace(layer:CanvasLayer){changed(current.copy(layers=current.layers.map{if(it.id==layer.id)layer.fitted()else it}))}
     val snapshot by rememberUpdatedState(source to wide)
+    // Drags mark their own start, so a pause while dragging stays one undo step.
+    val dragged by rememberUpdatedState<(Preset)->Unit>({next->onChange(if(wide)StudioParts.swap(next) else next)})
+    val changed by rememberUpdatedState<(Preset)->Unit>({next->timeline.touch(snapshot);dragged(next)})
+    fun placed(layer:CanvasLayer)=current.copy(layers=current.layers.map{if(it.id==layer.id)layer.fitted()else it})
+    fun replace(layer:CanvasLayer){changed(placed(layer))}
     fun checkpoint(){timeline.mark(snapshot)}
     fun restoreEditor(entry:Pair<Preset,Boolean>){
         if(entry.first.wideAt>0 && wide!=entry.second)onSize(if(entry.second)"Wide" else "Large")
@@ -119,8 +122,9 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             restoreEditor(usable.last())
         }
         timeline.past=usable.dropLast(1)
+        timeline.settle()
     }
-    fun redoEdit(){if(redo.isNotEmpty()){timeline.past=(history+snapshot).takeLast(40);restoreEditor(redo.last());timeline.future=redo.dropLast(1)}}
+    fun redoEdit(){if(redo.isNotEmpty()){timeline.past=(history+snapshot).takeLast(40);restoreEditor(redo.last());timeline.future=redo.dropLast(1);timeline.settle()}}
     fun edit(layer:CanvasLayer){checkpoint();replace(layer)}
     val calendarPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->assetNotice=if(granted)"Calendar connected" else "Calendar access denied";Weather.refreshAll(context)}
     val clipboard=remember{context.getSharedPreferences("layer_clipboard",0)}
@@ -142,7 +146,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             selection=setOf(layer.id)
         }.onFailure{assetNotice="Could not import image"}
     }
-    val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){val layer=current.layers.find{it.id==photoTarget};if(layer!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(layer.copy(photo=it))}}}
+    val photo=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null){val layer=current.layers.find{it.id==photoTarget};if(layer!=null)runCatching{store.copyPhoto(uri)}.onSuccess{edit(layer.copy(photo=it))}.onFailure{assetNotice="Could not import image"}}}
     fun choose(l:CanvasLayer){
         val live=current.layers.find{it.id==l.id}?:return;haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);val ids=if(live.group.isBlank())setOf(live.id)else current.layers.filter{it.group==live.group}.map{it.id}.toSet()
         selection=if(multi){if(selection.containsAll(ids))selection-ids else selection+ids}else ids
@@ -310,7 +314,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                                 val mx=if(snap)CanvasGeometry.moveAxis(ax,left,right,divisions,others,true,(6.dp.toPx()/(w*sx)).coerceAtMost(.03f))else ax
                                 val my=if(snap)CanvasGeometry.moveAxis(ay,top,bottom,divisions,others,false,(6.dp.toPx()/(h*sy)).coerceAtMost(.03f))else ay
                                 val moved=origins.associate{it.id to it.copy(x=it.x+mx.coerceIn(-left,1f-right),y=it.y+my.coerceIn(-top,1f-bottom)).fitted()}
-                                changed(current.copy(layers=current.layers.map{moved[it.id]?:it}))
+                                dragged(current.copy(layers=current.layers.map{moved[it.id]?:it}))
                             }
                         }
                     }
@@ -321,7 +325,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
                             var origin:CanvasLayer?=null;var dx=0f;var dy=0f
                             detectDragGestures(onDragStart={checkpoint();origin=current.layers.find{it.id==l.id};dx=0f;dy=0f;haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)}){change,delta->
                                 change.consume();val start=origin?:return@detectDragGestures
-                                if(!gestureTransform){dx+=delta.x/(w*sx);dy+=delta.y/(h*sy);replace(CanvasGeometry.resize(start,dx,dy,left,top,snap,divisions,visibleLayers))}
+                                if(!gestureTransform){dx+=delta.x/(w*sx);dy+=delta.y/(h*sy);dragged(placed(CanvasGeometry.resize(start,dx,dy,left,top,snap,divisions,visibleLayers)))}
                             }
                         },contentAlignment=Alignment.Center){Box(Modifier.size(10.dp).background(Color(0xFFa9a9a9),RoundedCornerShape(3.dp)).border(1.dp,Color.White,RoundedCornerShape(3.dp)))}
                     }
@@ -570,7 +574,7 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             TextButton(enabled=!active.locked,onClick={checkpoint();changed(current.copy(layers=current.layers.filterNot{it.id==active.id}));selected=null;selection=emptySet()}){Text("Delete")}
         }
         }
-        if(active.kind=="Switch"||active.kind=="Button")InteractiveFields(active){edit(it)}
+        if(active.kind=="Switch"||active.kind=="Button")InteractiveFields(active){replace(it)}
         if(active.kind=="Photo"){
             LayerSlider("Blur",active.blur,0..24,true,{replace(active.copy(blur=it))},{checkpoint()})
             OutlinedButton(onClick={
