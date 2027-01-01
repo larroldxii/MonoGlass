@@ -29,10 +29,9 @@ internal object FirstPage {
         put("Clock",b(12,28,86,26),b(7,30,66,32),46,weight=700)
         name("Date","Weekday")
         detail("Date","Month day")
-        extra("Icon"){it.copy(glyph="Alarm",iconTint=true)}
-        extra("System info"){it.copy(option="Next alarm",label="Next alarm",opacity=66)}
+        extra("System info"){it.copy(option="Next alarm",label="Next alarm",glyph="Alarm")}
         extra("Calendar"){it.copy(option=SignatureArt.DAYS)}
-    }.sized(SizeForms.CLOCK)
+    }.sized(SizeForms.clocks.first())
 
     fun battery()=sheet("Battery"){
         icon("Battery")

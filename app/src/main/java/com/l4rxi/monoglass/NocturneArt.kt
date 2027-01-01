@@ -160,8 +160,12 @@ internal object NocturneArt {
     }
 
     /** This week in one row. A month grid needs more height than a single launcher cell. */
+    /** One line of dates, for rows too short for weekday letters. */
+    const val DATES="Week numbers"
+    /** Weekday letters and dates in one type size. */
+    const val EVEN="Week even"
     fun week(c:Canvas,r:RectF,ink:Int,face:Typeface,named:Boolean,today:LocalDate=LocalDate.now(),locale:Locale=Locale.getDefault(),
-             start:DayOfWeek=WeekFields.of(locale).firstDayOfWeek){
+             start:DayOfWeek=WeekFields.of(locale).firstDayOfWeek,letters:Boolean=true,even:Boolean=false){
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{typeface=face}
         var left=r.left
         if(named){
@@ -182,14 +186,14 @@ internal object NocturneArt {
         for(i in 0..6){
             val day=first.plusDays(i.toLong())
             val x=left+(i+.5f)*step
-            p.textSize=min(r.height()*.2f,step*.4f)
+            p.textSize=if(even)min(r.height()*.215f,step*.57f) else min(r.height()*.2f,step*.4f)
             p.color=fade(ink,if(day==today)1f else .55f)
-            centered(c,day.dayOfWeek.getDisplayName(TextStyle.NARROW,locale),x,r.top+r.height()*.2f,p)
-            val y=r.top+r.height()*.66f
-            p.textSize=min(r.height()*.27f,step*.52f)
+            if(letters)centered(c,day.dayOfWeek.getDisplayName(TextStyle.NARROW,locale),x,r.top+r.height()*.2f,p)
+            val y=r.top+r.height()*(if(letters).66f else .5f)
+            if(!even)p.textSize=min(r.height()*(if(letters).27f else .5f),step*(if(letters).52f else .56f))
             if(day==today){
                 p.color=ink
-                c.drawCircle(x,y,min(r.height()*.29f,step*.49f),p)
+                c.drawCircle(x,y,min(r.height()*(if(even).25f else if(letters).29f else .5f),step*.49f),p)
                 p.color=if(Color.red(ink)>128)Color.BLACK else Color.WHITE
             }else p.color=fade(ink,if(day<today).45f else .95f)
             centered(c,day.dayOfMonth.toString(),x,y,p)

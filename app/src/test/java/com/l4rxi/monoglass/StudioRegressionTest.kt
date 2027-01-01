@@ -14,7 +14,9 @@ class StudioRegressionTest {
         for((box,size) in sizes){
             assertEquals(size,SizeForms.size(box.first,box.second))
             val shown=StudioParts.forSize(p,box.first,box.second).layers
-            assertEquals(size==SizeForms.Size.Large,shown.any{it.kind=="Calendar"})
+            assertTrue(shown.any{it.kind=="Calendar"})
+            // Each look falls back to Week where it has no layout, so every size is covered.
+            for(look in SizeForms.clocks)assertTrue(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),box.first,box.second).layers.any{it.kind=="Clock"})
             assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
         }
         // Edits to content carry over. A moved layer brings back the saved positions.

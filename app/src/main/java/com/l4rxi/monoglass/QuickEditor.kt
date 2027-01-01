@@ -200,6 +200,16 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             }
             else->{
                 OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                if(p.kit.home.sizes in SizeForms.clocks && SizeForms.follows(p)){
+                    Text("Clock design",fontWeight=FontWeight.Medium)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        SizeForms.clocks.forEach{name->
+                            FilterChip(selected=p.kit.home.sizes==name,modifier=Modifier.testTag("clock_$name"),
+                                onClick={changed(current.copy(kit=current.kit.copy(home=current.kit.home.copy(sizes=name))))},label={Text(name)})
+                        }
+                    }
+                    SizeForms.note(p.kit.home.sizes)?.let{Text(it,fontSize=13.sp,color=MaterialTheme.colorScheme.secondary)}
+                }
                 if(p.layers.isEmpty())Text("Start adding clocks, text or images in Advanced.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
                 p.layers.filter{it.kind in listOf("Photo","Photo collage","Calendar")}.forEach { l->
                     val choices=when(l.kind){

@@ -61,6 +61,7 @@ internal object WidgetFonts {
     /** The widest time a clock can show, so it keeps one size all day. */
     fun widest(l:CanvasLayer,is24:Boolean)=when{
         l.option in listOf("Hours","Minutes")->"00"
+        l.option==TwoTone.CLOCK->"00 00"
         l.kind=="World clock" && !is24->"00:00 PM"
         else->"00:00"
     }

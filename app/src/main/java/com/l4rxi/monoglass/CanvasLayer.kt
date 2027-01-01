@@ -169,7 +169,20 @@ object CanvasArt {
         }
         if(l.glow>0)paint.setShadowLayer(l.glow*scale,0f,0f,tint(l.copy(color=l.glowInk.ifEmpty{l.color})))
         if(l.outline>0){val edge=Paint(paint).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100};c.drawText(text,x,baseline,edge)}
-        c.drawText(text,x,baseline,paint)
+        val soft=if(text==s)TwoTone.split(l,s) else -1
+        if(soft<0)c.drawText(text,x,baseline,paint)
+        else{
+            val left=when(paint.textAlign){Paint.Align.LEFT->x;Paint.Align.RIGHT->x-paint.measureText(s);else->x-paint.measureText(s)/2}
+            paint.textAlign=Paint.Align.LEFT
+            c.drawText(s,0,soft,left,baseline,paint)
+            paint.color=TwoTone.soften(paint.color,l)
+            c.drawText(s,soft,s.length,left+paint.measureText(s,0,soft),baseline,paint)
+        }
+        if(l.option=="Next alarm" && l.glyph=="Alarm" && l.align=="Right"){
+            val side=paint.textSize*1.15f
+            val right=x-paint.measureText(text)-paint.textSize*.45f
+            if(right-side>=r.left)FlatArt.glyph(c,RectF(right-side,r.centerY()-side/2,right,r.centerY()+side/2),"Alarm",tint(l))
+        }
     }
     private fun sampleAgenda(ctx:Context,gap:String)=listOf("09:30" to "Team sync","11:00" to "Review","14:00" to "Studio")
         .map{(time,title)->HourStyle.show(time,HourStyle.is24(ctx))+gap+title}
@@ -370,6 +383,8 @@ object CanvasArt {
                 }
                 "Calendar"->if(l.option=="Dates")NocturneArt.month(c,r,tint(l),face(ctx,l),start=CalendarOptions.start(ctx))
                 else if(l.option=="Week strip" || l.option=="Week dates")NocturneArt.week(c,r,tint(l),face(ctx,l),l.option=="Week strip",start=CalendarOptions.start(ctx))
+                else if(l.option==NocturneArt.DATES)NocturneArt.week(c,r,tint(l),face(ctx,l),false,start=CalendarOptions.start(ctx),letters=false)
+                else if(l.option==NocturneArt.EVEN)NocturneArt.week(c,r,tint(l),face(ctx,l),false,start=CalendarOptions.start(ctx),even=true)
                 else if(l.option=="Week agenda")EditionArt.week(ctx,c,r,tint(l),sample,WidgetFonts.detail(ctx,l))
                 else if(l.option==SignatureArt.DAYS)SignatureArt.days(c,r,tint(l),face(ctx,l),CalendarOptions.start(ctx))
                 else if(l.option=="Paper" || l.option=="Sunday grid")SignatureArt.paper(c,r,tint(l),face(ctx,l),CalendarOptions.start(ctx),if(p.glassStyle==FlatArt.surface)face(ctx,l.copy(weight=700)) else null) else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l),CalendarOptions.start(ctx))
@@ -541,6 +556,7 @@ object CanvasArt {
                 "Clock"->if(!nativeClock)text(ctx,c,r,l,scale,when(l.option){
                     "Matrix","Segments"->java.text.SimpleDateFormat(if(HourStyle.is24(ctx))"HH:mm" else "h:mm",java.util.Locale.getDefault()).format(now)
                     "Hours"->java.text.SimpleDateFormat(if(HourStyle.is24(ctx))"HH" else "h",java.util.Locale.getDefault()).format(now)
+                    TwoTone.CLOCK->java.text.SimpleDateFormat(TwoTone.pattern(HourStyle.is24(ctx)),java.util.Locale.getDefault()).format(now)
                     "Minutes"->java.text.SimpleDateFormat("mm",java.util.Locale.getDefault()).format(now)
                     else->android.text.format.DateFormat.format(if(android.text.format.DateFormat.is24HourFormat(ctx))"HH:mm" else "h:mm",now).toString()
                 })
@@ -642,6 +658,11 @@ object CanvasArt {
                 if(l.kind=="Clock" && l.option in listOf("Hours","Minutes","Matrix","Segments")){
                     child.setCharSequence(target,"setFormat12Hour",when(l.option){"Hours"->"h";"Minutes"->"mm";else->"h:mm"})
                     child.setCharSequence(target,"setFormat24Hour",when(l.option){"Hours"->"HH";"Minutes"->"mm";else->"HH:mm"})
+                }
+                if(l.kind=="Clock" && l.option==TwoTone.CLOCK){
+                    val ink=tint(l.copy(opacity=l.opacity*p.layout.alpha/100))
+                    child.setCharSequence(target,"setFormat12Hour",TwoTone.format(false,ink,l))
+                    child.setCharSequence(target,"setFormat24Hour",TwoTone.format(true,ink,l))
                 }
                 // Same units as the drawn text, so a larger system font does not make clocks outgrow the design.
                 val pixels=if(l.kind=="Date")minOf(l.size*density,r.height()*.76f,r.width()/(chars*.62f)) else clockSize(ctx,l,r,density)
