@@ -10,12 +10,14 @@ internal object SizeForms {
     val clocks=listOf("Week","Column","Split")
     val weathers=listOf("Now","Hours","Range")
     val batteries=listOf("Level","Ring","Cells")
-    val names=clocks+weathers+batteries
+    val players=listOf("Cover","Record","Wave")
+    val names=clocks+weathers+batteries+players
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
         in weathers->"Weather design" to weathers
         in batteries->"Battery design" to batteries
+        in players->"Player design" to players
         else->null
     }
     fun note(name:String)=when(name){
@@ -40,9 +42,9 @@ internal object SizeForms {
     }
 
     /** A place on the sheet in dp: left, vertical middle, width and type size. Pictures give a height instead. */
-    private class Spot(val x:Int,val middle:Int,val width:Int,val type:Int,val align:String,val height:Int,val option:String,val value:String)
-    private fun type(x:Int,middle:Int,width:Int,size:Int,align:String="Left",option:String="",value:String="",height:Int=0)=Spot(x,middle,width,size,align,height,option,value)
-    private fun picture(x:Int,y:Int,width:Int,height:Int,option:String="",value:String="")=Spot(x,y+height/2,width,0,"",height,option,value)
+    private class Spot(val x:Int,val middle:Float,val width:Int,val type:Int,val align:String,val height:Int,val option:String,val value:String)
+    private fun type(x:Int,middle:Int,width:Int,size:Int,align:String="Left",option:String="",value:String="",height:Int=0)=Spot(x,middle.toFloat(),width,size,align,height,option,value)
+    private fun picture(x:Int,y:Int,width:Int,height:Int,option:String="",value:String="")=Spot(x,y+height/2f,width,0,"",height,option,value)
 
     private val week=mapOf(
         Size.Short to mapOf("Clock" to type(16,35,104,38),"Date" to type(112,35,50,15,"Right","Short weekday"),
@@ -141,12 +143,52 @@ internal object SizeForms {
         Size.Large to mapOf("Battery" to type(15,72,226,96),STATUS to words(226,50,126,19,"Right"),WARMTH to words(226,76,126,16,"Right"),
             CHARGE to charge(20,148,330,266,BatteryParts.CELLS)))
 
-    private val factories=mutableMapOf<String,Map<String,CanvasLayer>>()
+    private const val PLAY="Play / pause"
+    private fun title(x:Int,middle:Int,width:Int,size:Int,align:String="Left")=type(x,middle,width,size,align)
+    private val folded=type(106,38,68,16,value=PlayerParts.WRAP,height=44)
+    private fun around(x:Int,y:Int,box:Int,option:String="")=picture(x-box/2,y-box/2,box,box,option)
+    private fun controls(x:Int,y:Int,gap:Int,box:Int)=mapOf("Previous" to around(x-gap,y,box),PLAY to around(x,y,box),"Next" to around(x+gap,y,box))
+    private val cover=mapOf(
+        Size.Short to mapOf("Album art" to picture(12,12,84,84,PlayerParts.ART),"Track title" to folded,PLAY to around(118,80,36),"Next" to around(154,80,36)),
+        Size.Square to mapOf("Album art" to picture(0,0,180,180,"Sleeve"),"Shape" to picture(0,70,180,110),
+            "Track title" to title(14,133,112,17),"Artist" to title(14,154,112,14),PLAY to around(150,146,44)),
+        Size.Row to controls(300,54,36,36)+mapOf("Album art" to picture(12,12,84,84,PlayerParts.ART),"Track title" to title(110,31,130,18),
+            "Artist" to title(110,53,130,14),"Progress" to picture(112,77,122,10)),
+        Size.Wide to controls(285,165,44,40)+mapOf("Album art" to picture(14,14,189,189,PlayerParts.ART),"Track title" to title(219,38,135,20),
+            "Artist" to title(219,63,135,15),"Progress" to picture(221,97,130,10),"Text" to title(219,118,64,12),"Text 2" to title(287,118,66,12,"Right")),
+        Size.Large to controls(185,404,76,44)+mapOf("Album art" to picture(14,14,342,270,PlayerParts.ART),"Track title" to title(18,316,334,24),
+            "Artist" to title(18,343,334,17),"Progress" to picture(20,366,330,10)))
+    private val record=mapOf(
+        Size.Short to mapOf("Album art" to picture(0,0,96,108,PlayerParts.EDGE),"Track title" to folded,PLAY to around(118,80,36),"Next" to around(154,80,36)),
+        Size.Square to mapOf("Album art" to picture(28,14,124,124,PlayerParts.DISC),"Track title" to title(16,156,112,15),PLAY to around(152,156,40)),
+        Size.Row to controls(306,54,34,34)+mapOf("Album art" to picture(0,0,130,108,PlayerParts.EDGE),"Track title" to title(144,31,108,18),
+            "Artist" to title(144,53,108,14),"Progress" to picture(146,77,100,10)),
+        Size.Wide to controls(292,160,40,40)+mapOf("Album art" to picture(0,0,218,217,PlayerParts.EDGE),"Track title" to title(232,42,122,19),
+            "Artist" to title(232,67,122,15),"Progress" to picture(234,99,116,10)),
+        Size.Large to controls(185,405,76,44)+mapOf("Album art" to picture(54,21,262,262,PlayerParts.DISC),"Track title" to title(20,318,330,24,"Center"),
+            "Artist" to title(20,345,330,17,"Center"),"Progress" to picture(60,368,250,10)))
+    private val wave=mapOf(
+        Size.Short to mapOf("Track title" to title(18,25,144,16),"Music bars" to picture(20,48,100,42),PLAY to around(148,70,40)),
+        Size.Square to controls(90,153,58,38)+mapOf("Track title" to title(18,28,144,18),"Artist" to title(18,51,144,14),"Music bars" to picture(20,74,140,52)),
+        Size.Row to mapOf("Track title" to title(18,32,108,18),"Artist" to title(18,54,108,14),"Text" to title(18,80,60,12),
+            "Music bars" to picture(134,28,134,52),PLAY to around(300,54,36),"Next" to around(336,54,36)),
+        Size.Wide to controls(185,186,52,40)+mapOf("Album art" to picture(20,18,52,52,PlayerParts.ART),"Track title" to title(84,33,266,19),
+            "Artist" to title(84,57,266,15),"Music bars" to picture(20,88,330,58),"Text" to title(18,186,60,13),"Text 2" to title(290,186,62,13,"Right")),
+        Size.Large to controls(185,370,86,44)+mapOf(PLAY to around(185,370,64,PlayerParts.BUTTON),"Album art" to picture(20,20,96,96,PlayerParts.ART),
+            "Track title" to title(132,53,218,24),"Artist" to title(132,83,218,17),"Music bars" to picture(20,150,330,140),
+            "Text" to title(18,314,80,14),"Text 2" to title(272,314,80,14,"Right")))
+
+    private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
-        "Level"->level;"Ring"->ring;"Cells"->cells;else->null}
+        "Level"->level;"Ring"->ring;"Cells"->cells
+        "Cover"->cover;"Record"->record;"Wave"->wave;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
-        keyed(when(name){in clocks->FirstPage.time();in weathers->FirstPage.weather();in batteries->FirstPage.battery();else->Preset()}.layers)
+        // Two gallery players share their designs, so either set of saved positions counts as untouched.
+        when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
+            in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            // Saving rounds very thin boxes up, which is not the same as moving them.
+            .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
 
     /** Names layers by kind and order, which survives edits to their content. */
@@ -159,17 +201,20 @@ internal object SizeForms {
         a.rotation==0 && a.displayOn==b.displayOn && a.wideBox?.let{v->b.wideBox?.let{near(v.x,it.x) && near(v.y,it.y) && near(v.width,it.width) && near(v.height,it.height)}}==true
 
     /** False once someone has moved, added or reordered layers. */
-    fun follows(p:Preset):Boolean {
-        if(sheet(p.kit.home.sizes)==null)return false
-        val base=factory(p.kit.home.sizes)
-        return keyed(p.layers).all{(key,l)->base[key]?.let{same(l,it)}==true && l.showWhen=="Always"}
+    fun follows(p:Preset)=base(p)!=null
+
+    /** The untouched layers this widget was made from, or null. */
+    private fun base(p:Preset):Map<String,CanvasLayer>? {
+        if(sheet(p.kit.home.sizes)==null)return null
+        val current=keyed(p.layers)
+        return factory(p.kit.home.sizes).firstOrNull{base->current.all{(key,l)->base[key]?.let{same(l,it)}==true && l.showWhen=="Always"}}
     }
 
     /** Null when the design has no composed layouts, or its saved positions should win. */
-    fun arrange(p:Preset,width:Int,height:Int):Preset? {
-        if(width<=0 || height<=0 || !follows(p))return null
+    fun arrange(p:Preset,width:Int,height:Int,expanded:Boolean=false):Preset? {
+        if(width<=0 || height<=0)return null
+        val base=base(p)?:return null
         val sheet=sheet(p.kit.home.sizes)?:return null
-        val base=factory(p.kit.home.sizes)
         val current=keyed(p.layers)
         val size=size(width,height)
         val spots=sheet.getValue(size)
@@ -181,7 +226,11 @@ internal object SizeForms {
             val tall=if(s.height>0)s.height.toFloat() else s.type*1.36f
             l.copy(x=s.x.toFloat()/size.width,y=(s.middle-tall/2)/size.height,width=s.width.toFloat()/size.width,height=tall/size.height,
                 size=scaled,align=if(s.type==0 || l.align!=base.getValue(key).align)l.align else s.align,
-                option=if(s.option.isEmpty() || l.option!=base.getValue(key).option)l.option else s.option,value=if(s.value.isEmpty() || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both")
+                option=if(s.option.isEmpty() || l.option!=base.getValue(key).option)l.option else s.option,value=if(s.value.isEmpty() || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both").let{
+                    if(l.kind!="Album art")it
+                    else if(expanded && p.kit.flipCover && l.action=="Toggle details")it.copy(option="Track details")
+                    else it.copy(spin=false,mask=if(l.mask==base.getValue(key).mask)"Rounded" else l.mask)
+                }
         }
         return p.copy(layout=p.layout.copy(horizontal=0,vertical=0,edge=false),layers=layers)
     }

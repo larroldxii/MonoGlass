@@ -27,6 +27,28 @@ class StudioRegressionTest {
         assertTrue(StudioParts.forSize(moved,180,180).layers.none{it.displayOn==SizeForms.EXTRA})
     }
 
+    @Test fun playersHaveALayoutForEachSize(){
+        for(title in listOf("Now playing","Turntable")){
+            val p=Preset.parse(StudioLibrary.designs.first{it.title==title}.build().json())
+            assertTrue(p.kit.home.live)
+            // Either widget can take any of the designs and go back.
+            for(look in SizeForms.players)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+                val styled=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look)))
+                assertTrue(SizeForms.follows(styled))
+                val shown=StudioParts.forSize(styled,w,h).layers
+                assertEquals(1,shown.count{it.kind=="Play / pause" && it.action=="Play / pause"})
+                assertTrue(shown.any{it.kind=="Track title"})
+                assertEquals("$title $look",look!="Cover",shown.any(PlayerParts::moving))
+                assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                // No control covers another.
+                val keys=shown.filter{it.action in listOf("Previous","Play / pause","Next")}.sortedBy{it.x}
+                keys.zipWithNext().forEach{(a,b)->assertTrue("$look $w x$h",a.x+a.width<=b.x+.002f)}
+            }
+            val flipped=PlaybackStyle.flip(p,true)
+            assertEquals("Track details",StudioParts.forSize(flipped,180,180,true).layers.first{it.kind=="Album art"}.option)
+        }
+    }
+
     @Test fun batteryHasALayoutForEachSize(){
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="Battery"}.build().json())
         for(look in SizeForms.batteries)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
@@ -231,8 +253,9 @@ class StudioRegressionTest {
         val card=StudioLibrary.designs.first{it.title=="Now playing"}.build()
         val saved=card.copy(kit=card.kit.copy(home=HomeOptions()))
         assertEquals(StudioParts.forWidth(saved,350).layers.map{it.id},StudioParts.forSize(saved,350,80).layers.map{it.id})
-        val wide=StudioParts.swap(card).layers.first{it.kind=="Album art"}
-        assertEquals(wide.width,StudioParts.forSize(card,350,180).layers.first{it.kind=="Album art"}.width,.001f)
+        val plain=card.copy(kit=card.kit.copy(home=card.kit.home.copy(sizes="")))
+        val wide=StudioParts.swap(plain).layers.first{it.kind=="Album art"}
+        assertEquals(wide.width,StudioParts.forSize(plain,350,180).layers.first{it.kind=="Album art"}.width,.001f)
         assertFalse(Strip.fits(350,160))
         assertFalse(Strip.fits(80,80))
         assertTrue(Strip.fits(350,80))

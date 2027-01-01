@@ -83,7 +83,7 @@ import androidx.compose.ui.window.DialogProperties
     val placed=LocalHomeSize.current
     val shownSize=if(source.wideAt==0 || wide==HomeSize.wide(source,sizeName,placed))sizeName else if(wide)"Wide" else "Small"
     val (frameWidth,frameHeight)=HomeSize.box(source,shownSize,placed)
-    val visible=SizeForms.arrange(effective,frameWidth,frameHeight)?:StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
+    val visible=SizeForms.arrange(effective,frameWidth,frameHeight,expanded)?:StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
     var panels by remember(source.id){mutableStateOf(emptyMap<String,Int>())}
     val interactive=HomePanels.project(visible,panels)
     val p=if(transparent)QuickStyles.apply(interactive,"Transparent").copy(borderWidth=0) else interactive

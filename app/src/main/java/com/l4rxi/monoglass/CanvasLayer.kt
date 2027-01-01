@@ -202,7 +202,7 @@ object CanvasArt {
         c.save();c.clipPath(path);if(angle!=0f)c.rotate(angle,r.centerX(),r.centerY());c.drawBitmap(b,null,RectF(x-dw/2,y-dh/2,x+dw/2,y+dh/2),p);c.restore()
         if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
     }
-    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,playback:PlaybackFrame?=null,sky:String?=null,overflow:((String)->Unit)?=null):Bitmap {
+    fun render(ctx:Context,p:Preset,w:Int,h:Int,scale:Float,nativeClock:Boolean=false, animationMs:Long=0,spectrum:FloatArray?=null,sample:Boolean=false,playback:PlaybackFrame?=null,sky:String?=null,moving:Boolean=false,overflow:((String)->Unit)?=null):Bitmap {
         val p=if(nativeClock)p else BlackStyle.display(Expressions.resolve(ctx,if(sample)GallerySamples.project(p,HourStyle.is24(ctx)) else p,playback),ctx)
         val bitmap=WidgetImages.background(w,h,scale,p).copy(Bitmap.Config.ARGB_8888,true)
         val c=Canvas(bitmap)
@@ -254,7 +254,8 @@ object CanvasArt {
             if(l.kind=="Shape"&&l.glow>0)c.drawPath(Contour.path(l,r,scale),Paint(paint).apply{maskFilter=BlurMaskFilter((l.glow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.OUTER)})
             c.clipRect(r)
             when(l.kind) {
-                "Shape"->if(l.option=="Zone label")EditionArt.zoneLabel(c,r,l,p,tint(l.copy(color=p.color)),now.toInstant(),WidgetFonts.detail(ctx,l))
+                "Shape"->if(l.option==PlayerParts.SCRIM)PlayerParts.scrim(c,r,p.radius*scale,l.opacity)
+                else if(l.option=="Zone label")EditionArt.zoneLabel(c,r,l,p,tint(l.copy(color=p.color)),now.toInstant(),WidgetFonts.detail(ctx,l))
                 else if(l.option=="Moonrise"){if(backdrop)SignatureArt.scene(c,r,p,scale,l.opacity)}
                 else if(l.option=="Steel bezel" || l.option=="Black bezel")BlackDetails.bezel(c,r,l) else {val path=Contour.path(l,r,scale)
                     if(l.fillEnd.isNotEmpty()){
@@ -273,7 +274,10 @@ object CanvasArt {
                     else if(b!=null)image(c,if(l.option=="Floating")LumenArt.mount(c,r,l,scale) else r,l,scale,PhotoSoftener.apply(b,l.blur),fit=p.layout.fit)else text(ctx,c,r,l,scale,"Choose photo")}
                 "Album art"->{
                     val angle=if(l.spin&&!nativeClock && playing)(animationMs%12000)*.03f else 0f
-                    if(l.option=="Bleed"){
+                    if(l.option in PlayerParts.records)PlayerParts.record(c,r,l.option,p.radius*scale,l.opacity,art,
+                        if(playing && !nativeClock && animationMs>0)(animationMs%PlayerParts.period)*360f/PlayerParts.period else 0f)
+                    else if(l.option==PlayerParts.ART && art==null)PlayerParts.empty(c,r,l.radius*scale,tint(l))
+                    else if(l.option=="Bleed"){
                         if(art!=null)NocturneArt.bleed(c,r,RectF(1f,1f,w-1f,h-1f),p.radius*scale,scale,p,PhotoSoftener.apply(art,l.blur),l.opacity)
                     }else if(l.option=="Track details"){
                         val width=r.width()
@@ -347,7 +351,11 @@ object CanvasArt {
                     if(b!=null){val side=min(iconRect.width(),iconRect.height());image(c,RectF(iconRect.centerX()-side/2,iconRect.centerY()-side/2,iconRect.centerX()+side/2,iconRect.centerY()+side/2),l,scale,b,l.iconTint||l.glyph.isNotBlank())}else text(ctx,c,r,l,scale,if(l.kind=="Icon")"Icon" else "App")
                 }
                 "GIF"->{val frame=AnimatedAssets.frame(ctx,l.gifFile,if(nativeClock)0 else animationMs);if(frame!=null)image(c,r,l,scale,frame)else text(ctx,c,r,l,scale,"Choose GIF")}
-                "Music bars"->if(l.option=="Ribbon" || l.option=="Mirror"){
+                "Music bars"->if(l.option==PlayerParts.WAVE){
+                    // The home screen loop draws the bars itself while they move.
+                    if(!moving)PlayerParts.wave(c,r,tint(l),scale,if(sample)"Still Water" else PlayerParts.song(meta),if(!sample && meta==null)0f else musicFraction,
+                        if(playing && !nativeClock && animationMs>0)(animationMs%PlayerParts.period).toFloat()/PlayerParts.period else null,spectrum)
+                }else if(l.option=="Ribbon" || l.option=="Mirror"){
                     val phase=if(playing&&!nativeClock)(animationMs%1508000L)/240f else 0f
                     if(l.value=="Position" && musicFraction!=null){
                         val dim=Paint(paint).apply{alpha=paint.alpha/3}
@@ -604,11 +612,15 @@ object CanvasArt {
                         c.drawRoundRect(track,radius,radius,paint)
                     }
                 }
-                "Track title"->text(ctx,c,r,l,scale,if(sample)"Still Water" else meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?:"Nothing playing")
+                "Track title"->{
+                    val title=if(sample)"Still Water" else meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?:meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?:"Nothing playing"
+                    text(ctx,c,r,l,scale,if(l.value==PlayerParts.WRAP)PlayerParts.wrap(title,face(ctx,l),l.size*scale,r.width()-4*scale) else title)
+                }
                 "Artist"->text(ctx,c,r,l,scale,if(sample)"North Shore" else meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?:meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)?:if(l.option=="Record")"—" else "Artist")
                 "Previous","Play / pause","Next"->{
                     val l=if(PlaybackStyle.supports(l.kind,state?.actions?:0L))l else l.copy(opacity=l.opacity*38/100)
                     if(l.kind=="Play / pause" && l.value=="Lumen")LumenArt.play(c,r,tint(l),playing)
+                    else if(l.kind=="Play / pause" && l.option==PlayerParts.BUTTON)PlayerParts.button(c,r,tint(l),playing)
                     else if(l.option=="Transport")BlackDetails.transport(c,r,l,playing,tint(l))
                     else if(l.option=="Plain"){
                         val side=min(min(r.width(),r.height())*.8f,(if(l.kind=="Play / pause")30 else 22)*scale)/2
@@ -634,13 +646,16 @@ object CanvasArt {
     fun views(ctx:Context,id:Int,p:Preset,wdp:Int,hdp:Int,previewOnly:Boolean=false):RemoteViews {
         val p=BlackStyle.display(Expressions.resolve(ctx,p),ctx)
         val density=ctx.resources.displayMetrics.density;val scale=min(density,480f/max(wdp,hdp));val w=(wdp*scale).roundToInt().coerceAtLeast(1);val h=(hdp*scale).roundToInt().coerceAtLeast(1)
-        val frames=runCatching{LiveMotion.loop(ctx,p,w,h,scale)}
+        val music=runCatching{PlayerParts.loop(ctx,p,wdp*density,hdp*density,density)}
+            .onFailure{StudioDiagnostics.record(ctx,"Music motion unavailable",it)}.getOrNull()
+        val frames=if(music!=null)emptyList() else runCatching{LiveMotion.loop(ctx,p,w,h,scale)}
             .onFailure{StudioDiagnostics.record(ctx,"Motion unavailable",it)}.getOrDefault(emptyList())
-        val v=RemoteViews(ctx.packageName,if(frames.isEmpty())R.layout.custom_widget else R.layout.live_widget)
+        val v=RemoteViews(ctx.packageName,if(music!=null)R.layout.music_widget else if(frames.isEmpty())R.layout.custom_widget else R.layout.live_widget)
         // A still picture can be sharper than an animation, which sends many frames at once.
-        val sharp=if(frames.isEmpty())min(density,800f/max(wdp,hdp)) else scale
-        v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,(wdp*sharp).roundToInt().coerceAtLeast(1),(hdp*sharp).roundToInt().coerceAtLeast(1),sharp,true))
+        val sharp=if(music!=null)min(density,640f/max(wdp,hdp)) else if(frames.isEmpty())min(density,800f/max(wdp,hdp)) else scale
+        v.setImageViewBitmap(R.id.custom_bitmap,render(ctx,p,(wdp*sharp).roundToInt().coerceAtLeast(1),(hdp*sharp).roundToInt().coerceAtLeast(1),sharp,true,moving=music!=null))
         v.setContentDescription(R.id.custom_bitmap,runCatching{WidgetSpeech.describe(ctx,p)}.getOrDefault("MonoGlass widget"))
+        if(music!=null)PlayerParts.show(ctx,v,music,wdp*density,hdp*density)
         if(frames.isNotEmpty()){
             v.removeAllViews(R.id.live_loop)
             frames.forEach{v.addView(R.id.live_loop,it)}

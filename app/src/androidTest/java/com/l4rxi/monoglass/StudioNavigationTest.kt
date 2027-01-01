@@ -31,6 +31,32 @@ class StudioNavigationTest {
         }
     }
 
+    @Test fun musicLoopsShowInPlace(){
+        val c=compose.activity
+        val base=StudioLibrary.designs.first{it.title=="Now playing"}.build()
+        for(look in listOf("Record","Wave")){
+            val p=StudioParts.forSize(base.copy(kit=base.kit.copy(home=base.kit.home.copy(sizes=look))),370,217)
+            val loop=PlayerParts.frames(p,p.layers.first(PlayerParts::moving),740f,434f,2f,GallerySamples.art(0),"Song",1f,0L)
+            check(loop.frames.size==24 && loop.frames.all{it.allocationByteCount<=65536})
+            compose.runOnUiThread{
+                val remote=android.widget.RemoteViews(c.packageName,R.layout.music_widget)
+                PlayerParts.show(c,remote,loop,740f,434f)
+                val view=remote.apply(c,android.widget.FrameLayout(c))
+                view.measure(android.view.View.MeasureSpec.makeMeasureSpec(740,android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(434,android.view.View.MeasureSpec.EXACTLY))
+                view.layout(0,0,740,434)
+                check(view.findViewById<android.widget.ViewFlipper>(R.id.live_loop).childCount==24)
+                val shot=android.graphics.Bitmap.createBitmap(740,434,android.graphics.Bitmap.Config.ARGB_8888)
+                view.draw(android.graphics.Canvas(shot))
+                fun lit(x:Int,y:Int)=android.graphics.Color.alpha(shot.getPixel(x,y))>0 && android.graphics.Color.red(shot.getPixel(x,y))>40
+                val b=loop.box
+                // Something bright inside the moving part, and nothing outside it.
+                check((b.left.toInt() until b.right.toInt()).any{lit(it,(b.top+b.height()*.25f).toInt()) || lit(it,b.centerY().toInt())}){look}
+                check((0 until 740).none{lit(it,3)}){look}
+            }
+        }
+    }
+
     @Test fun liveHostCyclesAndPauses(){
         assumeTrue(InstrumentationRegistry.getArguments().getString("hostManager")=="true")
         val c=compose.activity

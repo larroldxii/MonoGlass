@@ -238,7 +238,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 }
                 val picks=AppPicks.grouped(p)
                 if(picks)AppPicker(p){changed(it)}
-                p.layers.filter{QuickStyles.needsSetup(it)&&it.kind!="Weather"&&!(picks && it.kind=="App shortcut")}.forEach{l->
+                p.layers.filter{QuickStyles.needsSetup(it)&&it.kind!="Weather"&&!(picks && it.kind=="App shortcut")&&!(it.displayOn==SizeForms.EXTRA && "{" in it.value)}.forEach{l->
                     Text(l.label,fontWeight=FontWeight.Medium)
                     when(l.kind){
                         "Text"->OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())

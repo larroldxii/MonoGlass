@@ -22,7 +22,7 @@ internal object FirstPage {
     /** Parts that only the larger [SizeForms] layouts show. */
     private fun Nocturne.Sheet.extra(kind:String,edit:(CanvasLayer)->CanvasLayer)=
         put(kind,b(12,69,82,11),b(7,76,50,13),16){edit(it.copy(displayOn=SizeForms.EXTRA))}
-    private fun Preset.sized(name:String)=copy(kit=kit.copy(home=kit.home.copy(sizes=name)))
+    private fun Preset.sized(name:String,live:Boolean=false)=copy(kit=kit.copy(home=kit.home.copy(sizes=name,live=live)))
 
     fun time()=sheet("Time / mono"){
         icon("Clock")
@@ -55,25 +55,38 @@ internal object FirstPage {
         put("System info",b(12,78,82,11),b(48,59,46,14),15,"Charging status",opacity=66)
     }
 
+    /** Parts of the music designs that the saved layouts leave out. */
+    private fun Nocturne.Sheet.scrim()=extra("Shape"){it.copy(option=PlayerParts.SCRIM,label="Cover shade")}
+    private fun Nocturne.Sheet.song(){
+        extra("Music bars"){it.copy(option=PlayerParts.WAVE,label="Song wave")}
+        extra("Text"){it.copy(value="{elapsed}",label="Time played",opacity=66)}
+        extra("Text"){it.copy(value="{remaining}",label="Time left",opacity=66)}
+    }
+
     /** Artwork inset in the card with a caption bar underneath. */
     fun playing()=sheet("Now playing"){
         put("Album art",b(2,2,96,56),b(2,4,43,92)){it.copy(radius=8)}
+        scrim()
         put("Track title",b(8,61,84,11),b(50,14,45,17),17,weight=600)
         put("Artist",b(8,71,84,9),b(50,31,45,13),14,"Record",opacity=66)
         put("Progress",b(8,57,84,2),b(50,49,44,5)){it.copy(stroke=3,displayOn="Unfolded")}
         transport.forEachIndexed{i,kind->
             put(kind,b(8+i*29,81,26,17),b(48+i*16,60,15,30),option="Plain",align="Center")
         }
-    }
+        song()
+    }.sized("Cover",live=true)
 
     fun turntable()=sheet("Turntable"){
         put("Album art",b(17,5,66,66),b(5,8,38,84),option="Groove",align="Center"){it.copy(mask="Circle",spin=true)}
+        scrim()
         put("Track title",b(8,75,60,12),b(50,26,45,17),17,weight=600)
         put("Artist",b(8,86,60,9),b(50,43,45,13),14,"Record",opacity=66)
         put("Previous",b(12,40,10,10),b(48,62,15,28),option="Plain",align="Center"){it.copy(displayOn="Unfolded")}
         put("Play / pause",b(74,76,20,19),b(64,62,15,28),option="Plain",align="Center")
         put("Next",b(12,40,10,10),b(80,62,15,28),option="Plain",align="Center"){it.copy(displayOn="Unfolded")}
-    }
+        extra("Progress"){it.copy(stroke=3)}
+        song()
+    }.sized("Record",live=true)
 
     fun system()=sheet("System monitor"){
         listOf(Triple("Battery","Battery","battery"),Triple("Memory","Memory","ram"),Triple("Folder","Storage","storage"))
