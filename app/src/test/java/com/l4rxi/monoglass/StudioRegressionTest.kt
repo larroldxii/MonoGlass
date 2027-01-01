@@ -5,6 +5,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun clockHasALayoutForEachSize(){
+        val sizes=mapOf((180 to 108) to SizeForms.Size.Short,(230 to 139) to SizeForms.Size.Short,(180 to 50) to SizeForms.Size.Short,
+            (180 to 180) to SizeForms.Size.Square,(230 to 230) to SizeForms.Size.Square,(370 to 108) to SizeForms.Size.Row,
+            (460 to 139) to SizeForms.Size.Row,(370 to 217) to SizeForms.Size.Wide,(460 to 278) to SizeForms.Size.Wide,
+            (370 to 434) to SizeForms.Size.Large,(460 to 556) to SizeForms.Size.Large)
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Time / mono"}.build().json())
+        for((box,size) in sizes){
+            assertEquals(size,SizeForms.size(box.first,box.second))
+            val shown=StudioParts.forSize(p,box.first,box.second).layers
+            assertEquals(size==SizeForms.Size.Large,shown.any{it.kind=="Calendar"})
+            assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+        }
+        // Edits to content carry over. A moved layer brings back the saved positions.
+        val red=p.copy(layers=p.layers.map{if(it.kind=="Clock")it.copy(color="#FF0000") else it})
+        assertEquals("#FF0000",StudioParts.forSize(red,370,434).layers.first{it.kind=="Clock"}.color)
+        val moved=p.copy(layers=p.layers.map{if(it.kind=="Clock")it.copy(x=it.x+.05f) else it})
+        assertNull(SizeForms.arrange(moved,370,434))
+        assertTrue(StudioParts.forSize(moved,180,180).layers.none{it.displayOn==SizeForms.EXTRA})
+    }
+
     @Test fun discoveryAndPreviewEdits(){
         assertEquals("2x2 clock",GalleryIndex.normalize("2 × 2 CLOCK"))
         val index=GalleryIndex.Cache().entries(StudioAppearance(null))

@@ -14,10 +14,12 @@ import org.json.JSONArray
 data class HomeOptions(
     val agenda:Boolean=false,val forecast:Boolean=false,val record:Boolean=false,
     val wideStyle:String="",val landscape:Boolean=false,val threshold:Int=20,val hours:List<Int> = listOf(6,9,17,22),
-    val live:Boolean=false,val stats:Boolean=false,val strip:Boolean=false,val taps:Boolean=true
+    val live:Boolean=false,val stats:Boolean=false,val strip:Boolean=false,val taps:Boolean=true,
+    /** The [SizeForms] sheet this widget follows, if any. */
+    val sizes:String=""
 ){
     fun json()=JSONObject().put("agenda",agenda).put("forecast",forecast).put("record",record)
-        .put("wideStyle",wideStyle).put("landscape",landscape).put("threshold",threshold).put("hours",JSONArray(hours)).put("live",live).put("stats",stats).put("strip",strip).put("taps",taps)
+        .put("wideStyle",wideStyle).put("landscape",landscape).put("threshold",threshold).put("hours",JSONArray(hours)).put("live",live).put("stats",stats).put("strip",strip).put("taps",taps).put("sizes",sizes)
     companion object{
         fun parse(o:JSONObject?):HomeOptions{
             if(o==null)return HomeOptions()
@@ -27,7 +29,7 @@ data class HomeOptions(
                 o.optString("wideStyle").takeIf{it in QuickStyles.presets}.orEmpty(),
                 o.optBoolean("landscape"),o.optInt("threshold",20).coerceIn(5,50),
                 starts.takeIf{it.all{h->h in 0..23} && it.zipWithNext().all{(a,b)->a<b}}?:HomeOptions().hours,
-                o.optBoolean("live"),o.optBoolean("stats"),o.optBoolean("strip"),o.optBoolean("taps",true))
+                o.optBoolean("live"),o.optBoolean("stats"),o.optBoolean("strip"),o.optBoolean("taps",true),o.optString("sizes").takeIf{it in SizeForms.names}.orEmpty())
         }
     }
 }

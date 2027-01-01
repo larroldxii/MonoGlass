@@ -19,12 +19,20 @@ internal object FirstPage {
     private fun Nocturne.Sheet.detail(kind:String,option:String="",value:String="",wide:Int=50)=
         put(kind,b(12,69,82,11),b(7,76,wide,13),15,option,value,opacity=66)
 
+    /** Parts that only the larger [SizeForms] layouts show. */
+    private fun Nocturne.Sheet.extra(kind:String,edit:(CanvasLayer)->CanvasLayer)=
+        put(kind,b(12,69,82,11),b(7,76,50,13),16){edit(it.copy(displayOn=SizeForms.EXTRA))}
+    private fun Preset.sized(name:String)=copy(kit=kit.copy(home=kit.home.copy(sizes=name)))
+
     fun time()=sheet("Time / mono"){
         icon("Clock")
         put("Clock",b(12,28,86,26),b(7,30,66,32),46,weight=700)
         name("Date","Weekday")
         detail("Date","Month day")
-    }
+        extra("Icon"){it.copy(glyph="Alarm",iconTint=true)}
+        extra("System info"){it.copy(option="Next alarm",label="Next alarm",opacity=66)}
+        extra("Calendar"){it.copy(option=SignatureArt.DAYS)}
+    }.sized(SizeForms.CLOCK)
 
     fun battery()=sheet("Battery"){
         icon("Battery")

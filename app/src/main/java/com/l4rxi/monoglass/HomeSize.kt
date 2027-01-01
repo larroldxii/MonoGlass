@@ -85,6 +85,8 @@ internal object HomeSize {
             // A stack keeps 36 dp for its page buttons.
             PLACED->placed?.let{card(it.width,if(p.kit.pages.isEmpty())it.height else (it.height-36).coerceAtLeast(24),it.span)}?:small()
             "Small"->small()
+            "Short"->cells(2,1)
+            "Row"->cells(4,1)
             "Wide"->cells(4,2).let{maxOf(it.first,p.wideAt) to it.second}
             // The cover layout stays visible here even when four cells reach the unfolded width.
             "Large"->cells(4,4).let{(if(p.wideAt>0)minOf(it.first,p.wideAt-1) else it.first) to it.second}
@@ -99,7 +101,7 @@ internal object HomeSize {
     fun wide(p:Preset,size:String,placed:HomeSpace?=null)=
         p.wideAt>0 && box(p,size,placed).first>=p.wideAt
 
-    fun label(size:String)=when(size){"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";"Large"->"4×4";PLACED->"On home screen";else->size}
+    fun label(size:String)=when(size){"Short"->"2×1";"Row"->"4×1";"Small"->"2×2";"Medium"->"3×2";"Wide"->"4×2";"Large"->"4×4";PLACED->"On home screen";else->size}
 }
 
 /** Dates in the app's own font are part of the drawn picture, so they need a redraw after midnight. */

@@ -57,7 +57,7 @@ data class WidgetDraft(
             val draft = WidgetDraft(Preset.parse(json.getJSONObject("preset")))
             return draft.copy(
                 previewSize = json.optString("previewSize").takeIf {
-                    it in listOf("Small", "Medium", "Wide", "Large", "Custom")
+                    it in listOf("Short", "Row", "Small", "Medium", "Wide", "Large", "Custom")
                 } ?: draft.previewSize,
                 advanced = json.optBoolean("advanced", draft.advanced),
                 updatedAt = json.optLong("updatedAt")

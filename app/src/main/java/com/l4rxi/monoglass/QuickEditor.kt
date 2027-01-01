@@ -126,7 +126,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(if(l.kind=="Photo collage")6 else 20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
     var inspect by rememberSaveable(p.id){mutableStateOf(false)}
     val placed=LocalHomeSize.current
-    val sizes=listOfNotNull(HomeSize.PLACED.takeIf{placed!=null})+listOf("Small","Medium","Wide","Large")
+    val sizes=listOfNotNull(HomeSize.PLACED.takeIf{placed!=null})+listOf("Short","Small","Row","Medium","Wide","Large")
     if(inspect)InteractivePreview(p,previewSize,HomeSize.wide(p,previewSize,placed),tick){inspect=false}
     val spectrum=remember(p.id){Spectrum()}
     val image=liveCanvasImage(p,previewSize,tick,spectrum)
