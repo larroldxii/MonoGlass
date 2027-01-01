@@ -33,7 +33,7 @@ internal object TapTargets {
         "Screen time"->USAGE
         "Network"->NETWORK
         "Ring"->if(l.meter.isNotBlank())null else when(l.option){"Battery"->BATTERY;"Music"->MUSIC;"Storage used"->STORAGE;else->null}
-        "System info"->when(l.option){
+        "System info"->if(l.value in BatteryParts.extras)BATTERY else when(l.option){
             "Battery","Battery temperature","Charging status"->BATTERY
             "Storage used"->STORAGE
             "Next alarm"->ALARMS

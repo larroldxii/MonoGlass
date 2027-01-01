@@ -9,11 +9,13 @@ internal object SizeForms {
     /** Looks for the clock. Week covers every size, and the others use it where they have no layout of their own. */
     val clocks=listOf("Week","Column","Split")
     val weathers=listOf("Now","Hours","Range")
-    val names=clocks+weathers
+    val batteries=listOf("Level","Ring","Cells")
+    val names=clocks+weathers+batteries
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
         in weathers->"Weather design" to weathers
+        in batteries->"Battery design" to batteries
         else->null
     }
     fun note(name:String)=when(name){
@@ -102,11 +104,49 @@ internal object SizeForms {
             CHART to hourly(142,18,220,180,WeatherCharts.BARS)),
         Size.Large to heading+mapOf(CHART to picture(20,136,330,276)))
 
+    // Battery layers in order: percent, charge picture; status, temperature, other readings.
+    private const val CHARGE="Battery 2"
+    private const val STATUS="System info"
+    private const val WARMTH="System info 2"
+    private const val MORE="System info 3"
+    private fun words(x:Int,middle:Int,width:Int,size:Int,align:String="Left")=type(x,middle,width,size,align,value=BatteryParts.PLAIN)
+    private fun charge(x:Int,y:Int,width:Int,height:Int,kind:String)=picture(x,y,width,height,value=kind)
+
+    private val level=mapOf(
+        Size.Short to mapOf("Battery" to type(17,42,106,44),"Icon" to picture(136,29,24,24),CHARGE to charge(20,78,140,6,BatteryParts.LINE)),
+        Size.Square to mapOf("Icon" to picture(18,18,28,28),"Battery" to type(17,86,146,56),STATUS to words(18,130,144,18),
+            CHARGE to charge(20,151,140,6,BatteryParts.LINE)),
+        Size.Row to mapOf("Battery" to type(17,53,180,64),STATUS to words(206,39,146,18,"Right"),WARMTH to words(206,63,146,15,"Right"),
+            CHARGE to charge(210,82,140,6,BatteryParts.LINE)),
+        Size.Wide to mapOf("Icon" to picture(18,20,30,30),"Battery" to type(16,106,226,88),STATUS to stat(232,62,120,"Right"),WARMTH to stat(232,112,120,"Right"),
+            CHARGE to charge(20,178,330,8,BatteryParts.LINE)),
+        Size.Large to mapOf("Icon" to picture(18,22,32,32),"Battery" to type(15,122,330,112),STATUS to words(18,200,330,22),
+            CHARGE to charge(20,226,330,10,BatteryParts.LINE),MORE to charge(20,250,330,168,BatteryParts.LIST)))
+    private val ring=mapOf(
+        Size.Short to mapOf(CHARGE to charge(18,18,72,72,BatteryParts.RING),"Icon" to picture(41,41,26,26),"Battery" to type(102,41,70,30),
+            STATUS to words(102,71,70,13)),
+        Size.Square to mapOf(CHARGE to charge(20,20,140,140,BatteryParts.RING),"Battery" to type(40,90,100,36,"Center"),"Icon" to picture(79,118,22,22)),
+        Size.Row to mapOf(CHARGE to charge(18,16,76,76,BatteryParts.RING),"Battery" to type(28,54,56,20,"Center"),
+            "Text" to type(106,44,84,18),STATUS to words(106,66,84,15),MORE to charge(206,16,148,76,BatteryParts.SECOND)),
+        Size.Wide to mapOf(CHARGE to charge(26,26,164,164,BatteryParts.RING),"Battery" to type(48,108,120,44,"Center"),"Icon" to picture(96,142,24,24),
+            STATUS to words(212,54,142,21),WARMTH to stat(212,82,140,"Left"),MORE to charge(214,138,138,42,BatteryParts.FACT)),
+        Size.Large to mapOf(CHARGE to charge(67,34,236,236,BatteryParts.RING),"Battery" to type(95,150,180,66,"Center"),STATUS to words(105,203,160,17,"Center"),
+            MORE to charge(20,296,330,104,BatteryParts.TRIO)))
+    private val cells=mapOf(
+        Size.Short to mapOf("Battery" to type(17,34,106,36),"Icon" to picture(134,20,28,28),CHARGE to charge(18,66,144,24,BatteryParts.CELLS)),
+        Size.Square to mapOf("Battery" to type(17,44,146,48),STATUS to words(18,84,144,16),CHARGE to charge(18,110,144,50,BatteryParts.CELLS)),
+        Size.Row to mapOf("Battery" to type(17,45,114,46),STATUS to words(18,82,112,15),CHARGE to charge(138,26,214,56,BatteryParts.CELLS)),
+        Size.Wide to mapOf("Battery" to type(16,58,200,72),STATUS to words(212,42,140,19,"Right"),WARMTH to words(212,68,140,16,"Right"),
+            CHARGE to charge(18,116,334,80,BatteryParts.CELLS)),
+        Size.Large to mapOf("Battery" to type(15,72,226,96),STATUS to words(226,50,126,19,"Right"),WARMTH to words(226,76,126,16,"Right"),
+            CHARGE to charge(20,148,330,266,BatteryParts.CELLS)))
+
     private val factories=mutableMapOf<String,Map<String,CanvasLayer>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
-        "Now"->now;"Hours"->hours;"Range"->range;else->null}
+        "Now"->now;"Hours"->hours;"Range"->range
+        "Level"->level;"Ring"->ring;"Cells"->cells;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
-        keyed(when(name){in clocks->FirstPage.time();in weathers->FirstPage.weather();else->Preset()}.layers)
+        keyed(when(name){in clocks->FirstPage.time();in weathers->FirstPage.weather();in batteries->FirstPage.battery();else->Preset()}.layers)
     }
 
     /** Names layers by kind and order, which survives edits to their content. */

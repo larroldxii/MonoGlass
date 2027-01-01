@@ -94,7 +94,7 @@ internal object GallerySamples {
                 "Text"->l.copy(value=reading(l.value).replace("{remaining}","−2:18").replace("{elapsed}","1:42"))
                 "App shortcut"->if(AppPicks.drawn(l) && l.app.isNotBlank())l else l.copy(glyph=icons[shortcut++%icons.size],iconTint=true)
                 "System info"->when(l.option){
-                    "Bluetooth battery"->l.copy(kind="Text",value="82%")
+                    "Bluetooth battery"->if(l.value in BatteryParts.extras)l else l.copy(kind="Text",value="82%")
                     "Next alarm"->l.copy(kind="Text",value="Tue "+HourStyle.show("06:45",full))
                     else->l
                 }

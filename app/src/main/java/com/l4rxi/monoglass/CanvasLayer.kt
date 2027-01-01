@@ -341,7 +341,9 @@ object CanvasArt {
                 }else{
                     if(l.iconBackground)c.drawPath(GlassEffects.shape(r,l.mask,l.radius*scale),Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.argb(l.opacity*45/100,255,255,255)})
                     val iconRect=RectF(r).apply{if(l.iconBackground)inset(width()*.15f,height()*.15f)}
-                    val b=if(l.iconFile.isNotBlank())localImage(ctx,l.iconFile)else if(l.glyph.isNotBlank())StudioIcons.bitmap(l.glyph)else if(l.kind=="App shortcut")runCatching{GlassArt.icon(ctx.packageManager.getApplicationIcon(l.app),p.monochrome)}.getOrNull()else null
+                    val b=if(l.iconFile.isNotBlank())localImage(ctx,l.iconFile)else if(l.glyph.isNotBlank())StudioIcons.bitmap(
+                        // Small battery layouts have no room for a status line, so the icon says it.
+                        if(l.glyph=="Battery" && p.kit.home.sizes in SizeForms.batteries && !sample && BatteryParts.charging(ctx))"Bolt" else l.glyph)else if(l.kind=="App shortcut")runCatching{GlassArt.icon(ctx.packageManager.getApplicationIcon(l.app),p.monochrome)}.getOrNull()else null
                     if(b!=null){val side=min(iconRect.width(),iconRect.height());image(c,RectF(iconRect.centerX()-side/2,iconRect.centerY()-side/2,iconRect.centerX()+side/2,iconRect.centerY()+side/2),l,scale,b,l.iconTint||l.glyph.isNotBlank())}else text(ctx,c,r,l,scale,if(l.kind=="Icon")"Icon" else "App")
                 }
                 "GIF"->{val frame=AnimatedAssets.frame(ctx,l.gifFile,if(nativeClock)0 else animationMs);if(frame!=null)image(c,r,l,scale,frame)else text(ctx,c,r,l,scale,"Choose GIF")}
@@ -453,7 +455,15 @@ object CanvasArt {
                         if(!iconOnly)text(ctx,c,RectF(r.left,cut,r.right,r.bottom),l.copy(size=min(l.size,12)),scale,l.option)
                     }else text(ctx,c,r,l,scale,l.option)
                 }
-                "System info"->{
+                "System info"->if(l.value in BatteryParts.extras)BatteryParts.draw(ctx,c,r,l.value,tint(l),sample,l.align,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700),scale)
+                else if(l.value==BatteryParts.PLAIN || l.value==WeatherCharts.STAT){
+                    val reading=BatteryParts.plain(ctx,l.option,sample)?:(if(sample)GallerySamples.readings[l.option] else null)?:AdvancedElements.system(ctx,l.option)
+                    if(l.value==BatteryParts.PLAIN)text(ctx,c,r,l,scale,reading) else {
+                        val split=r.top+r.height()*.46f
+                        text(ctx,c,RectF(r.left,r.top,r.right,split),l.copy(opacity=66,weight=400),scale,BatteryParts.title(l.option))
+                        text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(opacity=100,weight=500,size=(l.size*1.2f).toInt()),scale,reading)
+                    }
+                }else {
                     val bounds=if(l.value=="Metric")WidgetDetails.metric(c,r,tint(l),when(l.option){
                         "Battery temperature"->"Battery temp"
                         else->l.option
@@ -578,7 +588,7 @@ object CanvasArt {
                     else->android.text.format.DateFormat.format(if(android.text.format.DateFormat.is24HourFormat(ctx))"HH:mm" else "h:mm",now).toString()
                 })
                 "Date"->if(!nativeClock || WidgetFonts.drawnDate(l))text(ctx,c,r,l,scale,java.text.SimpleDateFormat(WidgetDetails.datePattern(l.option),java.util.Locale.getDefault()).format(now))
-                "Battery"->{
+                "Battery"->if(l.value in BatteryParts.charts)BatteryParts.draw(ctx,c,r,l.value,tint(l),sample,l.align,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700),scale) else {
                     val manager=ctx.getSystemService(BatteryManager::class.java)
                     val n=if(sample)82 else manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?:-1
                     val label=if(n in 0..100)"$n%" else "—"

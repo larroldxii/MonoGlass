@@ -38,7 +38,10 @@ internal object FirstPage {
         hero("Battery")
         name("System info","Charging status")
         detail("System info","Battery temperature")
-    }
+        extra("Text"){it.copy(value="Phone",label="Phone name",weight=500)}
+        extra("Battery"){it.copy(value=BatteryParts.LINE,label="Charge")}
+        extra("System info"){it.copy(option="Bluetooth battery",value=BatteryParts.LIST,label="More readings")}
+    }.sized(SizeForms.batteries.first())
 
     fun note()=sheet("Text"){
         put("Text",b(12,18,78,40),b(7,18,86,42),30,value="Your text",weight=700)

@@ -265,6 +265,10 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                         changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(latitude=lat,longitude=lon) else it}))
                     }
                 }
+                if(p.kit.home.sizes in SizeForms.batteries && SizeForms.follows(p)){
+                    Text("Headphones",fontWeight=FontWeight.Medium)
+                    AccessoryPicker()
+                }
                 LiveControls(p){changed(it)}
                 TapPanels(p){changed(it)}
                 if(p.kit.home.agenda && p.layers.none{it.kind=="Agenda"}){

@@ -27,6 +27,17 @@ class StudioRegressionTest {
         assertTrue(StudioParts.forSize(moved,180,180).layers.none{it.displayOn==SizeForms.EXTRA})
     }
 
+    @Test fun batteryHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Battery"}.build().json())
+        for(look in SizeForms.batteries)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            assertTrue(look,shown.any{it.kind=="Battery" && it.value.isEmpty()} && shown.any{it.value in BatteryParts.charts})
+            assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+        }
+        assertEquals("3h 5m",BatteryParts.uptime((3*60+5)*60000L))
+        assertEquals("2d 1h",BatteryParts.uptime(49*3600000L))
+    }
+
     @Test fun weatherHasALayoutForEachSize(){
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="Weather station"}.build().json())
         for(look in SizeForms.weathers)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
@@ -53,7 +64,7 @@ class StudioRegressionTest {
     @Test fun discoveryAndPreviewEdits(){
         assertEquals("2x2 clock",GalleryIndex.normalize("2 × 2 CLOCK"))
         val index=GalleryIndex.Cache().entries(StudioAppearance(null))
-        assertEquals(320,index.size)
+        assertEquals(321,index.size)
         assertTrue(index.values.all{entry->entry.tags.any{it in GalleryIndex.groups}})
         assertTrue(index.values.any{it.matches(listOf("wide","music"),GalleryQuery())})
         val player=StudioLibrary.designs.first{it.title=="Now playing"}.build()
@@ -152,7 +163,7 @@ class StudioRegressionTest {
         val picks=GalleryShelf.picks
         assertEquals(picks.size,picks.toSet().size)
         assertEquals(emptyList<String>(),picks-all.map{it.title}.toSet())
-        assertEquals(82,picks.size)
+        assertEquals(83,picks.size)
         fun view(category:String,searching:Boolean=false)=
             GalleryShelf.order(all).filter{GalleryShelf.shows(it,category,searching)}
         assertEquals(picks,view("All").map{it.title})
@@ -292,7 +303,7 @@ class StudioRegressionTest {
         assertTrue(GalleryQuery(opacity="Transparent").accepts(false,QuickStyles.apply(weather,"Invisible")))
         assertTrue(GalleryQuery(look="OLED",opacity="Opaque").accepts(false,QuickStyles.apply(weather,"Pure OLED")))
         val all=StudioLibrary.designs.map{it.build()}
-        assertEquals(320,all.size)
+        assertEquals(321,all.size)
         for(look in listOf("Textured","Reflective","OLED"))
             assertTrue(all.any{GalleryQuery(look=look).accepts(true,it)})
         assertTrue(all.any{GalleryQuery(opacity="Translucent").accepts(true,it)})
@@ -605,7 +616,7 @@ class StudioRegressionTest {
     }
 
     @Test fun newCollectionsAndIndependentContent() {
-        assertEquals(320,StudioLibrary.designs.distinctBy{it.title}.size)
+        assertEquals(321,StudioLibrary.designs.distinctBy{it.title}.size)
         assertEquals(30,PremiumGallery.additions.size)
         assertEquals(40,PremiumGallery.studio.size)
         PremiumGallery.studioGroups.forEach{assertEquals(6,StudioBundle.build(it,false).size)}

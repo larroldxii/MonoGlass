@@ -43,7 +43,7 @@ internal object WidgetSpeech {
                     "Habits"->"Habits ${(p.habitProgress()*100).roundToInt()}%"
                     else->AdvancedElements.fraction(c,l.option,null)?.let{l.option+" ${(it*100).roundToInt()}%"}
                 }
-                "System info"->l.option+" "+AdvancedElements.system(c,l.option)
+                "System info"->if(l.value in BatteryParts.extras)BatteryParts.describe(c,l.value) else l.option+" "+AdvancedElements.system(c,l.option)
                 "Weather"->when(l.option){
                     "Live capsule"->capsuleText(c,p,l)
                     "Condition","Hourly","Seven days"->Weather.field(c,l)

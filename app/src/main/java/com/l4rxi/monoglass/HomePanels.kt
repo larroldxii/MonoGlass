@@ -66,7 +66,7 @@ internal object HomePanels {
             val step=(steps[kind]?:0).coerceIn(0,count(kind)-1)
             val layer=l.copy(action=kind)
             when(kind){
-                stats->layer.copy(value="Metric",option=readings[(readings.indexOf(l.option)+step)%readings.size])
+                stats->layer.copy(value=if(SizeForms.follows(p))l.value else "Metric",option=readings[(readings.indexOf(l.option)+step)%readings.size])
                 events->if(step==0)layer else layer.copy(kind="Agenda",option="Compact",size=14,font=if(layer.font==WidgetFonts.DM)WidgetFonts.DM else "Sans",bold=false)
                 weather->if(step==0)layer else layer.copy(option=if(step==1)"Hourly" else "Seven days",size=14)
                 else->when(step){

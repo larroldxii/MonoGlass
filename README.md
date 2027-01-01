@@ -15,7 +15,7 @@ The main gallery widgets use the Flat look: plain near-black cards with small co
 
 App list shows four apps with their names, and App grid shows nine icons, or ten when the widget is wide. Choose the apps together under Content. Apps with a themed icon show it in white, and other icons are shown without color. Under Icons you can switch to Phone icons, which uses the icons your phone gives to apps, or to an installed icon pack. On Samsung phones, Phone icons should include icons applied with Theme Park.
 
-The gallery opens on 82 selected designs. The rest are in Archive, the last category, and search looks through every template. Collections stay complete, and your favorites and recent templates still include archived designs.
+The gallery opens on 83 selected designs. The rest are in Archive, the last category, and search looks through every template. Collections stay complete, and your favorites and recent templates still include archived designs.
 
 New widgets choose their layout by shape. A wide, short widget uses the wide layout at ordinary phone widths, and a widget one row tall gets a one-row layout with full-size text. Widgets you already placed keep their layout. To change this for a widget, open Compare layouts under Layout in the quick editor and use Fit short landscape widgets or One-row layout.
 
@@ -25,7 +25,7 @@ Previews use the size a widget has on the home screen. Launchers often give a 2�
 
 The quick editor has four tabs. Style has the ten surface presets, corners, transparency and personal styles, with less common settings under Fine tuning. Content edits widget data. Layout has size previews and the element list. More has stacks and automatic changes. Undo, Compare, Versions and Live on home are in the row under the preview.
 
-The clock that opens the gallery has its own layout for 2×1, 2×2, 4×1, 4×2 and 4×4 widgets. Under Content, **Clock design** switches between Week, Column and Split. Resize the widget and the layout follows. The weather widget does the same with Now, Hours and Range under **Weather design**. If you move a layer in the editor, your positions are used at every size instead. Widgets you already placed keep their design.
+The clock that opens the gallery has its own layout for 2×1, 2×2, 4×1, 4×2 and 4×4 widgets. Under Content, **Clock design** switches between Week, Column and Split. Resize the widget and the layout follows. The weather widget does the same with Now, Hours and Range under **Weather design**, and the battery widget with Level, Ring and Cells under **Battery design**. Larger battery layouts show one paired Bluetooth LE accessory that shares its charge, chosen under Content, and memory or storage when there is none. If you move a layer in the editor, your positions are used at every size instead. Widgets you already placed keep their design.
 
 ## Taps and updates
 A tap on a widget opens the app that matches what you tapped: alarms for a clock, battery settings for the battery, your calendar for a date or month, your player for album art, and screen time for usage. Anything you chose yourself under Tap action still comes first, and photos and text open the editor. Turn this off for a widget with Tap opens the matching app under Content. To edit a widget, open it from Library.

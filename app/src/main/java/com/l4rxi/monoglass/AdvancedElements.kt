@@ -33,6 +33,9 @@ object AdvancedElements {
             "Full moon","Waning gibbous","Last quarter","Waning crescent")[index]
     }
 
+    fun temperature(ctx:Context):Double?=ctx.registerReceiver(null,IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        ?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Int.MIN_VALUE)?.takeIf{it!=Int.MIN_VALUE}?.div(10.0)
+
     fun system(ctx:Context,source:String):String {
         fun gb(n:Long)=String.format(Locale.ROOT,"%.1f GiB",n/1073741824.0)
         fun used(p:Pair<Long,Long>?)=p?.let{gb(it.first)+" / "+gb(it.second)}?:"Unavailable"
