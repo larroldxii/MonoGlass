@@ -53,7 +53,10 @@ internal object FirstPage {
         put("Battery",b(12,66,82,12),b(48,28,46,30),17,weight=600){it.copy(displayOn="Cover")}
         put("Battery",b(12,66,82,12),b(48,28,46,30),42,weight=700){it.copy(displayOn="Unfolded")}
         put("System info",b(12,78,82,11),b(48,59,46,14),15,"Charging status",opacity=66)
-    }
+        extra("Date"){it.copy(option="Weekday",label="Weekday",weight=600)}
+        extra("Date"){it.copy(option="Long date",label="Date",opacity=66)}
+        extra("Battery"){it.copy(value=BatteryParts.LINE,label="Charge")}
+    }.sized(SizeForms.dials.first())
 
     /** Parts of the music designs that the saved layouts leave out. */
     private fun Nocturne.Sheet.scrim()=extra("Shape"){it.copy(option=PlayerParts.SCRIM,label="Cover shade")}

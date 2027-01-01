@@ -57,6 +57,31 @@ class StudioNavigationTest {
         }
     }
 
+    @Test fun analogHandsFillTheirFace(){
+        assumeTrue(android.os.Build.VERSION.SDK_INT>=31)
+        val c=compose.activity
+        val base=StudioLibrary.designs.single{it.title=="Orbit"}.build()
+        compose.runOnUiThread{for(look in SizeForms.dials){
+            val p=base.copy(kit=base.kit.copy(home=base.kit.home.copy(sizes=look)))
+            val density=c.resources.displayMetrics.density
+            val w=(370*density).toInt();val h=(434*density).toInt()
+            val view=GlassWidget.views(c,-1,p,370,434).apply(c,android.widget.FrameLayout(c))
+            view.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.EXACTLY))
+            view.layout(0,0,w,h)
+            val clock=view.findViewById<android.widget.AnalogClock>(R.id.layer_analog)
+            check(clock.width>240*density && kotlin.math.abs(clock.width-clock.height)<=2){look}
+            // Hands only, drawn at the full size of the face.
+            val shot=android.graphics.Bitmap.createBitmap(clock.width,clock.height,android.graphics.Bitmap.Config.ARGB_8888)
+            clock.draw(android.graphics.Canvas(shot))
+            val middle=clock.width/2
+            val reach=(0 until clock.width step 2).flatMap{x->(0 until clock.height step 2).filter{android.graphics.Color.alpha(shot.getPixel(x,it))>128}
+                .map{y->kotlin.math.hypot((x-middle).toDouble(),(y-middle).toDouble())}}.maxOrNull()?:0.0
+            val expected=(if(look=="Hands").395 else .304)*clock.width
+            check(kotlin.math.abs(reach-expected)<clock.width*.03){"$look $reach $expected"}
+        }}
+    }
+
     @Test fun liveHostCyclesAndPauses(){
         assumeTrue(InstrumentationRegistry.getArguments().getString("hostManager")=="true")
         val c=compose.activity

@@ -49,6 +49,18 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun analogClockHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Orbit"}.build().json())
+        for(look in SizeForms.dials)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            val dial=shown.single{it.kind=="Analog clock"}
+            assertTrue(dial.option in ClockFaces.faces)
+            // The hands are drawn by Android and need the box to be square to stay centered on the face.
+            assertEquals(dial.width*w,dial.height*h,.5f)
+            assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+        }
+    }
+
     @Test fun batteryHasALayoutForEachSize(){
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="Battery"}.build().json())
         for(look in SizeForms.batteries)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){

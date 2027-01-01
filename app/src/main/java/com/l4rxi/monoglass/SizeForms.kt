@@ -11,13 +11,15 @@ internal object SizeForms {
     val weathers=listOf("Now","Hours","Range")
     val batteries=listOf("Level","Ring","Cells")
     val players=listOf("Cover","Record","Wave")
-    val names=clocks+weathers+batteries+players
+    val dials=listOf("Hands","Orbit","Numbers")
+    val names=clocks+weathers+batteries+players+dials
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
         in weathers->"Weather design" to weathers
         in batteries->"Battery design" to batteries
         in players->"Player design" to players
+        in dials->"Clock design" to dials
         else->null
     }
     fun note(name:String)=when(name){
@@ -178,15 +180,48 @@ internal object SizeForms {
             "Track title" to title(132,53,218,24),"Artist" to title(132,83,218,17),"Music bars" to picture(20,150,330,140),
             "Text" to title(18,314,80,14),"Text 2" to title(272,314,80,14,"Right")))
 
+    private const val DIAL="Analog clock"
+    private const val POWER="Battery 2"
+    private fun dial(x:Int,y:Int,side:Int,face:String)=picture(x,y,side,side,face)
+    private val beside=mapOf(POWER to type(110,46,68,24),"Date 2" to type(110,71,68,15,option="Short day"))
+    private val hands=mapOf(
+        Size.Short to beside+mapOf(DIAL to dial(16,14,80,ClockFaces.TICKS)),
+        Size.Square to mapOf(DIAL to dial(36,16,108,ClockFaces.TICKS),POWER to type(18,147,70,20),"Date 2" to type(90,147,72,16,"Right","Short day")),
+        Size.Row to mapOf(DIAL to dial(20,12,84,ClockFaces.TICKS),"Date" to type(128,41,112,20),"Date 2" to type(128,65,112,15),
+            POWER to type(242,46,110,38,"Right"),STATUS to words(242,76,110,13,"Right")),
+        Size.Wide to mapOf(DIAL to dial(22,22,172,ClockFaces.FINE),"Date" to type(220,47,132,22),"Date 2" to type(220,73,132,16),
+            POWER to type(219,138,132,44),"Battery 3" to charge(222,172,128,6,BatteryParts.LINE)),
+        Size.Large to mapOf(DIAL to dial(57,30,256,ClockFaces.FINE),"Date" to type(18,332,190,24),"Date 2" to type(18,360,190,17),
+            POWER to type(212,335,140,38,"Right"),STATUS to words(212,363,140,15,"Right"),"Battery 3" to charge(20,396,330,8,BatteryParts.LINE)))
+    private val orbit=mapOf(
+        Size.Short to beside+mapOf(DIAL to dial(14,12,84,ClockFaces.RING)),
+        Size.Square to mapOf(DIAL to dial(16,16,148,ClockFaces.RING)),
+        Size.Row to mapOf(DIAL to dial(16,10,88,ClockFaces.RING),POWER to type(124,45,112,38),STATUS to words(125,76,110,15),
+            "Date" to type(240,42,112,19,"Right"),"Date 2" to type(236,66,116,15,"Right")),
+        Size.Wide to mapOf(DIAL to dial(19,19,178,ClockFaces.RING),POWER to type(219,71,135,52),STATUS to words(220,115,134,18),
+            "Date 2" to type(220,155,136,15,option="Full line")),
+        Size.Large to mapOf(DIAL to dial(45,26,280,ClockFaces.RING),POWER to type(18,366,170,46),STATUS to words(18,400,170,16),
+            "Date" to type(190,366,162,22,"Right"),"Date 2" to type(190,400,162,17,"Right")))
+    private val numbers=mapOf(
+        Size.Short to beside+mapOf(DIAL to dial(12,10,88,ClockFaces.NUMBERS)),
+        Size.Square to mapOf(DIAL to dial(12,12,156,ClockFaces.NUMBERS)),
+        Size.Row to mapOf(DIAL to dial(16,8,92,ClockFaces.NUMBERS),"Date" to type(130,41,120,20),"Date 2" to type(130,65,120,15),
+            POWER to type(252,54,100,26,"Right")),
+        Size.Wide to mapOf(DIAL to dial(17,15,186,ClockFaces.NUMBERS),"Date" to type(228,59,124,48,option="Short weekday"),"Date 2" to type(230,105,122,18),
+            STATUS to type(230,168,126,14,value=BatteryParts.LEVEL)),
+        Size.Large to mapOf(DIAL to dial(43,24,284,ClockFaces.ALL),"Date" to type(18,358,190,30),"Date 2" to type(18,392,190,18),
+            POWER to type(212,358,140,30,"Right"),STATUS to words(212,392,140,16,"Right")))
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
         "Level"->level;"Ring"->ring;"Cells"->cells
-        "Cover"->cover;"Record"->record;"Wave"->wave;else->null}
+        "Cover"->cover;"Record"->record;"Wave"->wave
+        "Hands"->hands;"Orbit"->orbit;"Numbers"->numbers;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }

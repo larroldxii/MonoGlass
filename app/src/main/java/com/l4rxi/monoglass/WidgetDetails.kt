@@ -13,6 +13,8 @@ internal object WidgetDetails {
         "Short weekday"->"EEE"
         "Long date"->"MMMM d"
         TwoTone.DATE->"EEEE  MMMM d"
+        "Short day"->"EEE d"
+        "Full line"->"EEEE, MMMM d"
         "Day"->"d"
         "Month"->"MMMM"
         else->"EEE, MMM d"

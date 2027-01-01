@@ -17,6 +17,8 @@ internal object BatteryParts {
     const val TRIO="Ring row"
     /** Plain wording for status and temperature. */
     const val PLAIN="Plain"
+    /** The charge and its status in one line. */
+    const val LEVEL="Level line"
     private val charge=setOf(LINE,RING,CELLS)
     val extras=setOf(LIST,SECOND,FACT,TRIO)
     val charts=charge+extras

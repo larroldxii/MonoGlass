@@ -387,7 +387,11 @@ object CanvasArt {
                     else {paint.alpha=l.opacity*60/100;c.drawRoundRect(bar,corner,corner,paint);paint.alpha=l.opacity*255/100;if(part>0)c.drawRoundRect(RectF(bar.left,bar.top,bar.left+bar.width()*part,bar.bottom),corner,corner,paint);if(l.progressStyle=="Dot"&&(musicFraction!=null||l.meter.isNotBlank()))c.drawCircle((bar.left+bar.width()*part).coerceIn(bar.left+half, max(bar.left+half,bar.right-half)),bar.centerY(),half*1.4f,paint)}
                 }
                 }
-                "Analog clock"->if(!nativeClock){
+                "Analog clock"->if(l.option in ClockFaces.faces){
+                    ClockFaces.draw(c,r,l.option,tint(l),if(sample)GallerySamples.levels["Battery"] else AdvancedElements.fraction(ctx,"Battery",null),
+                        WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700))
+                    if(!nativeClock)ClockFaces.hands(c,r,l.option,tint(l),if(sample)java.time.LocalTime.of(10,8) else java.time.LocalTime.now())
+                }else if(!nativeClock){
                     val time=if(sample)java.time.LocalTime.of(10,8) else java.time.LocalTime.now()
                     if(l.option=="Index")SignatureArt.index(ctx,c,r,tint(l),time)
                     else AdvancedElements.analog(c,r,tint(l),time)
@@ -464,9 +468,11 @@ object CanvasArt {
                     }else text(ctx,c,r,l,scale,l.option)
                 }
                 "System info"->if(l.value in BatteryParts.extras)BatteryParts.draw(ctx,c,r,l.value,tint(l),sample,l.align,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700),scale)
-                else if(l.value==BatteryParts.PLAIN || l.value==WeatherCharts.STAT){
+                else if(l.value==BatteryParts.PLAIN || l.value==BatteryParts.LEVEL || l.value==WeatherCharts.STAT){
                     val reading=BatteryParts.plain(ctx,l.option,sample)?:(if(sample)GallerySamples.readings[l.option] else null)?:AdvancedElements.system(ctx,l.option)
-                    if(l.value==BatteryParts.PLAIN)text(ctx,c,r,l,scale,reading) else {
+                    if(l.value==BatteryParts.PLAIN)text(ctx,c,r,l,scale,reading)
+                    else if(l.value==BatteryParts.LEVEL)text(ctx,c,r,l,scale,(if(sample)"82%" else AdvancedElements.system(ctx,"Battery"))+" · "+reading)
+                    else {
                         val split=r.top+r.height()*.46f
                         text(ctx,c,RectF(r.left,r.top,r.right,split),l.copy(opacity=66,weight=400),scale,BatteryParts.title(l.option))
                         text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(opacity=100,weight=500,size=(l.size*1.2f).toInt()),scale,reading)
@@ -672,7 +678,7 @@ object CanvasArt {
             val child=RemoteViews(ctx.packageName,when{
                 l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
                 l.kind=="Clock" && l.option=="Segments"->R.layout.clock_segments
-                clock->WidgetFonts.clockLayout(l);analog && l.option=="Index"->R.layout.index_analog;analog->R.layout.custom_analog;else->R.layout.custom_hit})
+                clock->WidgetFonts.clockLayout(l);analog && l.option=="Index"->R.layout.index_analog;analog && l.option in ClockFaces.faces->ClockFaces.layout(l.option);analog->R.layout.custom_analog;else->R.layout.custom_hit})
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
             // Drawn text keeps 2 dp clear of its box, so clocks need the same to line up with it.
             val gap=if(clock)2*density else 0f
