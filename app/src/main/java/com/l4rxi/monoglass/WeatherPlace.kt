@@ -26,7 +26,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 
-internal data class Place(val name:String,val latitude:String,val longitude:String)
+internal data class Place(val name:String,val latitude:String,val longitude:String,val zone:String="")
 
 internal object Places {
     private fun prefs(c:Context)=c.getSharedPreferences("weather_places",0)
@@ -53,7 +53,7 @@ internal object Places {
             if(lat !in -90.0..90.0 || lon !in -180.0..180.0)return@mapNotNull null
             val name=listOf("name","admin1","country").map{row.optString(it)}.filter{it.isNotBlank()}.distinct().joinToString()
             if(name.isBlank())null
-            else Place(name.take(120),String.format(Locale.ROOT,"%.4f",lat),String.format(Locale.ROOT,"%.4f",lon))
+            else Place(name.take(120),String.format(Locale.ROOT,"%.4f",lat),String.format(Locale.ROOT,"%.4f",lon),row.optString("timezone"))
         }.distinct()
     }
     fun search(query:String):List<Place>{

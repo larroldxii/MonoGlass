@@ -138,15 +138,14 @@ internal val LocalBackdrop = staticCompositionLocalOf<androidx.compose.ui.graphi
     }
 }
 
-@Composable internal fun AppearancePanel(health:()->Unit,search:(String)->Unit) {
+@Composable internal fun AppearancePanel() {
     val c=androidx.compose.ui.platform.LocalContext.current
     val a=LocalAppearance.current
     var key by rememberSaveable { mutableStateOf("") }
     val entries=mapOf(
         "wallpaper" to ("Preview wallpaper" to a.wallpapers),
         "style" to ("Default style" to a.styles),
-        "density" to ("Gallery density" to a.densities),
-        "display" to ("Fold display" to a.displays)
+        "density" to ("Gallery density" to a.densities)
     )
     entries[key]?.let { (label,choices) ->
         AlertDialog(onDismissRequest={key=""},title={Text(label)},text={
@@ -158,7 +157,6 @@ internal val LocalBackdrop = staticCompositionLocalOf<androidx.compose.ui.graphi
             }
         },confirmButton={TextButton(onClick={key=""}){Text("Cancel")}})
     }
-    Text("Appearance",color=MaterialTheme.colorScheme.secondary)
     Surface(shape=RoundedCornerShape(22.dp)) {
         Column {
             Preference("Preview wallpaper","wallpaper",a.wallpaper){key="wallpaper"}
@@ -170,13 +168,17 @@ internal val LocalBackdrop = staticCompositionLocalOf<androidx.compose.ui.graphi
                 trailingContent={Switch(a.reduced,{a.toggleMotion(it);LiveMotion.refresh(c)})})
         }
     }
-    Text("Widgets",color=MaterialTheme.colorScheme.secondary)
-    Surface(shape=RoundedCornerShape(22.dp)) {
-        Column {
-            Preference("Fold display","Phone",a.display){key="display"}
-            Preference("Widget health","Heart",modifier=Modifier.testTag("open_health"),action=health)
-            Preference("Backup & restore","Cloud"){search("backup")}
-            Preference("Updates","Arrow"){search("software")}
+}
+
+@Composable internal fun DisplayChoice(){
+    val a=LocalAppearance.current
+    var open by rememberSaveable{mutableStateOf(false)}
+    Surface(shape=RoundedCornerShape(22.dp)){Preference("Fold display","Phone",a.display){open=true}}
+    if(open)AlertDialog(onDismissRequest={open=false},title={Text("Fold display")},text={
+        Column(Modifier.verticalScroll(rememberScrollState())){
+            a.displays.forEach{value->
+                TextButton(onClick={a.choose("display",value);open=false},modifier=Modifier.fillMaxWidth().testTag("choice_"+value)){Text(value)}
+            }
         }
-    }
+    },confirmButton={TextButton(onClick={open=false}){Text("Cancel")}})
 }

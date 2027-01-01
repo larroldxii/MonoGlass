@@ -53,8 +53,8 @@ object AdvancedElements {
         }
     }
     fun countdown(target:String):String=runCatching{val days=ChronoUnit.DAYS.between(LocalDate.now(),LocalDate.parse(target.trim()));when{days>0->"$days day"+if(days==1L)"" else "s";days==0L->"Today";else->"Complete"}}.getOrDefault("Set date")
-    fun calendar(c:Canvas,r:RectF,l:CanvasLayer,color:Int,face:Typeface){
-        val today=LocalDate.now();val first=today.withDayOfMonth(1);val offset=first.dayOfWeek.value%7
+    fun calendar(c:Canvas,r:RectF,l:CanvasLayer,color:Int,face:Typeface,start:java.time.DayOfWeek=java.time.DayOfWeek.SUNDAY){
+        val today=LocalDate.now();val first=today.withDayOfMonth(1);val offset=(first.dayOfWeek.value-start.value+7)%7
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color;textAlign=Paint.Align.CENTER;typeface=face}
         if(l.option=="Week"){
             val cell=r.width()/7
@@ -75,7 +75,7 @@ object AdvancedElements {
         val header=r.height()*.15f;val cellW=r.width()/7;val cellH=(r.height()-header)/7
         paint.textSize=min(header*.72f,r.width()/10);c.drawText(today.month.getDisplayName(TextStyle.FULL,Locale.getDefault())+" "+today.year,r.centerX(),r.top+header*.78f,paint)
         paint.textSize=min(cellH*.55f,cellW*.52f)
-        listOf("S","M","T","W","T","F","S").forEachIndexed{i,s->c.drawText(s,r.left+(i+.5f)*cellW,r.top+header+cellH*.68f,paint)}
+        List(7){start.plus(it.toLong()).getDisplayName(TextStyle.NARROW,Locale.getDefault())}.forEachIndexed{i,s->c.drawText(s,r.left+(i+.5f)*cellW,r.top+header+cellH*.68f,paint)}
         for(day in 1..today.lengthOfMonth()){val i=offset+day-1;val x=r.left+(i%7+.5f)*cellW;val y=r.top+header+(i/7+1.5f)*cellH
             if(day==today.dayOfMonth){val prev=paint.color;paint.alpha=l.opacity*55/100;c.drawCircle(x,y,min(cellW,cellH)*.44f,paint);paint.color=prev}
             c.drawText(day.toString(),x,y-(paint.ascent()+paint.descent())/2,paint)

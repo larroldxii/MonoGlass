@@ -106,7 +106,7 @@ internal object AccessoryBattery {
     }
     Column {
         Text("Bluetooth battery · $status")
-        Text("Choose one paired Bluetooth LE device with Battery Service for all battery indicators. Readings expire after one hour.")
+        Text("Choose one paired Bluetooth LE device with Battery Service for all battery indicators. Readings expire after one hour.",style=MaterialTheme.typography.bodySmall)
         TextButton(enabled=!busy,onClick={
             if (!AccessoryBattery.allowed(c)) permission.launch(Manifest.permission.BLUETOOTH_CONNECT)
             else {

@@ -230,7 +230,7 @@ internal class GallerySession(context:Context){
 @Composable internal fun GalleryRows(cards:List<StudioLibrary.Design>,galleryColumns:Int,galleryFormat:String,
     splitGallery:Boolean,preferences:StudioPreferences,browse:GallerySession,compareFirst:String?,
     currentPage:Int,galleryCategory:String,gallerySearch:String,useTemplate:(String,Preset,String)->Unit,
-    details:(String)->Unit,inspect:(String)->Unit,category:(String)->Unit,compare:(String)->Unit){
+    place:(StudioLibrary.Design)->Unit,details:(String)->Unit,inspect:(String)->Unit,category:(String)->Unit,compare:(String)->Unit){
     val appearance=LocalAppearance.current
     fun wideFor(d:StudioLibrary.Design)=galleryFormat=="Unfolded" || galleryFormat=="Auto" && d.wide
     val hero=galleryColumns==2 && appearance.density=="Comfortable" && cards.isNotEmpty()
@@ -245,15 +245,8 @@ internal class GallerySession(context:Context){
                     GalleryBoard(template,wide,galleryFormat=="Both",Modifier.testTag("template_"+design.title)
                         .clickable{useTemplate(design.title,appearance.template(design.build()),if(wide)"Wide" else "Large")},live=browse.live,paired=row.size>1)
                     TemplateTitle(design.title,preferences,design.category)
-                    Row(Modifier.fillMaxWidth()){
-                        TextButton(onClick={details(design.title)},modifier=Modifier.weight(1f).testTag("detail_"+design.title),contentPadding=PaddingValues(5.dp)){Text("Preview",fontSize=12.sp)}
-                        TextButton(onClick={
-                            compare(design.title)
-                        },modifier=Modifier.weight(1f).testTag("compare_card_"+design.title),contentPadding=PaddingValues(5.dp)){
-                            Text(if(compareFirst==design.title)"Cancel" else if(compareFirst==null)"Compare" else "Pair",fontSize=12.sp)
-                        }
-                        if(splitGallery)TextButton(onClick={inspect(design.title)},modifier=Modifier.weight(1f).testTag("stage_"+design.title)){Text("Inspect")}
-                    }
+                    CardActions(design.title,compareFirst,add={place(design)},details={details(design.title)},
+                        compare={compare(design.title)},inspect=if(splitGallery)({inspect(design.title)}) else null)
                 }
             }
             if(!leading)repeat(galleryColumns-row.size){Spacer(Modifier.weight(1f))}

@@ -75,6 +75,7 @@ object Weather {
     }
     fun schedule(c:Context){
         DeviceChanges.install(c.applicationContext)
+        LiveSources.arm(c)
         val wm=WorkManager.getInstance(c)
         val store=Store(c)
         if(GlassWidget.ids(c).none{id->store.widget(id)?.let{WidgetHealth.periodic(it)}==true}){wm.cancelUniqueWork("monoglass-periodic");return}
@@ -147,6 +148,7 @@ class WidgetRefreshWorker(context:Context,params:WorkerParameters):Worker(contex
         val id=inputData.getInt("widget",0)
         val manual=inputData.getBoolean("manual",false)
         val ok=Weather.update(applicationContext,id,manual,inputData.getBoolean("periodic",false))
+        LiveSources.arm(applicationContext)
         return if(ok)Result.success() else Result.failure()
     }
 }

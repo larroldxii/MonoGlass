@@ -67,10 +67,10 @@ internal object SignatureArt {
         if(show)c.drawText(count?.let{"$it%"}?:"—",0f,-(paint.ascent()+paint.descent())/2,paint)
     }
 
-    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface,sunday:Boolean=false,heading:Typeface?=null){
+    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface,start:java.time.DayOfWeek=java.time.DayOfWeek.MONDAY,heading:Typeface?=null){
         val date=LocalDate.now()
         val first=date.withDayOfMonth(1)
-        val offset=if(sunday)first.dayOfWeek.value%7 else first.dayOfWeek.value-1
+        val offset=(first.dayOfWeek.value-start.value+7)%7
         val weeks=(offset+date.lengthOfMonth()+6)/7
         val width=r.width()/7
         val height=r.height()*.82f/(weeks+1)

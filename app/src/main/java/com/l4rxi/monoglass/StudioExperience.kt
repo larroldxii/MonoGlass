@@ -275,11 +275,12 @@ internal class StudioHistory(val original: Preset) {
     }
 }
 
-@Composable internal fun EditTools(history: StudioHistory, current: Preset, apply: (Preset) -> Unit, compare: () -> Unit) {
+@Composable internal fun EditTools(history: StudioHistory, current: Preset, apply: (Preset) -> Unit, compare: () -> Unit, extra: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { apply(history.undo(current)) }, enabled = history.canUndo, modifier = Modifier.testTag("edit_undo")) { Text("↶ Undo") }
         TextButton(onClick = { apply(history.redo(current)) }, enabled = history.canRedo, modifier = Modifier.testTag("edit_redo")) { Text("↷ Redo") }
         TextButton(onClick = compare, modifier = Modifier.testTag("edit_compare")) { Text("Compare") }
+        extra()
     }
 }
 

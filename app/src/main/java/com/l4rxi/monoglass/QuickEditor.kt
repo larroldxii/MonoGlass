@@ -106,13 +106,13 @@ internal fun SurfacePicker(p:Preset,change:(Preset)->Unit){
 }
 
 @Composable
-fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset)->Unit,onBack:()->Unit,onAdvanced:()->Unit,onSize:(String)->Unit,onSave:()->Unit,onApply:()->Unit,onManual:()->Unit,installed:Boolean,notice:String,editTools:@Composable ()->Unit={},revisions:@Composable ()->Unit={}){
+fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset)->Unit,onBack:()->Unit,onAdvanced:()->Unit,onSize:(String)->Unit,onSave:()->Unit,onApply:()->Unit,onManual:()->Unit,installed:Boolean,notice:String,editTools:@Composable ()->Unit={}){
     val context=LocalContext.current
     val store=remember{Store(context)};val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState(onChange)
-    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Switch","Button","Screen time","Photo collage","Settings shortcut","World clock")})"Content" else "Style")}
-    var more by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by rememberSaveable{mutableStateOf<String?>(null)};var appSearch by rememberSaveable{mutableStateOf("")}
+    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Switch","Button","Screen time","Photo collage","Settings shortcut","World clock","Countdown")})"Content" else "Style")}
+    var tuning by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by rememberSaveable{mutableStateOf<String?>(null)};var appSearch by rememberSaveable{mutableStateOf("")}
     var target by rememberSaveable{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
     val original=remember(p.id){p}
@@ -147,51 +147,59 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             editTools()
         },controls={
             Row(Modifier.fillMaxWidth()){
-                listOf("Style","Content","Layout").forEach{t->
+                listOf("Style","Content","Layout","More").forEach{t->
                     Tab(selected=tab==t,onClick={tab=t},modifier=Modifier.weight(1f)){
                         Text(t,Modifier.padding(vertical=12.dp),color=if(tab==t)Color.White else MaterialTheme.colorScheme.secondary)
                         HorizontalDivider(thickness=2.dp,color=if(tab==t)Color.White else MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
-            if(tab=="Layout"){
+            when(tab){
+            "Layout"->{
                 Text("Preview size")
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){sizes.forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(HomeSize.label(s))})}}
-                StylePanel(p,HomeSize.wide(p,previewSize,placed),{onSize(if(it)"Wide" else "Large")}){changed(it)}
-            }else if(tab=="Style"){
-                FilledTonalButton(onClick={studio=true},modifier=Modifier.fillMaxWidth().testTag("style_studio")){
-                    Text("Style studio")
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){sizes.forEach{s->FilterChip(selected=previewSize==s,onClick={haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove);onSize(s)},label={Text(HomeSize.label(s))})}}
+                if(p.wideAt>0)FoldPreviewButton(p,false,onChange)
+                TextButton(onClick={visibilityOpen=!visibilityOpen}){Text(if(visibilityOpen)"Hide element list" else "Show or hide elements")}
+                if(visibilityOpen)p.layers.forEach{l->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(l.label,Modifier.weight(1f));Switch(checked=!l.hidden,onCheckedChange={update(l.copy(hidden=!it))})}}
+                OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Edit layout or add elements")}
+            }
+            "More"->{
+                Text("Stacks and automatic changes for this widget.",fontSize=13.sp,color=MaterialTheme.colorScheme.secondary)
+                KitPanel(p,onChange)
+                SmartRulePanel(p,onChange)
+                if(!installed)OutlinedButton(onClick=onManual,modifier=Modifier.fillMaxWidth()){Text("Add using home-screen widget picker")}
+            }
+            "Style"->{
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text("Background",Modifier.weight(1f),fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+                    TextButton(onClick={changed(randomLook(current));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}
+                    TextButton(onClick={changed(QuickStyles.resetSurface(current,original))}){Text("Reset")}
                 }
                 SurfacePicker(p){changed(it)}
                 QuickSlider("Corner radius",p.radius,0..40){changed(current.copy(radius=it,finish=current.finish.copy(pill=false)))}
-                FinishTuning(p){changed(it)}
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("Choose a look",fontSize=18.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f));TextButton(onClick={changed(randomLook(current));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)}){Text("Shuffle")}}
-                OutlinedButton(onClick={WallpaperPreviewActivity.show(context,image)},modifier=Modifier.fillMaxWidth().testTag("wallpaper_preview")){Text("Preview on wallpaper")}
-                var classics by rememberSaveable(p.id){mutableStateOf(false)}
-                TextButton(onClick={classics=!classics}){Text(if(classics)"Hide classic looks" else "Classic looks")}
-                if(classics)QuickStyles.classic.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{style->
-                    val sample=remember(style){GlassArt.background(180,75,1f,QuickStyles.apply(Preset(),style))}
-                    Card(onClick={changed(QuickStyles.apply(current,style));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)},modifier=Modifier.weight(1f)){Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Image(sample.asImageBitmap(),style,modifier=Modifier.fillMaxWidth().height(42.dp),contentScale=ContentScale.FillBounds);Text(style,fontSize=13.sp)}}
-                };repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
+                QuickSlider("Transparency",100-p.opacity,0..100){changed(current.copy(opacity=100-it,glassStyle=if(current.glassStyle=="Clear"&&it<100)"Glass" else current.glassStyle))}
                 Text("Text brightness",fontSize=14.sp,fontWeight=FontWeight.Medium)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(12.dp)){BlackStyle.ink.forEach{hex->Box(Modifier.size(42.dp).background(Color(android.graphics.Color.parseColor(hex)),RoundedCornerShape(12.dp)).border(if(p.color==hex)3.dp else 1.dp,if(p.color==hex)Color(0xFFa9a9a9)else Color.Gray,RoundedCornerShape(12.dp)).clickable{changed(QuickStyles.color(current,hex))})}}
-                if (p.wideAt > 0) FoldPreviewButton(p, false,onChange)
-                GlassControls(p){changed(it)}
-                QuickSlider("Transparency",100-p.opacity,0..100){changed(current.copy(opacity=100-it,glassStyle=if(current.glassStyle=="Clear"&&it<100)"Glass" else current.glassStyle))}
-                Row{TextButton(onClick={changed(QuickStyles.resetSurface(current,original))}){Text("Reset background")};TextButton(onClick=onAdvanced){Text("More styling ›")}}
-            }else{
+                FilledTonalButton(onClick={studio=true},modifier=Modifier.fillMaxWidth().testTag("style_studio")){
+                    Text("Style studio")
+                }
+                StylePanel(p,HomeSize.wide(p,previewSize,placed),{onSize(if(it)"Wide" else "Large")}){changed(it)}
+                TextButton(onClick={tuning=!tuning},modifier=Modifier.testTag("fine_tuning")){Text(if(tuning)"Hide fine tuning" else "Fine tuning")}
+                if(tuning){
+                    FinishTuning(p){changed(it)}
+                    GlassControls(p){changed(it)}
+                    OutlinedButton(onClick={WallpaperPreviewActivity.show(context,image)},modifier=Modifier.fillMaxWidth().testTag("wallpaper_preview")){Text("Preview on wallpaper")}
+                    var classics by rememberSaveable(p.id){mutableStateOf(false)}
+                    TextButton(onClick={classics=!classics}){Text(if(classics)"Hide classic looks" else "Classic looks")}
+                    if(classics)QuickStyles.classic.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){row.forEach{style->
+                        val sample=remember(style){GlassArt.background(180,75,1f,QuickStyles.apply(Preset(),style))}
+                        Card(onClick={changed(QuickStyles.apply(current,style));haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)},modifier=Modifier.weight(1f)){Column(Modifier.padding(9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Image(sample.asImageBitmap(),style,modifier=Modifier.fillMaxWidth().height(42.dp),contentScale=ContentScale.FillBounds);Text(style,fontSize=13.sp)}}
+                    };repeat(2-row.size){Spacer(Modifier.weight(1f))}}}
+                    TextButton(onClick=onAdvanced){Text("More styling ›")}
+                }
+            }
+            else->{
                 OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                LiveControls(p){changed(it)}
-                TapPanels(p){changed(it)}
-                if(p.layers.any{it.kind=="Music bars" && !it.hidden})SpectrumControl(foregroundPreview() && motionAllowed() && !inspect,spectrum)
-                if(p.kit.home.agenda && p.layers.none{it.kind=="Agenda"}){
-                    OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
-                }
-                if(p.layers.any{it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")}){
-                    PlayerAppearance(p){changed(it)}
-                    OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text("Connect music player")}
-                    Text("Allow notification access for album art and playback controls.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
-                }
                 if(p.layers.isEmpty())Text("Start adding clocks, text or images in Advanced.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
                 p.layers.filter{it.kind in listOf("Photo","Photo collage","Calendar")}.forEach { l->
                     val choices=when(l.kind){
@@ -215,6 +223,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                             Text("Event titles can appear on your home screen.",fontSize=13.sp)
                             OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
                         }
+                        if(l.kind=="Calendar")CalendarFields(l,tick)
                     }
                 }
                 val picks=AppPicks.grouped(p)
@@ -222,13 +231,14 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 p.layers.filter{QuickStyles.needsSetup(it)&&it.kind!="Weather"&&!(picks && it.kind=="App shortcut")}.forEach{l->
                     Text(l.label,fontWeight=FontWeight.Medium)
                     when(l.kind){
-                        "Text","Countdown"->OutlinedTextField(l.value,{update(if(l.kind=="Countdown")l.withTarget(it) else l.copy(value=it.take(250)))},label={Text(if(l.kind=="Countdown")"Date (YYYY-MM-DD)" else "Text")},modifier=Modifier.fillMaxWidth())
+                        "Text"->OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
+                        "Countdown"->CountdownDate(l.value){update(l.withTarget(it))}
                         "Photo"->OutlinedButton(onClick={target=l.id;picker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text(if(l.photo.isEmpty())"Choose photo" else "Change photo")}
                         "GIF"->OutlinedButton(onClick={target=l.id;gif.launch(arrayOf("image/gif","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(if(l.gifFile.isEmpty())"Choose GIF" else "Change GIF")}
                         "Slideshow","Photo collage"->OutlinedButton(onClick={target=l.id;slides.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose photos ("+l.photos.size+")")}
                         "App shortcut"->OutlinedButton(onClick={appTarget=l.id;appSearch=""},modifier=Modifier.fillMaxWidth()){Text(if(l.app.isBlank())"Choose app" else runCatching{context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(l.app,0)).toString()}.getOrDefault("Change app"))}
-                        "World clock"->{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.zones.forEach{zone->FilterChip(selected=l.option==zone,onClick={update(l.copy(option=zone))},label={Text(zone.substringAfterLast('/').replace('_',' '))})}}}
-                        "Agenda"->{OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")};Text("Upcoming events stay on this device.",fontSize=12.sp)}
+                        "World clock"->CityPicker(l){zone,city->changed(WorldCities.set(current,l.id,zone,city))}
+                        "Agenda"->{OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")};Text("Upcoming events stay on this device.",fontSize=12.sp);CalendarFields(l,tick)}
                         "Checklist"->TaskFields(l){update(it)}
                         "Switch","Button"->InteractiveFields(l){update(it)}
                         "Screen time"->{OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")};Text("Approximate app foreground time today.",fontSize=12.sp)}
@@ -237,7 +247,6 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                         else->OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Configure "+l.kind)}
                     }
                 }
-                MotionSample(p,previewSize)
                 val weather=p.layers.filter{it.kind=="Weather"}
                 if(weather.isNotEmpty()){
                     val first=weather.first()
@@ -246,16 +255,22 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                         changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(latitude=lat,longitude=lon) else it}))
                     }
                 }
-                TextButton(onClick={visibilityOpen=!visibilityOpen}){Text(if(visibilityOpen)"Hide element list" else "Show or hide elements")}
-                if(visibilityOpen)p.layers.forEach{l->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(l.label,Modifier.weight(1f));Switch(checked=!l.hidden,onCheckedChange={update(l.copy(hidden=!it))})}}
-                OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Edit layout or add elements")}
+                LiveControls(p){changed(it)}
+                TapPanels(p){changed(it)}
+                if(p.kit.home.agenda && p.layers.none{it.kind=="Agenda"}){
+                    OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
+                    CalendarChoices(tick)
+                }
+                if(p.layers.any{it.kind=="Music bars" && !it.hidden})SpectrumControl(foregroundPreview() && motionAllowed() && !inspect,spectrum)
+                if(p.layers.any{it.kind in listOf("Track title","Artist","Album art","Progress","Play / pause","Music bars")}){
+                    PlayerAppearance(p){changed(it)}
+                    OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))},modifier=Modifier.fillMaxWidth()){Text("Connect music player")}
+                    Text("Allow notification access for album art and playback controls.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
+                }
+                MotionSample(p,previewSize)
             }
-            KitPanel(p,onChange)
-            revisions()
-            SmartRulePanel(p,onChange)
+            }
             if(message.isNotBlank())Text(message,fontSize=13.sp)
-            if(more){OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},modifier=Modifier.fillMaxWidth());if(!installed)OutlinedButton(onClick=onManual,modifier=Modifier.fillMaxWidth()){Text("Add using home-screen widget picker")}}
-            TextButton(onClick={more=!more}){Text(if(more)"Less options" else "More options")}
         })
         if(notice.isNotBlank())Text(notice,fontSize=12.sp,color=MaterialTheme.colorScheme.secondary,maxLines=4)
         HorizontalDivider()

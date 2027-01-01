@@ -5,9 +5,9 @@ Native Kotlin + Compose editor with RemoteViews home-screen widgets.
 Download MonoGlass.apk from [Releases](https://github.com/larroldxii/MonoGlass/releases/latest). Android 8.0+. Automated development releases are not intended for Play Store distribution. A persistent signing key must be configured in private repository secrets; without it, upgrades may require reinstalling and remove local presets.
 
 ## Gallery and appearance
-Use the filter button beside Search to change gallery density or preview cover and unfolded layouts together. Tap a heart to save a favorite. Tap a widget to edit it or choose Preview to see the design details.
+Search is at the top of the gallery, and the filter button changes gallery density or previews cover and unfolded layouts together. Add to home screen places a design as it is. Designs that need something first, such as a photo, a date or calendar access, open in the editor and say what is missing. Tap a widget to edit it, tap a heart to save a favorite, and use the ⋯ menu to preview or compare.
 
-Settings lets you choose a preview wallpaper, default gallery style, adaptive contrast for new templates and a preferred Fold display. Original keeps each template’s finish. Preview scenes stay inside the app. Your saved designs and installed widgets keep their existing settings.
+Settings is split into sections: Appearance, Widgets, Calendar, Music and home, Backups, Updates, Help and Advanced. Search looks through all of them. Appearance lets you choose a preview wallpaper, default gallery style, and adaptive contrast for new templates. Widgets has the preferred Fold display. Original keeps each template’s finish. Preview scenes stay inside the app. Your saved designs and installed widgets keep their existing settings.
 
 Choose Nocturne in the gallery for eight widgets on deep black glass, each with separate square and wide layouts. Nocturne is also a surface preset, so you can apply it to any design.
 
@@ -17,13 +17,20 @@ App list shows four apps with their names, and App grid shows nine icons, or ten
 
 The gallery opens on 82 selected designs. The rest are in Archive, the last category, and search looks through every template. Collections stay complete, and your favorites and recent templates still include archived designs.
 
-New widgets choose their layout by shape. A wide, short widget uses the wide layout at ordinary phone widths, and a widget one row tall gets a one-row layout with full-size text. Widgets you already placed keep their layout. To change this for a widget, open Compare layouts in the quick editor and use Fit short landscape widgets or One-row layout.
+New widgets choose their layout by shape. A wide, short widget uses the wide layout at ordinary phone widths, and a widget one row tall gets a one-row layout with full-size text. Widgets you already placed keep their layout. To change this for a widget, open Compare layouts under Layout in the quick editor and use Fit short landscape widgets or One-row layout.
 
 New widgets are set in DM Sans, which ships with the app under the [SIL Open Font License](app/src/main/assets/licenses/DM-Sans-OFL.txt). Placed widgets keep their font, and you can pick any font per layer. Live clocks are the exception: Android does not let a home screen load another app's fonts, so clocks use the phone's own font there and in previews.
 
 Previews use the size a widget has on the home screen. Launchers often give a 2×2 widget a space taller than it is wide, so its card is drawn square in the middle of that space. New designs open at 2×2, and editing a placed widget shows **On home screen**, its real size.
 
-The quick editor groups the ten surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
+The quick editor has four tabs. Style has the ten surface presets, corners, transparency and personal styles, with less common settings under Fine tuning. Content edits widget data. Layout has size previews and the element list. More has stacks and automatic changes. Undo, Compare, Versions and Live on home are in the row under the preview.
+
+## Taps and updates
+A tap on a widget opens the app that matches what you tapped: alarms for a clock, battery settings for the battery, your calendar for a date or month, your player for album art, and screen time for usage. Anything you chose yourself under Tap action still comes first, and photos and text open the editor. Turn this off for a widget with Tap opens the matching app under Content. To edit a widget, open it from Library.
+
+Battery widgets update when you plug in, and calendar widgets update when an event changes. While the app is running, battery widgets also follow the charge level and unplugging. Android does not wake a closed app for those two, so otherwise they update on the regular schedule.
+
+Under Calendar in Settings you can choose which calendars widgets show and the day the week starts. Both apply to every widget.
 
 ## Create
 Create starts a widget by type. Each of the twelve types shows a preview in the Flat look and opens in the quick editor. A new widget becomes a draft once you change something, and a discarded draft can be brought back with Undo until you leave the page. The earlier glass widgets, including the app grid with up to 12 apps, are under Classic widgets.
@@ -31,7 +38,7 @@ Create starts a widget by type. Each of the twelve types shows a preview in the 
 ## Backups
 Library shows the widgets on your home screen and every saved design with a preview. Search looks at names, folders and what a design contains, such as weather or music. The ⋯ menu on a design adds it to the home screen, duplicates, moves, shares or deletes it. Moving, restyling in bulk and deleting can be undone until you leave the page. Recently deleted keeps designs until you restore or erase them.
 
-MonoGlass keeps two automatic backups inside the app, which are removed if you uninstall it. In Settings, search for backup and choose a backup folder to also save a copy outside the app after changes. It keeps the last three days. To restore on another phone, import the newest file from Settings.
+MonoGlass keeps two automatic backups inside the app, which are removed if you uninstall it. In Settings, open Backups and choose a backup folder to also save a copy outside the app after changes. It keeps the last three days. To restore on another phone, import the newest file from Settings.
 
 ## Editor
 Templates for clocks, photos, battery, weather, music, app lists and grids. Custom canvas with up to 24 movable/resizable layers, undo/redo, zoom, pan, snapping, alignment, grouping, independent properties and local font/icon imports. Save, duplicate, import/export and manage installed widgets. If direct adding fails, long-press your launcher home screen, choose Widgets → MonoGlass and select a saved preset.
@@ -56,8 +63,8 @@ Templates for clocks, photos, battery, weather, music, app lists and grids. Cust
 ## Phase 4: advanced elements
 In Custom → Add layer:
 - Analog clock: native hour/minute hands; custom tint on Android 12 or newer.
-- Calendar: current month, Sunday-first, today highlighted. No personal calendar events yet.
-- Countdown: enter a target date in YYYY-MM-DD format.
+- Calendar: current month, today highlighted. The week starts on the day chosen in Settings.
+- Countdown: pick the target date on a calendar.
 - Ring: battery, track progress, RAM or internal storage usage; adjustable thickness and optional percent label.
 - System info: RAM, internal storage, battery level/temperature, charging status, uptime. No root permissions required.
 - Weather: search for a city or enter coordinates, then choose temperature, feels like, condition, humidity, wind, high/low or rain chance. New weather widgets start with your last location. Units follow your region, or pick °F or °C yourself. A reading more than two hours old is dimmed and marked with its age. Data and city search from Open-Meteo; review service terms before commercial use.

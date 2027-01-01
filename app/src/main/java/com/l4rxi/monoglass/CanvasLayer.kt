@@ -368,10 +368,10 @@ object CanvasArt {
                     if(l.option=="Index")SignatureArt.index(ctx,c,r,tint(l),time)
                     else AdvancedElements.analog(c,r,tint(l),time)
                 }
-                "Calendar"->if(l.option=="Dates")NocturneArt.month(c,r,tint(l),face(ctx,l))
-                else if(l.option=="Week strip" || l.option=="Week dates")NocturneArt.week(c,r,tint(l),face(ctx,l),l.option=="Week strip")
+                "Calendar"->if(l.option=="Dates")NocturneArt.month(c,r,tint(l),face(ctx,l),start=CalendarOptions.start(ctx))
+                else if(l.option=="Week strip" || l.option=="Week dates")NocturneArt.week(c,r,tint(l),face(ctx,l),l.option=="Week strip",start=CalendarOptions.start(ctx))
                 else if(l.option=="Week agenda")EditionArt.week(ctx,c,r,tint(l),sample,WidgetFonts.detail(ctx,l))
-                else if(l.option=="Paper" || l.option=="Sunday grid")SignatureArt.paper(c,r,tint(l),face(ctx,l),l.option=="Sunday grid",if(p.glassStyle==FlatArt.surface)face(ctx,l.copy(weight=700)) else null) else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l))
+                else if(l.option=="Paper" || l.option=="Sunday grid")SignatureArt.paper(c,r,tint(l),face(ctx,l),CalendarOptions.start(ctx),if(p.glassStyle==FlatArt.surface)face(ctx,l.copy(weight=700)) else null) else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l),CalendarOptions.start(ctx))
                 "Countdown"->if(l.option=="Deadline")EditionArt.deadline(c,r,l,tint(l),java.time.LocalDate.now(),
                     p.glassStyle==NocturneArt.surface,if(WidgetFonts.uses(l)){w->WidgetFonts.dm(ctx,w)} else null)
                     else text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
@@ -603,10 +603,11 @@ object CanvasArt {
         }
         val edit=Intent(ctx,WidgetEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("editing",true).setData(Uri.parse("monoglass://edit/$id"))
         val editPending=PendingIntent.getActivity(ctx,id,edit,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        v.setOnClickPendingIntent(R.id.custom_root,editPending)
+        v.setOnClickPendingIntent(R.id.custom_root,TapTargets.main(p)?.takeIf{!previewOnly}?.let{TapTargets.pending(ctx,id,it,p.kit.player)}?:editPending)
         v.removeAllViews(R.id.custom_layers)
         val wp=wdp*density;val hp=hdp*density
-        p.layers.filterNot{it.hidden}.forEach{l->
+        // Buttons and other chosen actions go on top, so an automatic target never covers one.
+        p.layers.filterNot{it.hidden}.sortedBy{if(TapTargets.automatic(p,it)==null)1 else 0}.forEach{l->
             val r=hitBounds(p,l,wp,hp,density);val clock=l.kind in listOf("Clock","Date","World clock") && !WidgetFonts.drawnDate(l);val analog=l.kind=="Analog clock"
             if(previewOnly && !clock && !analog)return@forEach
             val child=RemoteViews(ctx.packageName,when{
@@ -653,6 +654,7 @@ object CanvasArt {
                 }
             }
             if(analog&&android.os.Build.VERSION.SDK_INT>=31){val color=android.content.res.ColorStateList.valueOf(tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));child.setColorStateList(target,"setDialTintList",color);child.setColorStateList(target,"setHourHandTintList",color);child.setColorStateList(target,"setMinuteHandTintList",color)}
+            val automatic=if(previewOnly)null else TapTargets.automatic(p,l)
             val pending=if(previewOnly)null else if(l.kind=="Switch")WidgetActions.pending(ctx,id,"switch:"+l.id) else when(l.action){
                 in PlayerTools.timers->PlayerTools.timerAction(ctx,id,l)
                 in PlayerTools.modes->WidgetActions.pending(ctx,id,"mode:"+p.id+":"+l.id+":"+l.action)
@@ -660,9 +662,9 @@ object CanvasArt {
                 "Forward 10s"->WidgetActions.pending(ctx,id,"seekForward")
                 HomePanels.stats,HomePanels.events,HomePanels.weather,HomePanels.art->WidgetActions.pending(ctx,id,"panel:"+p.id+":"+l.action)
                 "Toggle details"->WidgetActions.pending(ctx,id,"details:"+p.id)
-                "Refresh"->WidgetActions.pending(ctx,id,"weather")
+                "Refresh"->if(l.kind=="Weather" && Weather.invalidLocation(Preset(type="Custom",layers=listOf(l))))editPending else WidgetActions.pending(ctx,id,"weather")
                 "Home Assistant"->HomeAssistant.pending(ctx,id,l.id)
-                "Open settings"->UtilityElements.shortcut(ctx,if (l.kind=="Agenda" && l.option=="Next countdown") "Calendar" else l.option)?.let{PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),it,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}
+                "Open settings"->if(TapTargets.needsCalendar(l) && !TapTargets.calendarAllowed(ctx))editPending else UtilityElements.shortcut(ctx,if(l.kind=="Agenda" && l.option !in UtilityElements.shortcuts)"Calendar" else l.option)?.let{PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),it,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}
                 "Edit widget"->editPending
                 "Previous"->WidgetActions.pending(ctx,id,"previous")
                 "Next"->WidgetActions.pending(ctx,id,"next")
@@ -670,6 +672,8 @@ object CanvasArt {
                 "Open app"->ctx.packageManager.getLaunchIntentForPackage(l.app)?.let{PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),it,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}
                 "Open URL"->runCatching{val uri=Uri.parse(l.url);if(uri.scheme !in listOf("https","http"))null else PendingIntent.getActivity(ctx,(id.toString()+l.id).hashCode(),Intent(Intent.ACTION_VIEW,uri),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}.getOrNull()
                 else->null
+            }?:automatic?.let{
+                if(TapTargets.needsCalendar(l) && !TapTargets.calendarAllowed(ctx))editPending else TapTargets.pending(ctx,id,it,p.kit.player)?:editPending
             }
             if(pending!=null){
                 child.setOnClickPendingIntent(target,pending)
@@ -678,7 +682,7 @@ object CanvasArt {
                     "Switch"->l.label+", "+l.value
                     "Button"->l.value.ifBlank{l.action}
                     "App shortcut"->"Open "+AppPicks.name(ctx,l)
-                    else->l.label+" · "+l.action
+                    else->l.label+" · "+(automatic?.let{"Open $it"}?:l.action)
                 })
             }
             if(clock||analog||pending!=null)v.addView(R.id.custom_layers,child)
