@@ -913,6 +913,8 @@ class StudioNavigationTest {
         navigate("Create")
         compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
         compose.onNodeWithText("Background").performScrollTo().performClick()
+        // The finish chips scroll sideways, so bring the button below them into view first.
+        compose.onNodeWithTag("wallpaper_preview").performScrollTo()
         compose.onNodeWithText("Solid").performScrollTo().performClick()
         compose.onNodeWithText("Solid").assertIsSelected()
         compose.onNodeWithText("↶ Undo").performScrollTo().assertIsEnabled().performClick()
