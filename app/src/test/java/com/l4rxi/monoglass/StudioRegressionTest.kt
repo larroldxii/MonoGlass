@@ -896,10 +896,15 @@ class StudioRegressionTest {
         assertEquals(1f,HomeSize.ratio(p,"Small"),0f)
         // Two by two is square on the home screen too. Other sizes fill their space.
         assertEquals(180 to 180,HomeSize.card(180,217))
+        // A Galaxy phone reports about 230 by 278 dp for a space it shows at 180 by 217.
+        assertEquals(230 to 230,HomeSize.card(230,278))
+        // Reported cells win over the size.
+        assertEquals(310 to 310,HomeSize.card(310,374,2 to 2))
+        assertEquals(216 to 217,HomeSize.card(216,217,3 to 2))
         for((w,h) in listOf(270 to 217,360 to 217,360 to 104,360 to 434,180 to 325))assertEquals(w to h,HomeSize.card(w,h))
         assertTrue(HomeSize.wide(p,"Wide"));assertFalse(HomeSize.wide(p,"Large"))
-        assertEquals(200 to 200,HomeSize.box(p,HomeSize.PLACED,200 to 230))
-        assertEquals(194 to 194,HomeSize.box(p.copy(kit=p.kit.copy(pages=listOf("a"))),HomeSize.PLACED,200 to 230))
+        assertEquals(200 to 200,HomeSize.box(p,HomeSize.PLACED,HomeSpace(200,230)))
+        assertEquals(194 to 194,HomeSize.box(p.copy(kit=p.kit.copy(pages=listOf("a"))),HomeSize.PLACED,HomeSpace(200,230)))
     }
 
     @Test fun drawnDatesTurnOverAfterMidnight(){

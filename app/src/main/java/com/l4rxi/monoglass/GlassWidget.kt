@@ -28,6 +28,7 @@ class GlassWidget: AppWidgetProvider() {
             try {
                 submit(c,id)
                 runCatching{DayTurn.schedule(c)}
+                runCatching{HomeSize.learn(c,id)}
                 WidgetHealth.rendered(c,id,true,android.os.SystemClock.elapsedRealtime()-started)
             } catch(e:Exception){
                 WidgetHealth.rendered(c,id,false,android.os.SystemClock.elapsedRealtime()-started)
@@ -69,7 +70,7 @@ class GlassWidget: AppWidgetProvider() {
         }
         fun views(c:Context,id:Int,p:Preset,overrideW:Int?=null,overrideH:Int?=null,previewOnly:Boolean=false):RemoteViews {
             val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val wdp=(overrideW?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200).takeIf{it>0}?:200).coerceIn(36,1200); val hdp=(overrideH?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140).takeIf{it>0}?:140).coerceIn(24,1200)
-            val (w,h)=HomeSize.card(wdp,hdp);val density=c.resources.displayMetrics.density
+            val (w,h)=HomeSize.card(wdp,hdp,HomeSize.span(o));val density=c.resources.displayMetrics.density
             val x=((wdp-w)*density/2).toInt();val y=((hdp-h)*density/2).toInt()
             return draw(c,id,p,w,h,previewOnly).apply{setViewPadding(android.R.id.background,x,y,x,y)}
         }
