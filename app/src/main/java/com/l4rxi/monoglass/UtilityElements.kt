@@ -50,7 +50,7 @@ object UtilityElements {
             val now=System.currentTimeMillis();val uri=CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath((now-86400000L).toString()).appendPath((now+hours*3600000L).toString()).build()
             val projection=arrayOf(CalendarContract.Instances.TITLE,CalendarContract.Instances.BEGIN,CalendarContract.Instances.ALL_DAY,CalendarContract.Instances.END)
             val today=LocalDate.now()
-            val result=mutableListOf<String>();ctx.contentResolver.query(uri,projection,"visible=1",null,CalendarContract.Instances.BEGIN+" ASC")?.use{cursor->
+            val result=mutableListOf<String>();ctx.contentResolver.query(uri,projection,CalendarOptions.filter(ctx),null,CalendarContract.Instances.BEGIN+" ASC")?.use{cursor->
                 while(cursor.moveToNext()&&result.size<5){if (upcomingOnly && (cursor.getInt(2)==1 || cursor.getLong(1)<now)) continue
                     // The search starts a day early for all-day events, so skip whatever is already over.
                     if(if(cursor.getInt(2)==1)days(cursor.getLong(1),cursor.getLong(3),true).endInclusive<today else maxOf(cursor.getLong(1),cursor.getLong(3))<now)continue
@@ -72,9 +72,10 @@ object UtilityElements {
         name+if(cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))" · Online" else " · No internet"
     }.getOrDefault("Unavailable")
     fun shortcut(ctx:Context,option:String):Intent?{
-        val action=when(option){"Wi-Fi"->Settings.ACTION_WIFI_SETTINGS;"Bluetooth"->Settings.ACTION_BLUETOOTH_SETTINGS;"Display"->Settings.ACTION_DISPLAY_SETTINGS;"Sound"->Settings.ACTION_SOUND_SETTINGS;"Battery"->Settings.ACTION_BATTERY_SAVER_SETTINGS;"Calendar"->null;else->Settings.ACTION_SETTINGS}
-        val i=if(option=="Alarm")Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS) else if(option=="Storage")Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) else if(option=="Accessibility")Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) else if(action==null)Intent(Intent.ACTION_VIEW,CalendarContract.CONTENT_URI)else Intent(action)
-        return i.takeIf{it.resolveActivity(ctx.packageManager)!=null||action!=null}
+        if(option=="Calendar")return TapTargets.calendar(ctx)
+        if(option=="Alarm")return TapTargets.alarms(ctx)
+        val action=when(option){"Wi-Fi"->Settings.ACTION_WIFI_SETTINGS;"Bluetooth"->Settings.ACTION_BLUETOOTH_SETTINGS;"Display"->Settings.ACTION_DISPLAY_SETTINGS;"Sound"->Settings.ACTION_SOUND_SETTINGS;"Battery"->Settings.ACTION_BATTERY_SAVER_SETTINGS;else->Settings.ACTION_SETTINGS}
+        return Intent(when(option){"Storage"->Settings.ACTION_INTERNAL_STORAGE_SETTINGS;"Accessibility"->Settings.ACTION_ACCESSIBILITY_SETTINGS;else->action})
     }
     fun rows(c:Canvas,r:RectF,l:CanvasLayer,scale:Float,rows:List<String>,check:Boolean,face:Typeface=Typeface.DEFAULT){
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=(Color.parseColor(l.color) and 0xffffff) or ((l.opacity*255/100) shl 24);textSize=(l.size*scale).coerceAtMost(r.height()/rows.size.coerceAtLeast(1)*.55f);typeface=face}

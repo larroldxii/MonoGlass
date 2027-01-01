@@ -146,6 +146,22 @@ class StudioNavigationTest {
         }
     }
 
+    private fun openSection(name:String){
+        navigate("Settings")
+        compose.onNodeWithTag("settings_"+name).performScrollTo().performClick()
+        waitForTag("settings_back")
+    }
+
+    /** Preview, Compare and Inspect are in the menu of each gallery card. */
+    private fun cardMenu(title:String,item:String){
+        waitForTag("more_"+title)
+        compose.onNodeWithTag("more_"+title).performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitForTag(item+title)
+        compose.onNodeWithTag(item+title).performClick()
+        compose.waitForIdle()
+    }
+
     private fun openClassic(type:String) {
         if(compose.onAllNodesWithTag("create_"+type,useUnmergedTree=true).fetchSemanticsNodes().isEmpty())
             compose.onNodeWithTag("classic_types").performScrollTo().performClick()
@@ -221,7 +237,7 @@ class StudioNavigationTest {
 
     private fun assertSettings() {
         compose.onNodeWithTag("settings_page",useUnmergedTree=true).assertIsDisplayed()
-        compose.onNodeWithText("Software update",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings_Updates",useUnmergedTree=true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("nav_Settings").assertIsDisplayed()
         compose.onNodeWithTag("nav_Explore").assertDoesNotExist()
         compose.onNodeWithTag("nav_Gallery").assertIsDisplayed()
@@ -457,6 +473,7 @@ class StudioNavigationTest {
         navigate("Gallery")
         compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).performScrollTo().performClick()
         waitForTag("quick_preview")
+        compose.onNodeWithText("Layout").performScrollTo().performClick()
         compose.onNodeWithText("Compare layouts").performScrollTo().performClick()
         // New templates start with both shape-based layouts on, and each can be switched off.
         for(tag in listOf("landscape_fit","strip_fit")){
@@ -494,7 +511,7 @@ class StudioNavigationTest {
         compose.waitForIdle()
         compose.onNodeWithText("2 / 6",substring=true).assertExists()
         compose.onNodeWithText("Close").performClick()
-        compose.onNodeWithTag("detail_Night line").performScrollTo().performClick()
+        cardMenu("Night line","detail_")
         waitForTag("try_template")
         compose.onNodeWithTag("try_template").performScrollTo().performClick()
         waitForTag("interactive_preview")
@@ -569,7 +586,7 @@ class StudioNavigationTest {
             compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).assertDoesNotExist()
         }
         compose.onNodeWithTag("category_All").performScrollTo().performClick()
-        navigate("Settings")
+        openSection("Appearance")
         val previous=StudioPreferences(compose.activity).accent
         val next=if(previous=="Mint") "Ice" else "Mint"
         compose.onNodeWithTag("accent_"+next,useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput { click() }
@@ -654,7 +671,7 @@ class StudioNavigationTest {
     }
 
     @Test fun widgetHealthOpensAndRestores(){
-        navigate("Settings")
+        openSection("Help")
         compose.onNodeWithTag("open_health").performScrollTo().performClick()
         waitForTag("widget_health")
         compose.activityRule.scenario.recreate()
@@ -1083,7 +1100,70 @@ class StudioNavigationTest {
         compose.onNodeWithText("Widget performance").assertExists()
         compose.onNodeWithText("Software update").assertDoesNotExist()
         compose.onNodeWithTag("settings_search").performTextClearance()
-        compose.onNodeWithText("Software update").assertExists()
+        compose.onNodeWithTag("settings_Updates").assertExists()
+        compose.onNodeWithText("Widget performance").assertDoesNotExist()
+    }
+
+    @Test fun settingsSectionsOpenAndBackReturns(){
+        navigate("Settings")
+        for(section in SettingsIndex.sections){
+            compose.onNodeWithTag("settings_"+section.name).performScrollTo().performClick()
+            waitForTag("settings_back")
+            compose.onNodeWithTag("settings_page").assertTextEquals(section.name)
+            compose.onNodeWithTag("settings_search").assertDoesNotExist()
+            compose.onNodeWithTag("settings_back").performClick()
+            waitForTag("settings_search")
+        }
+        openSection("Calendar")
+        val choice=CalendarOptions.startChoice(compose.activity)
+        try{
+            compose.onNodeWithTag("week_Monday").performScrollTo().performClick().assertIsSelected()
+            check(CalendarOptions.start(compose.activity)==java.time.DayOfWeek.MONDAY)
+        }finally{CalendarOptions.chooseStart(compose.activity,choice)}
+        compose.activityRule.scenario.recreate()
+        waitForTag("settings_back")
+        compose.runOnUiThread{compose.activity.onBackPressedDispatcher.onBackPressed()}
+        waitForTag("settings_search")
+    }
+
+    @Test fun unfinishedDesignsAskBeforeAdding(){
+        navigate("Gallery")
+        compose.onNodeWithTag("template_search").type("until then")
+        waitForTag("add_Until then")
+        compose.onNodeWithTag("add_Until then").performScrollTo().performClick()
+        waitForTag("quick_preview")
+        compose.onNodeWithText("Choose your date, then tap Add to home screen.").assertExists()
+        compose.onNodeWithTag("countdown_date").performScrollTo().performClick()
+        compose.onNodeWithText("Set date").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("More").performScrollTo().performClick()
+        compose.onNodeWithTag("stack_controls").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("countdown_date").assertDoesNotExist()
+    }
+
+    @Test fun worldClockFindsCitiesWithoutAConnection(){
+        navigate("Gallery")
+        compose.onNodeWithTag("template_search").type("across the world")
+        waitForTag("template_Across the world")
+        compose.onNodeWithTag("template_Across the world",useUnmergedTree=true).performScrollTo().performClick()
+        waitForTag("quick_preview")
+        compose.onAllNodesWithTag("city_search").onFirst().performScrollTo().type("Honolulu")
+        waitForTag("city_Pacific/Honolulu")
+        compose.onNodeWithTag("city_Pacific/Honolulu").performScrollTo().performClick()
+        compose.onAllNodesWithTag("clock_city").onFirst().assertTextEquals("Showing Honolulu")
+    }
+
+    @Test fun readingsOpenTheirOwnApps(){
+        compose.activityRule.scenario.onActivity{c->
+            val host=android.appwidget.AppWidgetHostView(c)
+            val p=Preset(type="Custom",layers=listOf(CanvasLayer.create("Battery").copy(x=0f,y=0f,width=.5f,height=.5f)))
+            fun clickable(item:Preset):Boolean{
+                val layers=CanvasArt.views(c,-1,item,240,220).apply(c,host).findViewById<android.view.ViewGroup>(R.id.custom_layers)
+                return (0 until layers.childCount).any{layers.getChildAt(it).findViewById<android.view.View>(R.id.layer_hit)?.hasOnClickListeners()==true}
+            }
+            check(clickable(p))
+            check(!clickable(p.copy(kit=p.kit.copy(home=HomeOptions(taps=false)))))
+        }
     }
     @Test fun designCodeImageRoundTrip(){
         val p=PremiumGallery.studio.first().build()
@@ -1129,7 +1209,6 @@ class StudioNavigationTest {
         compose.onNodeWithTag("template_Time / mono",useUnmergedTree=true).assertDoesNotExist()
         compose.onNodeWithTag("category_All").performScrollTo().performClick()
         waitForTag("template_Time / mono")
-        compose.onNodeWithContentDescription("Search templates").performClick()
         compose.onNodeWithTag("template_search").type("glass reflections")
         waitForTag("template_Glass reflections")
     }
@@ -1137,8 +1216,7 @@ class StudioNavigationTest {
     @Test fun compareNewGalleryCards(){
         navigate("Gallery")
         compose.onNodeWithTag("category_Meridian").performScrollTo().performClick()
-        waitForTag("compare_card_Minute marks")
-        compose.onNodeWithTag("compare_card_Minute marks").performScrollTo().performClick()
+        cardMenu("Minute marks","compare_card_")
         compose.onNodeWithTag("compare_card_Counter 24").performScrollTo().performClick()
         waitForTag("gallery_pair")
         compose.onNodeWithText("Choose another").performScrollTo().performClick()
@@ -1158,10 +1236,8 @@ class StudioNavigationTest {
         navigate("Gallery")
         fun tap(tag:String){compose.onNodeWithTag(tag,useUnmergedTree=true).performScrollTo().performClick()}
         tap("category_Music & media")
-        compose.onNodeWithContentDescription("Search templates").performClick()
         compose.onNodeWithTag("template_search").type("playing wide music")
-        waitForTag("detail_Now playing")
-        tap("detail_Now playing")
+        cardMenu("Now playing","detail_")
         waitForTag("quick_adjust")
         tap("quick_adjust")
         compose.onNodeWithText("Serif").performScrollTo().performClick().assertIsSelected()
@@ -1203,7 +1279,7 @@ class StudioNavigationTest {
         compose.onNodeWithTag("save_group").performClick()
         if(!existed)tap("favorite_"+title)
         tap("category_All")
-        tap("detail_"+title)
+        cardMenu(title,"detail_")
         tap("compare_finish_Frost")
         compose.onNodeWithText("✓ Frost").assertExists()
         compose.onNodeWithText("Use design").performClick()
@@ -1490,7 +1566,7 @@ class StudioNavigationTest {
         compose.onNodeWithTag("gallery_filters").performClick()
         compose.onNodeWithTag("gallery_Unfolded").performScrollTo().performClick()
         compose.onNodeWithTag("category_Fold Exclusive").performScrollTo().performClick()
-        compose.onNodeWithTag("detail_Dual Panel").performScrollTo().performClick()
+        cardMenu("Dual Panel","detail_")
         waitForTag("gallery_style")
         compose.onNodeWithTag("gallery_style").performScrollTo().performClick()
         compose.onNodeWithText("Randomize").performScrollTo().performClick()
@@ -1511,7 +1587,8 @@ class StudioNavigationTest {
                     check(view!=null)
                     val preview=StudioParts.forWidth(p,width)
                     val density=c.resources.displayMetrics.density
-                    val clocks=preview.layers.filter{!it.hidden && it.kind in listOf("Clock","Date","World clock","Analog clock") && !WidgetFonts.drawnDate(it)}
+                    // Automatic tap targets go below chosen actions.
+                    val clocks=preview.layers.sortedBy{if(TapTargets.automatic(preview,it)==null)1 else 0}.filter{!it.hidden && it.kind in listOf("Clock","Date","World clock","Analog clock") && !WidgetFonts.drawnDate(it)}
                     val parent=view.findViewById<android.view.ViewGroup>(R.id.custom_layers)
                     val native=(0 until parent.childCount).map{parent.getChildAt(it)}
                         .filter{it.id==R.id.clock_bounds || it.id==R.id.analog_bounds}
@@ -1537,7 +1614,7 @@ class StudioNavigationTest {
         val preferences=compose.activity.getSharedPreferences("studio_appearance",0)
         val previous=StudioAppearance(preferences)
         try{
-            navigate("Settings")
+            openSection("Appearance")
             compose.onNodeWithText("Preview wallpaper").performScrollTo().performClick()
             compose.onNodeWithTag("choice_Dusk").performClick()
             compose.onNodeWithText("Default style").performScrollTo().performClick()
@@ -1686,8 +1763,7 @@ class StudioNavigationTest {
         }finally{session.release()}
         navigate("Gallery")
         compose.onNodeWithTag("category_Hi-Fi").performScrollTo().performClick()
-        waitForTag("detail_Turntable")
-        compose.onNodeWithTag("detail_Turntable").performScrollTo().performClick()
+        cardMenu("Turntable","detail_")
         waitForTag("template_detail")
         compose.onNodeWithText("Use design").performClick()
         compose.onNodeWithText("Content").performScrollTo().performClick()
@@ -1700,7 +1776,7 @@ class StudioNavigationTest {
         val app=c.packageName
         navigate("Gallery")
         compose.onNodeWithTag("category_Productivity").performScrollTo().performClick()
-        waitForTag("detail_App list")
+        waitForTag("template_App list")
         compose.onNodeWithTag("template_App list",useUnmergedTree=true).performScrollTo().performClick()
         waitForTag("quick_preview")
         compose.onNodeWithText("Content").performScrollTo().performClick()
@@ -1735,8 +1811,7 @@ class StudioNavigationTest {
     @Test fun templateDetailsAndMusicEditor(){
         navigate("Gallery")
         compose.onNodeWithTag("category_Hi-Fi").performScrollTo().performClick()
-        waitForTag("detail_Turntable")
-        compose.onNodeWithTag("detail_Turntable").performScrollTo().performClick()
+        cardMenu("Turntable","detail_")
         waitForTag("template_detail")
         compose.onNodeWithTag("template_detail").assert(hasText("Turntable"))
         compose.onNodeWithText("Use design").performClick()

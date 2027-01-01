@@ -105,7 +105,7 @@ internal object EditionArt {
         val icon=if(instant.atZone(city).hour in 6..17)"Sun" else "Moon"
         symbol(c,icon,x,y,unit*1.24f,ink)
         val left=x+unit*1.1f
-        text(c,zone.substringAfterLast('/').replace('_',' '),left,y-unit*.56f,r.right-left,unit,ink,true,face=face)
+        text(c,WorldCities.name(clock),left,y-unit*.56f,r.right-left,unit,ink,true,face=face)
         text(c,offset(instant,city,ZoneId.systemDefault()),left,y+unit*.63f,r.right-left,unit*.78f,fade(ink,.76f),true,face=face)
     }
 
@@ -153,22 +153,22 @@ internal object EditionArt {
 
     private data class WeekEvent(val day:LocalDate,val time:String,val title:String)
 
-    private fun weekEvents(ctx:Context,monday:LocalDate):List<WeekEvent>{
+    private fun weekEvents(ctx:Context,first:LocalDate):List<WeekEvent>{
         val zone=ZoneId.systemDefault()
         val result=mutableListOf<WeekEvent>()
-        val start=monday.atStartOfDay(zone).toInstant().toEpochMilli()
+        val start=first.atStartOfDay(zone).toInstant().toEpochMilli()
         val uri=android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon()
             .appendPath((start-86400000L).toString()).appendPath((start+9*86400000L).toString()).build()
         val columns=arrayOf(android.provider.CalendarContract.Instances.BEGIN,
             android.provider.CalendarContract.Instances.ALL_DAY,android.provider.CalendarContract.Instances.TITLE,
             android.provider.CalendarContract.Instances.END)
-        ctx.contentResolver.query(uri,columns,"visible=1",null,"begin ASC")?.use{cursor->
+        ctx.contentResolver.query(uri,columns,CalendarOptions.filter(ctx),null,"begin ASC")?.use{cursor->
             while(cursor.moveToNext() && result.size<256){
                 val all=cursor.getInt(1)==1
                 val stamp=Instant.ofEpochMilli(cursor.getLong(0)).atZone(if(all)ZoneOffset.UTC else zone)
                 val covered=UtilityElements.days(cursor.getLong(0),cursor.getLong(3),all,zone)
                 for(i in 0L..6L){
-                    val day=monday.plusDays(i)
+                    val day=first.plusDays(i)
                     if(day !in covered)continue
                     val time=if(all)"All day" else if(day>covered.start)"Ongoing" else HourStyle.format(stamp.toLocalTime(),HourStyle.is24(ctx))
                     result.add(WeekEvent(day,time,cursor.getString(2)?.take(96)?:"Event"))
@@ -180,13 +180,13 @@ internal object EditionArt {
 
     fun week(ctx:Context,c:Canvas,r:RectF,ink:Int,sample:Boolean,face:Typeface=Typeface.DEFAULT){
         val today=LocalDate.now()
-        val monday=today.minusDays(today.dayOfWeek.value-1L)
+        val first=today.minusDays((today.dayOfWeek.value-CalendarOptions.start(ctx).value+7L)%7)
         val connected=ctx.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)==0
         val rows=when{
             sample->listOf(WeekEvent(today,"10:30","Design review"),WeekEvent(today,"12:15","Lunch with Sam"),
-                WeekEvent(monday,HourStyle.show("09:00",HourStyle.is24(ctx)),"Planning"),WeekEvent(monday.plusDays(5),HourStyle.show("15:00",HourStyle.is24(ctx)),"Walk"))
+                WeekEvent(first,HourStyle.show("09:00",HourStyle.is24(ctx)),"Planning"),WeekEvent(first.plusDays(5),HourStyle.show("15:00",HourStyle.is24(ctx)),"Walk"))
             !connected->emptyList()
-            else->runCatching{weekEvents(ctx,monday)}.getOrNull()
+            else->runCatching{weekEvents(ctx,first)}.getOrNull()
         }
         val w=r.width()
         val h=r.height()
@@ -195,7 +195,7 @@ internal object EditionArt {
         text(c,today.format(DateTimeFormatter.ofPattern("MMMM yyyy",locale)),w*.04f,h*.095f,w*.92f,h*.105f,ink,true,face=face)
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
         repeat(7){i->
-            val day=monday.plusDays(i.toLong())
+            val day=first.plusDays(i.toLong())
             val x=w*(i+.5f)/7
             val size=min(h*.085f,w*.071f)
             text(c,day.dayOfWeek.getDisplayName(TextStyle.NARROW,locale),x,h*.25f,w/8,size*.84f,fade(ink,.75f),face=face)

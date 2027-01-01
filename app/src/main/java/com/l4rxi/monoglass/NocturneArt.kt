@@ -1,6 +1,7 @@
 package com.l4rxi.monoglass
 
 import android.graphics.*
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
@@ -134,9 +135,8 @@ internal object NocturneArt {
     }
 
     /** Dates only. The month name belongs to the layout around it. */
-    fun month(c:Canvas,r:RectF,ink:Int,face:Typeface,today:LocalDate=LocalDate.now(),locale:Locale=Locale.getDefault()){
+    fun month(c:Canvas,r:RectF,ink:Int,face:Typeface,today:LocalDate=LocalDate.now(),locale:Locale=Locale.getDefault(),start:DayOfWeek=WeekFields.of(locale).firstDayOfWeek){
         val first=today.withDayOfMonth(1)
-        val start=WeekFields.of(locale).firstDayOfWeek
         val offset=(first.dayOfWeek.value-start.value+7)%7
         val rows=(offset+first.lengthOfMonth()+6)/7+1
         val w=r.width()/7
@@ -160,7 +160,8 @@ internal object NocturneArt {
     }
 
     /** This week in one row. A month grid needs more height than a single launcher cell. */
-    fun week(c:Canvas,r:RectF,ink:Int,face:Typeface,named:Boolean,today:LocalDate=LocalDate.now(),locale:Locale=Locale.getDefault()){
+    fun week(c:Canvas,r:RectF,ink:Int,face:Typeface,named:Boolean,today:LocalDate=LocalDate.now(),locale:Locale=Locale.getDefault(),
+             start:DayOfWeek=WeekFields.of(locale).firstDayOfWeek){
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{typeface=face}
         var left=r.left
         if(named){
@@ -176,7 +177,7 @@ internal object NocturneArt {
             left+=width
         }
         val step=(r.right-left)/7
-        val first=today.with(WeekFields.of(locale).dayOfWeek(),1)
+        val first=today.minusDays((today.dayOfWeek.value-start.value+7L)%7)
         p.textAlign=Paint.Align.CENTER
         for(i in 0..6){
             val day=first.plusDays(i.toLong())

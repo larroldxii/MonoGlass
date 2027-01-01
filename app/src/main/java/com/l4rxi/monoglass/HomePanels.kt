@@ -14,10 +14,10 @@ import org.json.JSONArray
 data class HomeOptions(
     val agenda:Boolean=false,val forecast:Boolean=false,val record:Boolean=false,
     val wideStyle:String="",val landscape:Boolean=false,val threshold:Int=20,val hours:List<Int> = listOf(6,9,17,22),
-    val live:Boolean=false,val stats:Boolean=false,val strip:Boolean=false
+    val live:Boolean=false,val stats:Boolean=false,val strip:Boolean=false,val taps:Boolean=true
 ){
     fun json()=JSONObject().put("agenda",agenda).put("forecast",forecast).put("record",record)
-        .put("wideStyle",wideStyle).put("landscape",landscape).put("threshold",threshold).put("hours",JSONArray(hours)).put("live",live).put("stats",stats).put("strip",strip)
+        .put("wideStyle",wideStyle).put("landscape",landscape).put("threshold",threshold).put("hours",JSONArray(hours)).put("live",live).put("stats",stats).put("strip",strip).put("taps",taps)
     companion object{
         fun parse(o:JSONObject?):HomeOptions{
             if(o==null)return HomeOptions()
@@ -27,7 +27,7 @@ data class HomeOptions(
                 o.optString("wideStyle").takeIf{it in QuickStyles.presets}.orEmpty(),
                 o.optBoolean("landscape"),o.optInt("threshold",20).coerceIn(5,50),
                 starts.takeIf{it.all{h->h in 0..23} && it.zipWithNext().all{(a,b)->a<b}}?:HomeOptions().hours,
-                o.optBoolean("live"),o.optBoolean("stats"),o.optBoolean("strip"))
+                o.optBoolean("live"),o.optBoolean("stats"),o.optBoolean("strip"),o.optBoolean("taps",true))
         }
     }
 }
@@ -94,8 +94,14 @@ internal object HomePanels {
 @Composable internal fun TapPanels(p:Preset,change:(Preset)->Unit){
     val available=p.layers.mapNotNull(HomePanels::action).toSet()
     val options=p.kit.home
-    if(available.isEmpty())return
     fun update(next:HomeOptions)=change(p.copy(kit=p.kit.copy(home=next)))
+    TapTargets.summary(p)?.let{targets->
+        FilterChip(options.taps,{update(options.copy(taps=!options.taps))},
+            {Text("Tap opens the matching app")},modifier=Modifier.testTag("tap_apps"))
+        Text(if(options.taps)"On your home screen, a tap opens $targets. Edit this widget from Library, or press and hold it on your home screen."
+            else "On your home screen, a tap opens this editor.",fontSize=12.sp)
+    }
+    if(available.isEmpty())return
     if(HomePanels.stats in available){
         FilterChip(options.stats,{update(options.copy(stats=!options.stats))},
             {Text("Tap to cycle statistics")},modifier=Modifier.testTag("tap_stats"))

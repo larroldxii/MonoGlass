@@ -605,13 +605,14 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
             }
         }
         if(active.kind=="Music bars")Text("Decorative playback animation, not a measured audio waveform. Home screen displays static bars.",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)
-        if(active.kind=="World clock"){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.zones.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o.substringAfterLast('/').replace('_',' '))})}}}
+        if(active.kind=="World clock")CityPicker(active){zone,city->checkpoint();changed(WorldCities.set(current,active.id,zone,city))}
         if(active.kind=="Agenda")OutlinedButton(onClick={calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)}){Text("Connect calendar")}
+        if(TapTargets.needsCalendar(active) || active.kind=="Calendar")CalendarFields(active)
         if(active.kind=="Checklist")TaskFields(active){replace(it)}
         if(active.kind=="Screen time")OutlinedButton(onClick={context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))}){Text("Allow usage access")}
         if(active.kind=="Settings shortcut")Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){UtilityElements.shortcuts.forEach{o->FilterChip(selected=active.option==o,onClick={edit(active.copy(option=o))},label={Text(o)})}}
         if(active.kind=="Countdown"){
-            OutlinedTextField(active.value,{replace(active.withTarget(it))},label={Text("Target date · YYYY-MM-DD")},singleLine=true,modifier=Modifier.fillMaxWidth())
+            CountdownDate(active.value){edit(active.withTarget(it))}
             Text(AdvancedElements.countdown(active.value),color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
         }
         if(active.kind=="Battery")FilterChip(active.option=="Charging bar",{edit(active.copy(option=if(active.option=="Charging bar")"" else "Charging bar"))},{Text("Charging bar")})
@@ -728,7 +729,8 @@ fun CanvasEditor(p:Preset, previewSize:String, onSettings:()->Unit, onSimple:()-
         }
         if(active.kind !in listOf("Checklist","Switch"))TextButton(onClick={actionOpen=!actionOpen}){Text(if(actionOpen)"▾ Tap action" else "› Tap action")}
         if(actionOpen && active.kind !in listOf("Checklist","Switch")){
-        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){CanvasLayer.actions.filter{it!="Home Assistant"||active.kind=="HA control"}.forEach{a->FilterChip(selected=active.action==a,onClick={edit(active.copy(action=a,showWhen=if(a=="Toggle details")"Always" else active.showWhen,value=if(active.kind=="Button"&&active.value==active.action)a else active.value))},label={Text(a)})}}
+        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){CanvasLayer.actions.filter{it!="Home Assistant"||active.kind=="HA control"}.forEach{a->FilterChip(selected=active.action==a,onClick={edit(active.copy(action=a,showWhen=if(a=="Toggle details")"Always" else active.showWhen,value=if(active.kind=="Button"&&active.value==active.action)a else active.value))},label={Text(if(a=="None" && source.kit.home.taps && TapTargets.subject(active)!=null)"Automatic" else a)})}}
+        if(source.kit.home.taps && active.action=="None")TapTargets.subject(active)?.let{Text("Tapping opens $it.",fontSize=12.sp)}
         if(active.action in PlayerTools.modes)Text("Requires a player session offering this control. A dash means unavailable.")
         if(active.action in PlayerTools.timers)Text("Opens your Clock app with the selected duration.")
         if(active.kind=="App shortcut"||active.action=="Open app")OutlinedButton(onClick={search="";choosingApp=true},modifier=Modifier.fillMaxWidth()){Text(if(active.app.isBlank())"Choose app" else active.app)}

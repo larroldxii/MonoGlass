@@ -14,12 +14,11 @@ import androidx.work.*
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
-@Composable internal fun MaintenanceOptions(){
+@Composable internal fun SaverOption(){
     val c=LocalContext.current
     val prefs=remember{c.getSharedPreferences("studio_power",0)}
     var saver by remember{mutableStateOf(manualSaver(c))}
-    var daily by remember{mutableStateOf(prefs.getBoolean("daily",false))}
-    Row(Modifier.fillMaxWidth()){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
         Text("Battery saver · hourly refresh",Modifier.weight(1f))
         Switch(saver,{enabled->
             saver=enabled
@@ -29,7 +28,13 @@ import org.json.JSONObject
         })
     }
     Text("Slows playback updates and pauses automatic previews. Android Battery Saver also reduces motion automatically.",style=MaterialTheme.typography.bodySmall)
-    Row(Modifier.fillMaxWidth().padding(top=8.dp)){
+}
+
+@Composable internal fun DailyBackupOption(){
+    val c=LocalContext.current
+    val prefs=remember{c.getSharedPreferences("studio_power",0)}
+    var daily by remember{mutableStateOf(prefs.getBoolean("daily",false))}
+    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
         Text("Daily backup while charging",Modifier.weight(1f))
         Switch(daily,{enabled->
             val wm=WorkManager.getInstance(c)

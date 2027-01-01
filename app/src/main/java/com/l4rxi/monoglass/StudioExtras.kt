@@ -101,6 +101,7 @@ internal object DesignSets{
     }){Text("Create · "+when{matched.isNotEmpty()->4;starter->5;else->picked.size})}},dismissButton={TextButton(onClick={open=false}){Text("Cancel")}})
 }
 
+/** Meant for a row that scrolls sideways, such as [EditTools]. Live preview runs only while this is on screen. */
 @Composable internal fun RevisionTools(id:Int,original:Preset,draft:Preset,restore:(Preset)->Unit){
     val c=LocalContext.current
     val focus=androidx.compose.ui.platform.LocalFocusManager.current
@@ -122,8 +123,7 @@ internal object DesignSets{
             live=false
         }
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(6.dp)){
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
         if(installed){
             FilterChip(selected=live,onClick={failure=false;live=!live},modifier=Modifier.testTag("home_preview"),
                 label={Text(if(live)"Live · 2 min" else "Live on home")})

@@ -70,6 +70,11 @@ internal object DeviceChanges {
         }
         runCatching{
             var level=-1
+            var status=-1
+            val battery=Runnable{
+                LiveSources.render(c,"Battery",LiveSources::battery)
+                LiveSources.arm(c)
+            }
             val receiver=object:BroadcastReceiver(){
                 override fun onReceive(context:Context,intent:Intent){
                     if(intent.action==Intent.ACTION_BATTERY_CHANGED){
@@ -77,6 +82,14 @@ internal object DeviceChanges {
                             intent.getIntExtra(BatteryManager.EXTRA_SCALE,100).coerceAtLeast(1)
                         val previous=level
                         level=next
+                        // The first broadcast only reports the current state. Voltage and temperature also land here.
+                        val charge=intent.getIntExtra(BatteryManager.EXTRA_STATUS,-1)
+                        val plugged=status!=-1 && charge!=status
+                        status=charge
+                        if(plugged || previous>=0 && previous!=next && (!savingPower(c) || next%5==0)){
+                            handler.removeCallbacks(battery)
+                            handler.postDelayed(battery,600)
+                        }
                         if(previous>=0 && (next<=20)!=(previous<=20))LiveMotion.refresh(c)
                         if(previous!=next && previous>=0 && minOf(next,previous)<=50){
                             val store=Store(c)

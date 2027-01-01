@@ -1047,4 +1047,87 @@ class StudioRegressionTest {
         assertTrue(Weather.invalidLocation(p))
         assertEquals(setOf("1.0" to "2.0"),Weather.locations(Starters.classic("Weather","1.0" to "2.0")))
     }
+
+    private fun one(kind:String,option:String="")=CanvasLayer.create(kind).copy(option=option)
+    private fun card(vararg layers:CanvasLayer)=Preset(type="Custom",layers=layers.toList())
+
+    @Test fun tapsOpenTheAppThatMatchesTheReading(){
+        assertEquals(TapTargets.ALARMS,TapTargets.subject(one("Clock")))
+        assertEquals(TapTargets.BATTERY,TapTargets.subject(one("Battery")))
+        assertEquals(TapTargets.CALENDAR,TapTargets.subject(one("Calendar")))
+        assertEquals(TapTargets.MUSIC,TapTargets.subject(one("Album art")))
+        assertEquals(TapTargets.USAGE,TapTargets.subject(one("Screen time")))
+        assertNull(TapTargets.subject(one("Photo")))
+        val clock=one("Clock").copy(width=.4f,height=.2f)
+        val month=one("Calendar").copy(width=.9f,height=.6f)
+        assertEquals(TapTargets.CALENDAR,TapTargets.main(card(clock,month)))
+        // A chosen action always wins, and photos keep opening the editor.
+        assertNull(TapTargets.automatic(card(clock),clock.copy(action="Refresh")))
+        assertNull(TapTargets.main(card(clock,one("Photo").copy(width=1f,height=1f))))
+        val off=card(clock).let{it.copy(kit=it.kit.copy(home=it.kit.home.copy(taps=false)))}
+        assertNull(TapTargets.main(off))
+        assertNull(TapTargets.automatic(off,clock))
+        assertFalse(Preset.parse(JSONObject(off.json().toString())).kit.home.taps)
+        assertTrue(Preset.parse(JSONObject(card(clock).json().toString())).kit.home.taps)
+        assertEquals("alarms and calendar",TapTargets.summary(card(clock,month)))
+    }
+
+    @Test fun calendarOptionsPickTheWeekStartAndCalendars(){
+        assertEquals(java.time.DayOfWeek.SUNDAY,CalendarOptions.start("Automatic",java.util.Locale.US))
+        assertEquals(java.time.DayOfWeek.MONDAY,CalendarOptions.start("Automatic",java.util.Locale.GERMANY))
+        assertEquals(java.time.DayOfWeek.SATURDAY,CalendarOptions.start("Saturday",java.util.Locale.US))
+        assertEquals("visible=1",CalendarOptions.filter(emptySet()))
+        assertTrue(CalendarOptions.filter(setOf(9L,2L)).endsWith("NOT IN (2,9)"))
+    }
+
+    @Test fun worldClocksTakeAnyCity(){
+        assertEquals("Asia/Tokyo",WorldCities.matches("tok").first())
+        assertEquals("America/New_York",WorldCities.matches("new york").first())
+        assertTrue(WorldCities.matches("x").isEmpty())
+        val clock=one("World clock","Europe/London").copy(value="")
+        val label=one("Text").copy(value="LONDON")
+        val moved=WorldCities.set(card(clock,label),clock.id,"America/Los_Angeles","San Francisco")
+        assertEquals("America/Los_Angeles",moved.layers[0].option)
+        assertEquals("San Francisco",WorldCities.name(moved.layers[0]))
+        assertEquals("SAN FRANCISCO",moved.layers[1].value)
+        val plain=WorldCities.set(moved,clock.id,"Asia/Tokyo","Tokyo")
+        assertEquals("",plain.layers[0].value)
+        assertEquals("TOKYO",plain.layers[1].value)
+        val places=Places.parse(JSONObject("""{"results":[{"name":"Mumbai","latitude":19.07,"longitude":72.88,"timezone":"Asia/Kolkata"}]}"""))
+        assertEquals("Asia/Kolkata",places.single().zone)
+    }
+
+    @Test fun countdownDatesSurviveThePicker(){
+        for(day in listOf("2027-01-01","2028-02-29","2026-12-31"))assertEquals(day,pickerDate(pickerMillis(day)!!))
+        assertNull(pickerMillis("soon"))
+    }
+
+    @Test fun onlyWidgetsThatUseASourceAreRefreshed(){
+        assertTrue(LiveSources.battery(card(one("Battery"))))
+        assertTrue(LiveSources.battery(card(one("Text").copy(value="{battery} left"))))
+        assertFalse(LiveSources.battery(card(one("Clock"))))
+        assertTrue(LiveSources.calendar(card(one("Agenda"))))
+        assertTrue(LiveSources.calendar(card(one("Calendar","Week agenda"))))
+        assertFalse(LiveSources.calendar(card(one("Calendar"))))
+    }
+
+    @Test fun settingsAreAllReachable(){
+        assertEquals(SettingsIndex.items.size,SettingsIndex.sections.sumOf{SettingsIndex.inside(it.name).size})
+        assertTrue(SettingsIndex.sections.all{SettingsIndex.inside(it.name).isNotEmpty()})
+        assertEquals(listOf("accessory"),SettingsIndex.find("bluetooth"))
+        assertEquals(listOf("archive","daily","folder"),SettingsIndex.find("Backup"))
+        assertTrue(SettingsIndex.find("nothing like this").isEmpty())
+    }
+
+    @Test fun galleryAddsOnlyFinishedDesigns(){
+        assertNull(GalleryAdd.missing(card(one("Clock"),one("Text"))))
+        assertEquals("Choose a photo",GalleryAdd.missing(card(one("Photo"))))
+        assertEquals("Choose your date",GalleryAdd.missing(card(one("Countdown"))))
+        assertEquals("Write your text",GalleryAdd.missing(card(one("Text"))))
+        assertEquals("Choose your weather location",GalleryAdd.missing(card(one("Weather"))))
+        assertNull(GalleryAdd.missing(Places.fill(card(one("Weather")),"1.0" to "2.0")))
+        assertEquals("Connect your calendar",GalleryAdd.missing(card(one("Agenda")),GalleryAdd.Access(calendar=false)))
+        assertEquals("Connect your music player",GalleryAdd.missing(card(one("Artist")),GalleryAdd.Access(music=false)))
+        assertNull(GalleryAdd.missing(card(one("Photo").copy(hidden=true),one("Clock"))))
+    }
 }

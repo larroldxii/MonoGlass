@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable internal fun GalleryStage(d:StudioLibrary.Design,wide:Boolean,modifier:Modifier,live:Boolean,details:()->Unit,edit:()->Unit){
+@Composable internal fun GalleryStage(d:StudioLibrary.Design,wide:Boolean,modifier:Modifier,live:Boolean,details:()->Unit,add:()->Unit,edit:()->Unit){
     val a=LocalAppearance.current
     val item=remember(d.title,a.style,a.contrast){a.template(d.build())}
 
@@ -60,7 +60,8 @@ import kotlinx.coroutines.launch
             GalleryBoard(item,wide,false,Modifier.clickable(onClick=details),live)
             Text(if(live)"Device content" else "Sample content",style=MaterialTheme.typography.labelSmall)
             Text(d.description,style=MaterialTheme.typography.bodyMedium)
-            Button(edit,Modifier.fillMaxWidth()){Text("Edit design")}
+            Button(add,Modifier.fillMaxWidth().testTag("stage_add")){Text("Add to home screen")}
+            OutlinedButton(edit,Modifier.fillMaxWidth()){Text("Edit design")}
             OutlinedButton(details,Modifier.fillMaxWidth()){Text("Full preview")}
         }
     }
