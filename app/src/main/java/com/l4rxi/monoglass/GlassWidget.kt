@@ -68,7 +68,13 @@ class GlassWidget: AppWidgetProvider() {
             }
         }
         fun views(c:Context,id:Int,p:Preset,overrideW:Int?=null,overrideH:Int?=null,previewOnly:Boolean=false):RemoteViews {
-            val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val density=c.resources.displayMetrics.density; val wdp=(overrideW?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200).takeIf{it>0}?:200).coerceIn(36,1200); val hdp=(overrideH?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140).takeIf{it>0}?:140).coerceIn(24,1200)
+            val m=AppWidgetManager.getInstance(c); val o=if(id>=0)m.getAppWidgetOptions(id) else Bundle(); val wdp=(overrideW?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,200).takeIf{it>0}?:200).coerceIn(36,1200); val hdp=(overrideH?:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140).takeIf{it>0}?:140).coerceIn(24,1200)
+            val (w,h)=HomeSize.card(wdp,hdp);val density=c.resources.displayMetrics.density
+            val x=((wdp-w)*density/2).toInt();val y=((hdp-h)*density/2).toInt()
+            return draw(c,id,p,w,h,previewOnly).apply{setViewPadding(android.R.id.background,x,y,x,y)}
+        }
+        private fun draw(c:Context,id:Int,p:Preset,wdp:Int,hdp:Int,previewOnly:Boolean):RemoteViews {
+            val density=c.resources.displayMetrics.density
             if(p.type=="Custom"){
                 val layout=StudioParts.forSize(p,wdp,hdp,id>=0 && StackEngine.expanded(c,id,p))
                 val steps=if(id>=0)HomePanels.current(c,id,p) else emptyMap()

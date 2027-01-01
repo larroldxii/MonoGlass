@@ -1456,8 +1456,9 @@ class StudioNavigationTest {
             val host=android.appwidget.AppWidgetHostView(c)
             StudioLibrary.designs.forEach{design->
                 val p=design.build()
-                for(width in listOf(240,440)){
-                    val body=GlassWidget.views(c,-1,p,width,220)
+                for(space in listOf(240,440)){
+                    val body=GlassWidget.views(c,-1,p,space,220)
+                    val (width,height)=HomeSize.card(space,220)
                     val view=body.apply(c,host)
                     check(view!=null)
                     val preview=StudioParts.forWidth(p,width)
@@ -1468,12 +1469,12 @@ class StudioNavigationTest {
                         .filter{it.id==R.id.clock_bounds || it.id==R.id.analog_bounds}
                     check(clocks.size==native.size){design.title+" native clock count"}
                     clocks.zip(native).forEach{(layer,child)->
-                        val r=preview.layout.box(layer,width*density,220*density)
+                        val r=preview.layout.box(layer,width*density,height*density)
                         // Text clocks keep the 2 dp side gap that drawn text has.
                         if(layer.kind!="Analog clock")r.inset(2*density,0f)
                         check(kotlin.math.abs(child.paddingLeft-r.left)<1 && kotlin.math.abs(child.paddingTop-r.top)<1 &&
                             kotlin.math.abs(width*density-child.paddingRight-r.right)<1 &&
-                            kotlin.math.abs(220*density-child.paddingBottom-r.bottom)<1){design.title+" native clock placement"}
+                            kotlin.math.abs(height*density-child.paddingBottom-r.bottom)<1){design.title+" native clock placement"}
                     }
                     val stack=StackEngine.wrap(c,12345,StackEngine.Page(p,0,2,"Numbers"),body)
                     val frame=stack.apply(c,host)

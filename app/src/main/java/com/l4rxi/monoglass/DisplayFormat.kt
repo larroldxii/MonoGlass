@@ -1,9 +1,6 @@
 package com.l4rxi.monoglass
 
 import android.content.Context
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.RelativeSizeSpan
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -26,10 +23,8 @@ internal object HourStyle {
         val h=LocalTime.parse(raw).hour
         "${if(h%12==0)12 else h%12}${if(h<12)"a" else "p"}"
     }.getOrDefault(raw)
-    /** World clocks name the half of the day, in smaller letters so the digits keep their size. */
-    fun worldPattern():CharSequence=SpannableString("h:mm a").apply{
-        setSpan(RelativeSizeSpan(.5f),4,6,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
+    /** World clocks name the half of the day, at the same size as the preview draws it. */
+    fun worldPattern()="h:mm a"
 }
 
 internal data class Units(val fahrenheit:Boolean,val miles:Boolean){

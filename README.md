@@ -21,7 +21,7 @@ New widgets choose their layout by shape. A wide, short widget uses the wide lay
 
 New widgets are set in DM Sans, which ships with the app under the [SIL Open Font License](app/src/main/assets/licenses/DM-Sans-OFL.txt). Placed widgets keep their font, and you can pick any font per layer. Live clocks are the exception: Android does not let a home screen load another app's fonts, so clocks use the phone's own font there and in previews.
 
-Previews use the size a widget has on the home screen. New designs open at 2×2, and editing a placed widget shows **On home screen**, its real size.
+Previews use the size a widget has on the home screen. Launchers often give a 2×2 widget a space taller than it is wide, so its card is drawn square in the middle of that space. New designs open at 2×2, and editing a placed widget shows **On home screen**, its real size.
 
 The quick editor groups the ten surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
 

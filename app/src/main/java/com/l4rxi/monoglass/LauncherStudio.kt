@@ -67,9 +67,14 @@ internal data class Placement(val id:String,val x:Int,val y:Int,val w:Int,val h:
 internal fun snapshot(context:Context,p:Preset,width:Int,height:Int): Bitmap {
     // Detached RemoteViews clocks never receive the launcher's window-attach event.
     if(p.type=="Custom"){
-        val design=StudioParts.forWidth(p,width)
+        val (w,h)=HomeSize.card(width,height)
+        val design=StudioParts.forWidth(p,w)
         val scale=minOf(context.resources.displayMetrics.density,600f/maxOf(width,height))
-        return CanvasArt.render(context,design,(width*scale).roundToInt(),(height*scale).roundToInt(),scale)
+        val card=CanvasArt.render(context,design,(w*scale).roundToInt(),(h*scale).roundToInt(),scale)
+        if(w==width && h==height)return card
+        val space=Bitmap.createBitmap((width*scale).roundToInt(),(height*scale).roundToInt(),Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(space).drawBitmap(card,(space.width-card.width)/2f,(space.height-card.height)/2f,null)
+        return space
     }
     val view=GlassWidget.views(context,-1,p,width,height,true).apply(context,android.widget.FrameLayout(context))
     if(p.type=="Clock"){

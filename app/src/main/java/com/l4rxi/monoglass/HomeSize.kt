@@ -42,13 +42,19 @@ internal object HomeSize {
             ?.takeIf{it.first in 36..1200 && it.second in 24..1200}
     }
 
+    /** The card drawn inside a launcher space. A 2 by 2 space is rarely square, so its card is, centered with clear margins. */
+    fun card(w:Int,h:Int):Pair<Int,Int> {
+        val square=w>0 && h>0 && maxOf(w,h)<=260 && w.toFloat()/h in .72f..1.15f
+        return if(square)minOf(w,h).let{it to it} else w to h
+    }
+
     fun box(p:Preset,size:String,placed:Pair<Int,Int>?=null):Pair<Int,Int> {
         val (w,h)=phoneCell
         fun cells(x:Int,y:Int)=(w*x).roundToInt() to (h*y).roundToInt()
         return when(size){
             // A stack keeps 36 dp for its page buttons.
-            PLACED->placed?.let{if(p.kit.pages.isEmpty())it else it.first to (it.second-36).coerceAtLeast(24)}?:cells(2,2)
-            "Small"->cells(2,2)
+            PLACED->placed?.let{if(p.kit.pages.isEmpty())it else it.first to (it.second-36).coerceAtLeast(24)}?.let{card(it.first,it.second)}?:cells(2,2).let{card(it.first,it.second)}
+            "Small"->cells(2,2).let{card(it.first,it.second)}
             "Wide"->cells(4,2).let{maxOf(it.first,p.wideAt) to it.second}
             // The cover layout stays visible here even when four cells reach the unfolded width.
             "Large"->cells(4,4).let{(if(p.wideAt>0)minOf(it.first,p.wideAt-1) else it.first) to it.second}
