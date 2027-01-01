@@ -893,10 +893,13 @@ class StudioRegressionTest {
         assertEquals(180 to 217,HomeSize.pick(emptyList(),180,390,92,217,false))
         assertEquals(null,HomeSize.pick(emptyList(),0,0,0,0,false))
         val p=Preset(type="Custom",wideAt=360)
-        assertTrue(HomeSize.ratio(p,"Small")<1f)
+        assertEquals(1f,HomeSize.ratio(p,"Small"),0f)
+        // Two by two is square on the home screen too. Other sizes fill their space.
+        assertEquals(180 to 180,HomeSize.card(180,217))
+        for((w,h) in listOf(270 to 217,360 to 217,360 to 104,360 to 434,180 to 325))assertEquals(w to h,HomeSize.card(w,h))
         assertTrue(HomeSize.wide(p,"Wide"));assertFalse(HomeSize.wide(p,"Large"))
-        assertEquals(200 to 230,HomeSize.box(p,HomeSize.PLACED,200 to 230))
-        assertEquals(200 to 194,HomeSize.box(p.copy(kit=p.kit.copy(pages=listOf("a"))),HomeSize.PLACED,200 to 230))
+        assertEquals(200 to 200,HomeSize.box(p,HomeSize.PLACED,200 to 230))
+        assertEquals(194 to 194,HomeSize.box(p.copy(kit=p.kit.copy(pages=listOf("a"))),HomeSize.PLACED,200 to 230))
     }
 
     @Test fun drawnDatesTurnOverAfterMidnight(){
