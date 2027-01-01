@@ -223,7 +223,7 @@ internal class EditorSession : androidx.lifecycle.ViewModel() {
 /** A design laid out at its home screen size, with the picture size to draw and the scale between them. */
 internal data class PreviewFrame(val model:Preset,val width:Int,val height:Int,val scale:Float)
 
-internal fun previewFrame(p:Preset,size:String,placed:Pair<Int,Int>?=null):PreviewFrame{
+internal fun previewFrame(p:Preset,size:String,placed:HomeSpace?=null):PreviewFrame{
     val (w,h)=HomeSize.box(p,size,placed)
     val scale=640f/maxOf(w,h)
     return PreviewFrame(StudioParts.forSize(p,w,h),(w*scale).roundToInt().coerceAtLeast(1),(h*scale).roundToInt().coerceAtLeast(1),scale)
