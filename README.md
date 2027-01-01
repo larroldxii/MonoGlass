@@ -25,6 +25,9 @@ Previews use the size a widget has on the home screen. Launchers often give a 2Ã
 
 The quick editor groups the ten surface presets under Style. Content edits widget data and Layout contains size previews and personal styles.
 
+## Create
+Create starts a widget by type. Each of the twelve types shows a preview in the Flat look and opens in the quick editor. A new widget becomes a draft once you change something, and a discarded draft can be brought back with Undo until you leave the page. The earlier glass widgets, including the app grid with up to 12 apps, are under Classic widgets.
+
 ## Backups
 MonoGlass keeps two automatic backups inside the app, which are removed if you uninstall it. In Settings, search for backup and choose a backup folder to also save a copy outside the app after changes. It keeps the last three days. To restore on another phone, import the newest file from Settings.
 

@@ -148,31 +148,6 @@ internal fun studioColors(theme:String,accent:String):ColorScheme{
     }
 }
 
-@Composable internal fun DraftsPanel(drafts: List<WidgetDraft>, resume: (Preset) -> Unit, discard: (String) -> Unit) {
-    if (drafts.isEmpty()) return
-    Text("Drafts", style = MaterialTheme.typography.titleMedium)
-    LazyRow(Modifier.fillMaxWidth().testTag("drafts"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(drafts, key = { it.preset.id }) { draft ->
-            val preset = draft.preset
-            OutlinedCard(Modifier.width(228.dp)) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Text(preset.name.ifBlank { "Untitled" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall)
-                    Text(preset.type, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    Row {
-                        TextButton(onClick = { resume(preset) }, modifier = Modifier.testTag("resume_draft_" + preset.id)) {
-                            Text("Resume")
-                        }
-                        TextButton(onClick = { discard(preset.id) }, modifier = Modifier.testTag("discard_draft_" + preset.id)) {
-                            Text("Discard draft")
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // Retain the active editor across a display handoff without putting 40 snapshots in the saved-state Bundle.
 internal class EditorSession : androidx.lifecycle.ViewModel() {
     // A window change can arrive between an edit and Android's next saved-state snapshot.

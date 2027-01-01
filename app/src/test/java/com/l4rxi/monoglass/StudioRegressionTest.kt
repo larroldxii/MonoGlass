@@ -961,4 +961,25 @@ class StudioRegressionTest {
         assertEquals(10,StudioParts.forSize(grid,350,160).layers.count{!it.hidden})
         assertTrue(StudioParts.forSize(p,350,80).layers.all{it.option==AppPicks.tile})
     }
+
+    @Test fun startersUseTheFlatLookAndStayDistinct(){
+        assertEquals(12,Starters.all.map{it.name}.toSet().size)
+        Starters.all.forEach{
+            val p=it.build()
+            assertEquals(it.name,p.name)
+            assertEquals("",p.folder)
+            assertEquals(FlatArt.surface,p.glassStyle)
+            assertTrue(p.layers.isNotEmpty() && p.layers.all{l->l.font==WidgetFonts.DM})
+            assertTrue(Starters.same(p,it.build()))
+            assertFalse(Starters.same(p,p.copy(radius=p.radius+1)))
+        }
+        assertEquals(WidgetFonts.DM,Starters.blank().kit.face)
+    }
+
+    @Test fun classicWeatherHasNoLocationUntilOneIsChosen(){
+        val p=Preset.parse(JSONObject(Starters.classic("Weather").json().toString()))
+        assertEquals(setOf("" to ""),Weather.locations(p))
+        assertTrue(Weather.invalidLocation(p))
+        assertEquals(setOf("1.0" to "2.0"),Weather.locations(Starters.classic("Weather","1.0" to "2.0")))
+    }
 }

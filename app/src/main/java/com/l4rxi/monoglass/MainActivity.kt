@@ -98,20 +98,35 @@ open class MainActivity:ComponentActivity(){
         val history=remember(draft.id,screen,widgetId){editorSession.historyFor(draft,screen=="editor",if(widgetId<=0)this@MainActivity else null)}
         var comparing by rememberSaveable(draft.id,screen){mutableStateOf(false)}
         var drafts by remember { mutableStateOf(store.drafts()) }
-        fun openDesign(preset: Preset, size: String = "Small") {
+        var discarded by remember { mutableStateOf<DiscardedDraft?>(null) }
+        // A design opened straight from a template. It becomes a draft once it is edited.
+        var templateId by rememberSaveable { mutableStateOf("") }
+        fun openDesign(preset: Preset, size: String = "Small", unchanged: Boolean = false) {
             val unfinished = drafts.firstOrNull {
                 widgetId <= AppWidgetManager.INVALID_APPWIDGET_ID && it.preset.id == preset.id
             }
             val design = unfinished?.preset ?: preset
             draft = design
+            templateId = if(unchanged)design.id else ""
+            discarded = null
+            notice = ""
             // Launchers place new widgets at 2 by 2, so that is the size to show first.
             previewSize = unfinished?.previewSize ?: if(placedSize!=null)HomeSize.PLACED else if(size=="Large")"Small" else size
             advancedMode = unfinished?.advanced ?: (design.type == "Custom" && design.layers.isEmpty())
             screen = "editor"
         }
-        fun discardDraft(id: String) {
-            getSharedPreferences("undo_history",0).edit().remove(id).apply()
-            store.discardDraft(id)
+        fun discardDraft(item: WidgetDraft) {
+            val history = getSharedPreferences("undo_history",0)
+            discarded = DiscardedDraft(item, history.getString(item.preset.id,null))
+            history.edit().remove(item.preset.id).apply()
+            store.discardDraft(item.preset.id)
+            drafts = store.drafts()
+        }
+        fun undoDiscard() {
+            val item = discarded ?: return
+            store.saveDraft(item.draft, item.draft.updatedAt)
+            item.history?.let { getSharedPreferences("undo_history",0).edit().putString(item.draft.preset.id,it).apply() }
+            discarded = null
             drafts = store.drafts()
         }
         fun edit(next:Preset,key:String=""){
@@ -122,6 +137,8 @@ open class MainActivity:ComponentActivity(){
         val editTools:@Composable ()->Unit = { EditTools(history,draft,{draft=it},{comparing=true}) }
         fun persistDraft(){
             if(screen=="editor"&&widgetId<=AppWidgetManager.INVALID_APPWIDGET_ID){
+                if(draft.id==templateId && draft==history.original && drafts.none{it.preset.id==draft.id})return
+                templateId=""
                 history.persist(this@MainActivity,draft)
                 if (store.presets().any { it == draft }) store.discardDraft(draft.id)
                 else store.saveDraft(WidgetDraft(draft, previewSize, advancedMode))
@@ -181,7 +198,8 @@ open class MainActivity:ComponentActivity(){
         fun useTemplate(title:String,item:Preset,size:String){
             recentTitles=(listOf(title)+recentTitles).distinct().take(12)
             recentPrefs.edit().putString("titles",recentTitles.joinToString("\n")).apply()
-            openDesign(Places.fill(item,Places.last(this@MainActivity)), size)
+            val template=StudioLibrary.designs.find{it.title==title}?.let{appearance.template(it.build())}
+            openDesign(Places.fill(item,Places.last(this@MainActivity)), size, unchanged=template!=null && Starters.same(template,item))
         }
         var compareFirst by rememberSaveable{mutableStateOf<String?>(null)}
         var compareSecond by rememberSaveable{mutableStateOf<String?>(null)}
@@ -293,10 +311,11 @@ open class MainActivity:ComponentActivity(){
             drafts = store.drafts()
             editorStates.removeState("simple:"+draft.id);editorStates.removeState("canvas:"+draft.id)
             if(widgetId>AppWidgetManager.INVALID_APPWIDGET_ID){widgetId=AppWidgetManager.INVALID_APPWIDGET_ID;draft=Preset();advancedMode=false}
-            saved=store.presets();screen="home";settingsOpen=false;libraryTab=destination;notice="";choosePreset=false
+            saved=store.presets();screen="home";settingsOpen=false;libraryTab=destination;notice="";discarded=null;choosePreset=false
         }
         fun openSettings(){settingsOpen=true}
-        fun requestStudio(destination:String="Gallery"){
+        // Back returns to the page the design was opened from.
+        fun requestStudio(destination:String=libraryTab){
             if(screen=="editor"&&widgetId>AppWidgetManager.INVALID_APPWIDGET_ID&&(configuring||store.widget(widgetId)!=draft)){
                 leaveDestination=destination;leaveEditor=true
             }else openStudio(destination)
@@ -323,7 +342,7 @@ open class MainActivity:ComponentActivity(){
                 if(editing)TextButton(onClick={requestStudio()}){Text("‹ Studio")}
                 if(settingsOpen && screen=="editor")TextButton(onClick={settingsOpen=false}){Text("‹ Back")}
                 val gallery=page=="Gallery" && !editing
-                Text(when{settingsOpen->"Settings";editing->"Customize";gallery->"Gallery";else->"MonoGlass"},
+                Text(when{settingsOpen->"Settings";editing->"Customize";gallery->"Gallery";page=="Create"->"Create";else->"MonoGlass"},
                     Modifier.weight(1f).padding(vertical=10.dp).then(when{gallery->Modifier.testTag("gallery_page");settingsOpen->Modifier.testTag("settings_page");else->Modifier}),
                     fontSize=if(editing)22.sp else 32.sp,fontWeight=FontWeight.SemiBold)
                 if(gallery){
@@ -351,11 +370,11 @@ open class MainActivity:ComponentActivity(){
                 StudioPageColumn(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll)){
                 if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(page=="Create"){
-                    Text("Start with a widget",modifier=Modifier.testTag("create_page"),fontSize=23.sp,fontWeight=FontWeight.SemiBold)
-                    Text("Choose a widget type. You can change the look without building layers.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
-                    DraftsPanel(drafts, resume = { openDesign(it) }, discard = { discardDraft(it) })
-                    Preset.types.filter{it!="Custom"}.chunked(columns).forEach{ row->Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.fillMaxWidth()){row.forEach{type->Card(onClick={openDesign(StudioThemes.apply(newPreset(type,Places.last(this@MainActivity)),theme))},modifier=Modifier.weight(1f).testTag("create_"+type),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(symbol(type),fontSize=26.sp);Text(type,fontWeight=FontWeight.Medium);Text("Customize",fontSize=12.sp,color=MaterialTheme.colorScheme.secondary)}}};repeat(columns-row.size){Spacer(Modifier.weight(1f))}}}
-                    OutlinedButton(onClick={openDesign(newPreset("Custom"))},modifier=Modifier.fillMaxWidth()){Text("Start from scratch · Advanced canvas")}
+                    CreatePage(columns,drafts,discarded,resume={openDesign(it)},discard={discardDraft(it)},undo={undoDiscard()},
+                        start={openDesign(Places.fill(it,Places.last(this@MainActivity)),unchanged=true)},
+                        blank={openDesign(Starters.blank(),unchanged=true)},
+                        classic={openDesign(Starters.classic(it,Places.last(this@MainActivity)),unchanged=true)},
+                        gallery={openStudio("Gallery")})
                 }
                 if(page=="Gallery"){
                     if (availableUpdate!=null) TextButton(onClick={openSettings()}) {
@@ -546,7 +565,7 @@ open class MainActivity:ComponentActivity(){
                 AdaptiveEditorBody(Modifier.weight(1f).fillMaxWidth(),preview={
                 if(configuring&&saved.isNotEmpty()){Text("Use a saved preset",color=MaterialTheme.colorScheme.secondary);Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){saved.forEach{p->AssistChip(onClick={openDesign(p)},label={Text(p.name)})}}}
                 Text("Customize "+draft.type.lowercase(),modifier=Modifier.testTag("basic_editor_page"),fontSize=23.sp,fontWeight=FontWeight.SemiBold)
-                if(configuring){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){Preset.types.forEach{t->FilterChip(selected=draft.type==t,onClick={openDesign(newPreset(t))},label={Text(t)})}}}
+                if(configuring){Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){Preset.types.forEach{t->FilterChip(selected=draft.type==t,onClick={openDesign(if(t=="Custom")Starters.blank() else Starters.classic(t,Places.last(this@MainActivity)))},label={Text(t)})}}}
                 Text("LIVE PREVIEW",fontSize=11.sp,letterSpacing=2.sp,color=MaterialTheme.colorScheme.secondary)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Small","Medium","Wide","Large").forEach{sz->FilterChip(selected=previewSize==sz,onClick={previewSize=sz},label={Text(sz)})}}
                 Preview(draft,previewSize)
@@ -640,8 +659,6 @@ class WidgetEditorActivity:MainActivity()
 class StudioHomeActivity:MainActivity()
 class StudioSettingsActivity:MainActivity()
 
-private fun newPreset(t:String,place:Pair<String,String>?=null)=if(t=="Weather")Preset(name="Black weather",type=t,title=place?.first?:"41.8781",subtitle=place?.second?:"-87.6298")else if(t=="Custom")Preset(name="Untitled widget",type=t)else Preset(name="Black ${t.lowercase()}",type=t)
-private fun symbol(t:String)=when(t){"Clock"->"◷";"Photo"->"▧";"Apps","App grid"->"▦";"Music"->"♫";"Weather"->"☁";"Battery"->"▰";"Custom"->"⊞";else->"Aa"}
 @Composable private fun Setting(label:String,value:Int,range:IntRange,unit:String,onChange:(Int)->Unit){Column{Row(Modifier.fillMaxWidth()){Text(label,modifier=Modifier.weight(1f));Text("$value$unit",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)};Slider(value=value.toFloat(),onValueChange={onChange(it.toInt())},valueRange=range.first.toFloat()..range.last.toFloat())}}
 @Composable private fun Toggle(label:String,checked:Boolean,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,modifier=Modifier.weight(1f));Switch(checked,onChange)}}
 @Composable internal fun Preview(p:Preset,previewSize:String){val c=LocalContext.current;val p=remember(p,c){BlackStyle.display(p,c)};val foreground=foregroundPreview();val color=Color(android.graphics.Color.parseColor(p.color));val shape=with(p.finish.corners.ifEmpty{List(4){p.radius}}){RoundedCornerShape(get(0).dp,get(1).dp,get(2).dp,get(3).dp)};var time by remember{mutableStateOf(java.util.Date())};LaunchedEffect(foreground,p.type){if(foreground&&p.type in listOf("Clock","Music","Battery","Weather"))while(true){time=java.util.Date();delay(if(p.type=="Clock"||p.type=="Music")1000L else 5000L)}};val bitmap=remember(p.photo,p.finish,p.radius,previewSize){if(p.photo.isNotBlank())GlassArt.photo(c,p,if(previewSize=="Small")168 else if(previewSize=="Wide")480 else 450,when(previewSize){"Small"->168;"Wide"->218;"Large"->450;else->300},1.5f)else null}; val ctrl=remember(time,p.type){if(p.type=="Music")Music.controller(c) else null}; val music=ctrl?.metadata;val art=remember(music){Music.art(ctrl)}; val height=when(previewSize){"Small"->112;"Wide"->145;"Large"->300;else->200};val targetWidth=when(previewSize){"Small"->112;"Wide"->320;"Large"->300;else->300};val align=when(p.alignment){"Center"->Alignment.CenterHorizontally;"Right"->Alignment.End;else->Alignment.Start}
@@ -659,7 +676,7 @@ private fun symbol(t:String)=when(t){"Clock"->"◷";"Photo"->"▧";"Apps","App g
                 "Apps"->{if(p.apps.isEmpty())Text("Choose apps",color=color)else p.apps.take(3).forEach{pkg->val data=remember(pkg,p.monochrome){runCatching{val pm=c.packageManager;val i=pm.getApplicationInfo(pkg,0);pm.getApplicationLabel(i).toString() to GlassArt.icon(pm.getApplicationIcon(i),p.monochrome)}.getOrNull()};if(data!=null)Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.padding(vertical=2.dp)){Image(data.second.asImageBitmap(),null,modifier=Modifier.size(24.dp));Spacer(Modifier.width(8.dp));Text(data.first,color=color,maxLines=1,overflow=TextOverflow.Ellipsis)}}}
                 "App grid"->{if(p.apps.isEmpty())Text("Choose apps",color=color)else{val cols=if(previewSize=="Small")minOf(p.columns,3)else p.columns;val rows=((height-p.padding*2)/(if(p.labels)58 else 44)).coerceAtLeast(1);p.apps.take(cols*rows).chunked(cols).forEach{packages->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){packages.forEach{pkg->val data=remember(pkg,p.monochrome){runCatching{val pm=c.packageManager;val i=pm.getApplicationInfo(pkg,0);pm.getApplicationLabel(i).toString() to GlassArt.icon(pm.getApplicationIcon(i),p.monochrome)}.getOrNull()};Column(Modifier.weight(1f).padding(3.dp),horizontalAlignment=Alignment.CenterHorizontally){if(data!=null){Image(data.second.asImageBitmap(),null,modifier=Modifier.size(36.dp));if(p.labels)Text(data.first,fontSize=10.sp,color=color,maxLines=1,overflow=TextOverflow.Ellipsis)}}};repeat(cols-packages.size){Spacer(Modifier.weight(1f))}}}}}
                 "Music"->{if(p.showArt&&art!=null&&height>=160)Image(art.asImageBitmap(),"Album artwork",modifier=Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)));Text(music?.getString(MediaMetadata.METADATA_KEY_TITLE)?:"Nothing playing",fontSize=(19*p.font/100).sp,color=color,maxLines=1,overflow=TextOverflow.Ellipsis);Text(music?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:"Media controls",color=color.copy(alpha=.75f),fontSize=13.sp);val duration=music?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L;val pos=Music.position(ctrl,duration);if(p.showProgress&&duration>0&&height>=115){LinearProgressIndicator(progress={(pos.toFloat()/duration).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().padding(top=4.dp),color=color,trackColor=color.copy(alpha=.2f));Text(Music.format(pos)+" / "+Music.format(duration),fontSize=10.sp,color=color.copy(alpha=.75f))};Row(Modifier.fillMaxWidth().padding(top=4.dp),horizontalArrangement=Arrangement.SpaceEvenly){Text("◀",color=color);Text("▶",color=color);Text("▶▶",color=color)}}
-                else->{val pair=when(p.type){"Weather"->Weather.cached(c,p)?: ("—°" to "Weather loads after adding widget");"Battery"->"${(c.getSystemService(android.os.BatteryManager::class.java)?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1)}%" to "Battery level";"Photo"->"Choose photo" to "From your gallery";else->p.title to p.subtitle};Text(pair.first,fontSize=(26*p.font/100).sp,color=color,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis);Text(pair.second,color=color.copy(alpha=.75f),fontSize=(13*p.font/100).sp,maxLines=2,overflow=TextOverflow.Ellipsis)}
+                else->{val pair=when(p.type){"Weather"->Weather.cached(c,p)?: ("—°" to if(p.title.isBlank() || p.subtitle.isBlank())"Set a location" else "Weather loads after adding widget");"Battery"->"${(c.getSystemService(android.os.BatteryManager::class.java)?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1)}%" to "Battery level";"Photo"->"Choose photo" to "From your gallery";else->p.title to p.subtitle};Text(pair.first,fontSize=(26*p.font/100).sp,color=color,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis);Text(pair.second,color=color.copy(alpha=.75f),fontSize=(13*p.font/100).sp,maxLines=2,overflow=TextOverflow.Ellipsis)}
             }}
             }
         }

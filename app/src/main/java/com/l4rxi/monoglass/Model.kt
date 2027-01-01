@@ -111,13 +111,13 @@ class Store(private val ctx: Context) {
         return (saved + listOfNotNull(legacyDraft())).distinctBy { it.preset.id }
     }
 
-    internal fun saveDraft(draft: WidgetDraft) {
+    internal fun saveDraft(draft: WidgetDraft, at: Long = System.currentTimeMillis()) {
         val key = "draft:" + draft.preset.id
         val current = prefs.getString(key, null)?.let { raw ->
             runCatching { WidgetDraft.parse(JSONObject(raw)) }.getOrNull()
         }
         if (current?.copy(updatedAt = draft.updatedAt) == draft) return
-        val editor = prefs.edit().putString(key, draft.copy(updatedAt = System.currentTimeMillis()).json().toString())
+        val editor = prefs.edit().putString(key, draft.copy(updatedAt = at).json().toString())
         if (legacyDraft()?.preset?.id == draft.preset.id) editor.remove("unfinished")
         editor.apply()
     }
