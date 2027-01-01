@@ -8,7 +8,14 @@ package com.l4rxi.monoglass
 internal object SizeForms {
     /** Looks for the clock. Week covers every size, and the others use it where they have no layout of their own. */
     val clocks=listOf("Week","Column","Split")
-    val names=clocks
+    val weathers=listOf("Now","Hours","Range")
+    val names=clocks+weathers
+    /** The designs to offer for a widget that follows a composed layout, with a heading. */
+    fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
+        in clocks->"Clock design" to clocks
+        in weathers->"Weather design" to weathers
+        else->null
+    }
     fun note(name:String)=when(name){
         "Column"->"At 2×1 and 4×4 this uses the Week design."
         "Split"->"Made for one-row widgets. Taller sizes use the Week design."
@@ -31,9 +38,9 @@ internal object SizeForms {
     }
 
     /** A place on the sheet in dp: left, vertical middle, width and type size. Pictures give a height instead. */
-    private class Spot(val x:Int,val middle:Int,val width:Int,val type:Int,val align:String,val height:Int,val option:String)
-    private fun type(x:Int,middle:Int,width:Int,size:Int,align:String="Left",option:String="")=Spot(x,middle,width,size,align,0,option)
-    private fun picture(x:Int,y:Int,width:Int,height:Int,option:String="")=Spot(x,y+height/2,width,0,"",height,option)
+    private class Spot(val x:Int,val middle:Int,val width:Int,val type:Int,val align:String,val height:Int,val option:String,val value:String)
+    private fun type(x:Int,middle:Int,width:Int,size:Int,align:String="Left",option:String="",value:String="",height:Int=0)=Spot(x,middle,width,size,align,height,option,value)
+    private fun picture(x:Int,y:Int,width:Int,height:Int,option:String="",value:String="")=Spot(x,y+height/2,width,0,"",height,option,value)
 
     private val week=mapOf(
         Size.Short to mapOf("Clock" to type(16,35,104,38),"Date" to type(112,35,50,15,"Right","Short weekday"),
@@ -56,10 +63,50 @@ internal object SizeForms {
         Size.Row to mapOf("Clock" to type(17,55,200,72,option=TwoTone.CLOCK),"Date" to type(222,42,130,18,"Right"),
             "Date 2" to type(222,67,130,15,"Right","Long date")))
 
+    // Weather layers in order: sky, temperature, condition, humidity, wide hours, high and low, feels like, wind, chart.
+    private const val SKY="Weather"
+    private const val HEAT="Weather 2"
+    private const val TEXT="Weather 3"
+    private const val DAMP="Weather 4"
+    private const val PEAKS="Weather 6"
+    private const val FEELS="Weather 7"
+    private const val WIND="Weather 8"
+    private const val CHART="Weather 9"
+    private fun heat(x:Int,middle:Int,width:Int,size:Int)=type(x,middle,width,size,value=WeatherCharts.BARE)
+    private fun stat(x:Int,y:Int,width:Int,align:String)=type(x,y+21,width,15,align,value=WeatherCharts.STAT,height=42)
+    private fun hourly(x:Int,y:Int,width:Int,height:Int,kind:String)=picture(x,y,width,height,"Hourly",kind)
+    private val heading=mapOf(HEAT to heat(16,70,172,92),SKY to picture(186,45,48,48),
+        TEXT to type(236,49,116,19,"Right"),PEAKS to type(222,76,130,16,"Right"))
+
+    private val now=mapOf(
+        Size.Short to mapOf(HEAT to heat(17,43,110,46),SKY to picture(128,22,34,34),TEXT to type(18,82,60,15),PEAKS to type(74,82,88,14,"Right")),
+        Size.Square to mapOf(SKY to picture(15,15,34,34),HEAT to heat(17,87,146,58),TEXT to type(18,131,144,18),DAMP to type(18,154,144,15)),
+        Size.Row to mapOf(HEAT to heat(17,54,128,68),SKY to picture(142,32,44,44),TEXT to type(206,42,146,18,"Right"),PEAKS to type(206,67,146,15,"Right")),
+        Size.Wide to mapOf(SKY to picture(14,15,36,36),HEAT to heat(16,106,200,88),TEXT to type(18,176,232,20,value=WeatherCharts.LINE),
+            FEELS to stat(252,22,100,"Right"),DAMP to stat(252,80,100,"Right"),WIND to stat(252,138,100,"Right")),
+        Size.Large to mapOf(SKY to picture(14,16,40,40),HEAT to heat(15,114,240,104),TEXT to type(18,191,334,21,value=WeatherCharts.LINE),
+            CHART to hourly(8,232,354,76,WeatherCharts.HOURS),
+            FEELS to stat(18,350,108,"Left"),DAMP to stat(140,350,108,"Left"),WIND to stat(258,350,104,"Left")))
+    private val hours=mapOf(
+        Size.Short to mapOf(HEAT to heat(17,31,100,34),SKY to picture(130,14,34,34),CHART to hourly(10,56,160,40,WeatherCharts.GLANCE)),
+        Size.Square to mapOf(HEAT to heat(17,44,106,48),SKY to picture(122,23,42,42),TEXT to type(18,82,144,16),CHART to hourly(10,102,160,64,WeatherCharts.HOURS)),
+        Size.Row to mapOf(HEAT to heat(17,45,100,46),TEXT to type(18,80,98,15),CHART to hourly(120,18,242,72,WeatherCharts.HOURS)),
+        Size.Wide to mapOf(HEAT to heat(16,57,136,70),SKY to picture(150,36,44,44),TEXT to type(206,42,146,19,"Right"),PEAKS to type(206,69,146,16,"Right"),
+            CHART to hourly(8,114,354,82,WeatherCharts.HOURS)),
+        Size.Large to heading+mapOf(CHART to hourly(8,136,354,82,WeatherCharts.HOURS),"Weather 10" to picture(20,244,330,172,value=WeatherCharts.DAYS)))
+    private val range=mapOf(
+        Size.Short to mapOf(HEAT to heat(17,36,110,38),SKY to picture(128,18,36,36),CHART to picture(20,64,140,32,"Today high / low",WeatherCharts.TODAY)),
+        Size.Square to mapOf(HEAT to heat(17,42,100,44),SKY to picture(124,22,40,40),CHART to hourly(10,76,160,92,WeatherCharts.BARS)),
+        Size.Row to mapOf(HEAT to heat(17,46,110,54),TEXT to type(18,83,104,15),CHART to hourly(130,10,232,90,WeatherCharts.BARS)),
+        Size.Wide to mapOf(HEAT to heat(16,59,130,70),SKY to picture(14,98,42,42),TEXT to type(18,161,120,19),PEAKS to type(18,186,120,15),
+            CHART to hourly(142,18,220,180,WeatherCharts.BARS)),
+        Size.Large to heading+mapOf(CHART to picture(20,136,330,276)))
+
     private val factories=mutableMapOf<String,Map<String,CanvasLayer>>()
-    private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split;else->null}
+    private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
+        "Now"->now;"Hours"->hours;"Range"->range;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
-        keyed(when(name){in clocks->FirstPage.time();else->Preset()}.layers)
+        keyed(when(name){in clocks->FirstPage.time();in weathers->FirstPage.weather();else->Preset()}.layers)
     }
 
     /** Names layers by kind and order, which survives edits to their content. */
@@ -91,10 +138,10 @@ internal object SizeForms {
             val s=spots[key]?:return@mapNotNull null
             // Type keeps any enlargement chosen in the editor. Its box leaves room for accents and descenders.
             val scaled=if(s.type==0)l.size else (s.type*fit*l.size/base.getValue(key).size).toInt().coerceAtLeast(9)
-            val tall=if(s.type==0)s.height.toFloat() else s.type*1.36f
+            val tall=if(s.height>0)s.height.toFloat() else s.type*1.36f
             l.copy(x=s.x.toFloat()/size.width,y=(s.middle-tall/2)/size.height,width=s.width.toFloat()/size.width,height=tall/size.height,
                 size=scaled,align=if(s.type==0 || l.align!=base.getValue(key).align)l.align else s.align,
-                option=if(s.option.isEmpty() || l.option!=base.getValue(key).option)l.option else s.option,displayOn="Both")
+                option=if(s.option.isEmpty() || l.option!=base.getValue(key).option)l.option else s.option,value=if(s.value.isEmpty() || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both")
         }
         return p.copy(layout=p.layout.copy(horizontal=0,vertical=0,edge=false),layers=layers)
     }

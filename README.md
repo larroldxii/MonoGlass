@@ -25,7 +25,7 @@ Previews use the size a widget has on the home screen. Launchers often give a 2�
 
 The quick editor has four tabs. Style has the ten surface presets, corners, transparency and personal styles, with less common settings under Fine tuning. Content edits widget data. Layout has size previews and the element list. More has stacks and automatic changes. Undo, Compare, Versions and Live on home are in the row under the preview.
 
-The clock that opens the gallery has its own layout for 2×1, 2×2, 4×1, 4×2 and 4×4 widgets. Under Content, **Clock design** switches between Week, Column and Split. Resize the widget and the layout follows. If you move a layer in the editor, your positions are used at every size instead. Clocks you already placed keep their design.
+The clock that opens the gallery has its own layout for 2×1, 2×2, 4×1, 4×2 and 4×4 widgets. Under Content, **Clock design** switches between Week, Column and Split. Resize the widget and the layout follows. The weather widget does the same with Now, Hours and Range under **Weather design**. If you move a layer in the editor, your positions are used at every size instead. Widgets you already placed keep their design.
 
 ## Taps and updates
 A tap on a widget opens the app that matches what you tapped: alarms for a clock, battery settings for the battery, your calendar for a date or month, your player for album art, and screen time for usage. Anything you chose yourself under Tap action still comes first, and photos and text open the editor. Turn this off for a widget with Tap opens the matching app under Content. To edit a widget, open it from Library.

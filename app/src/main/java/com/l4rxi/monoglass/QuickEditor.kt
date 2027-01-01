@@ -200,11 +200,11 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             }
             else->{
                 OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                if(p.kit.home.sizes in SizeForms.clocks && SizeForms.follows(p)){
-                    Text("Clock design",fontWeight=FontWeight.Medium)
+                SizeForms.looks(p)?.let{(title,looks)->
+                    Text(title,fontWeight=FontWeight.Medium)
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        SizeForms.clocks.forEach{name->
-                            FilterChip(selected=p.kit.home.sizes==name,modifier=Modifier.testTag("clock_$name"),
+                        looks.forEach{name->
+                            FilterChip(selected=p.kit.home.sizes==name,modifier=Modifier.testTag("look_$name"),
                                 onClick={changed(current.copy(kit=current.kit.copy(home=current.kit.home.copy(sizes=name))))},label={Text(name)})
                         }
                     }

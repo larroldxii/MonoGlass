@@ -99,7 +99,12 @@ internal object FirstPage {
         name("Weather","Condition",wide=36)
         detail("Weather","Humidity","Named",wide=36)
         put("Weather",b(12,82,82,8),b(47,16,47,68),option="Hourly",value="Nocturne hours",align="Center"){it.copy(displayOn="Unfolded")}
-    }
+        extra("Weather"){it.copy(option="Today high / low",value=WeatherCharts.LETTERS,label="High and low",opacity=66)}
+        extra("Weather"){it.copy(option="Feels like",value=WeatherCharts.STAT,label="Feels like")}
+        extra("Weather"){it.copy(option="Wind",value=WeatherCharts.STAT,label="Wind")}
+        extra("Weather"){it.copy(option="Seven days",value=WeatherCharts.DAYS,label="Forecast chart")}
+        extra("Weather"){it.copy(option="Seven days",value=WeatherCharts.DAYS,label="Days ahead")}
+    }.sized(SizeForms.weathers.first())
 
     fun photo()=sheet("Photo frame"){
         put("Photo",b(2,2,96,78),b(2,4,60,92)){it.copy(radius=8)}

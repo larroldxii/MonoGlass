@@ -27,6 +27,29 @@ class StudioRegressionTest {
         assertTrue(StudioParts.forSize(moved,180,180).layers.none{it.displayOn==SizeForms.EXTRA})
     }
 
+    @Test fun weatherHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Weather station"}.build().json())
+        for(look in SizeForms.weathers)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            assertTrue(look,shown.any{it.option=="Temperature"})
+            shown.forEachIndexed{i,a->
+                assertTrue(look,a.x>=0 && a.y>=0 && a.x+a.width<=1.001f && a.y+a.height<=1.001f)
+            }
+        }
+    }
+
+    @Test fun outlookReadsHoursDaysAndNight(){
+        val hours=JSONObject("""{"celsius":20,"condition":"Clear","Sunrise":"06:42","Sunset":"18:26",
+            "hours":[{"time":"19:00","c":19,"code":0},{"time":"20:00","c":18,"code":61}],
+            "days":[{"date":"2026-12-31","high":9,"low":1,"code":0},{"date":"2027-01-01","high":22,"low":12,"code":3},{"date":"2027-01-02","high":21,"low":11}]}""")
+        val o=WeatherReading.outlook(hours,Units(false,false),false,java.time.LocalDateTime.parse("2027-01-01T18:30"))!!
+        assertEquals(listOf("Now","7","8"),o.hours.map{it.label})
+        assertEquals(listOf("Moon","Moon","Rain"),o.hours.map{it.sky})
+        assertEquals(listOf("Today","Sat"),o.days.map{it.label})
+        assertEquals(listOf("Cloudy",null),o.days.map{it.sky})
+        assertNull(WeatherReading.outlook(JSONObject(),Units(false,false),false,java.time.LocalDateTime.now()))
+    }
+
     @Test fun discoveryAndPreviewEdits(){
         assertEquals("2x2 clock",GalleryIndex.normalize("2 × 2 CLOCK"))
         val index=GalleryIndex.Cache().entries(StudioAppearance(null))
@@ -393,7 +416,7 @@ class StudioRegressionTest {
         assertEquals(listOf("EEEE","MMM d"),clock.layers.filter{it.kind=="Date"}.map{WidgetDetails.datePattern(it.option)})
         assertEquals("EEE, MMM d",WidgetDetails.datePattern(""))
         val weather=load("Weather station")
-        assertEquals(listOf("Condition","Temperature","Condition","Humidity","Hourly"),weather.layers.map{it.option})
+        assertEquals(listOf("Condition","Temperature","Condition","Humidity","Hourly"),weather.layers.filter{it.displayOn!=SizeForms.EXTRA}.map{it.option})
         val monitor=load("System monitor")
         assertEquals(listOf("{battery}%","{ram}%","{storage}%"),monitor.layers.filter{it.kind=="Text" && "{" in it.value}.map{it.value})
         for(card in listOf(clock,weather,monitor)){

@@ -50,11 +50,26 @@ object Weather {
         }
         return data(c,l.latitude,l.longitude)?.let{WeatherReading.hours(it,units,full)}.orEmpty()
     }
+    /** The forecast behind the sized weather charts, or null before the first download. */
+    internal fun outlook(c:Context,l:CanvasLayer,sample:Boolean):Outlook?{
+        val units=Units.current(c)
+        val full=HourStyle.is24(c)
+        if(sample){
+            val hours=curve(c,l,true).mapIndexed{i,p->Outlook.Hour(if(i==0)"Now" else p.short.trimEnd('a','p'),LumenArt.sky(p.code.takeIf{i>0}?:0),p.degrees)}
+            val today=java.time.LocalDate.now()
+            val days=listOf(Triple(0,14.4,22.2),Triple(2,12.8,20.6),Triple(61,11.1,17.2),Triple(61,10.0,16.1),Triple(3,11.7,18.9),Triple(0,13.3,21.7),Triple(0,13.9,22.8))
+                .mapIndexed{i,(code,low,high)->Outlook.Day(WeatherReading.day(today.plusDays(i.toLong()),today),LumenArt.sky(code),units.temp(low),units.temp(high))}
+            return Outlook(units.temp(20.0),"Clear",hours,days)
+        }
+        return data(c,l.latitude,l.longitude)?.let{
+            WeatherReading.outlook(it,units,full,java.time.ZonedDateTime.now(UtilityElements.zone(it.optString("zone"))).toLocalDateTime())
+        }
+    }
     private fun condition(code:Int)=when(code){0->"Clear";1,2,3->"Cloudy";45,48->"Fog";51,53,55,56,57->"Drizzle";61,63,65,66,67,80,81,82->"Rain";71,73,75,77,85,86->"Snow";95,96,99->"Thunderstorm";else->"Weather"}
     private fun fetch(c:Context,lat:String,lon:String,force:Boolean=false):Boolean {
         val (a,b)=coordinates(lat,lon)?:return false
         val old=data(c,lat,lon);if(!force&&old!=null&&old.has("celsius")&&System.currentTimeMillis()-old.optLong("updated") in 0L until 25*60000L)return true
-        val conn=URL("https://api.open-meteo.com/v1/forecast?latitude=$a&longitude=$b&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=7").openConnection() as HttpURLConnection
+        val conn=URL("https://api.open-meteo.com/v1/forecast?latitude=$a&longitude=$b&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,weather_code&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=7").openConnection() as HttpURLConnection
         conn.connectTimeout=6000;conn.readTimeout=6000
         try{
             val root=JSONObject(conn.inputStream.bufferedReader().use{it.readText()});val j=root.getJSONObject("current")

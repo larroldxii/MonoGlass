@@ -23,7 +23,8 @@ internal object WeatherReading {
         for(i in 0 until minOf(7,dates.length())){
             val high=daily.getJSONArray("temperature_2m_max").optDouble(i)
             val low=daily.getJSONArray("temperature_2m_min").optDouble(i)
-            if(high.isFinite() && low.isFinite())days.put(JSONObject().put("date",dates.getString(i)).put("high",high).put("low",low))
+            if(high.isFinite() && low.isFinite())days.put(JSONObject().put("date",dates.getString(i)).put("high",high).put("low",low)
+                .apply{daily.optJSONArray("weather_code")?.let{codes->put("code",codes.optInt(i,3))}})
         }
         out.put("days",days)
         val hourly=root.getJSONObject("hourly")
@@ -48,6 +49,31 @@ internal object WeatherReading {
             val degrees=if(rows==null)units.temp((row.optInt("degrees")-32)*5.0/9) else units.temp(row.getDouble("c"))
             ForecastPoint.of(row.optString("time"),degrees,row.optInt("code",3),full)
         }
+    }
+
+    fun day(date:LocalDate,today:LocalDate)=if(date==today)"Today" else date.format(DateTimeFormatter.ofPattern("EEE"))
+
+    fun outlook(data:JSONObject,units:Units,full:Boolean,now:java.time.LocalDateTime):Outlook?{
+        if(!data.has("celsius"))return null
+        val rise=data.optString("Sunrise");val set=data.optString("Sunset")
+        // Times are all HH:mm, so they compare as text.
+        fun sky(name:String,time:String)=if(name=="Clear" && ':' in rise && ':' in set && (time<rise || time>=set))"Moon" else name
+        val clock=now.toLocalTime().toString().take(5)
+        val degrees=units.temp(data.getDouble("celsius"))
+        val condition=sky(data.optString("condition"),clock)
+        val rows=data.optJSONArray("hours")?:JSONArray()
+        val hours=listOf(Outlook.Hour("Now",condition,degrees))+(0 until minOf(5,rows.length())).map{i->
+            val row=rows.getJSONObject(i);val time=row.getString("time")
+            Outlook.Hour(HourStyle.tiny(time,full).trimEnd('a','p'),sky(LumenArt.sky(row.optInt("code",3)),time),units.temp(row.getDouble("c")))
+        }
+        val list=data.optJSONArray("days")?:JSONArray()
+        val today=now.toLocalDate()
+        val days=(0 until list.length()).mapNotNull{i->
+            val row=list.getJSONObject(i)
+            val date=runCatching{LocalDate.parse(row.getString("date"))}.getOrNull()?.takeIf{it>=today}?:return@mapNotNull null
+            Outlook.Day(day(date,today),if(row.has("code"))LumenArt.sky(row.getInt("code")) else null,units.temp(row.getDouble("low")),units.temp(row.getDouble("high")))
+        }
+        return Outlook(degrees,condition,hours,days)
     }
 
     fun text(data:JSONObject,option:String,units:Units,full:Boolean):String{

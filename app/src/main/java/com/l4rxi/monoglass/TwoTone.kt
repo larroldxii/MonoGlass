@@ -15,6 +15,7 @@ internal object TwoTone {
     fun split(l:CanvasLayer,s:String)=when{
         l.kind=="Clock" && l.option==CLOCK->s.indexOf(' ')
         l.kind=="Date" && l.option==DATE->s.indexOf("  ")
+        l.kind=="Weather" && l.value==WeatherCharts.LINE->s.indexOf("  ")
         else->-1
     }
     fun soften(ink:Int,l:CanvasLayer)=Color.argb(Color.alpha(ink)*(if(l.kind=="Clock")42 else 64)/100,Color.red(ink),Color.green(ink),Color.blue(ink))

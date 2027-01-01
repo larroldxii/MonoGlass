@@ -234,8 +234,9 @@ object CanvasArt {
         if(!nativeClock && animationMs>0 && sky!=null)Atmosphere.draw(c,p,w,h,scale,sky,animationMs)
         var locationAsked=false
         // The roomiest weather layer carries the note about an old reading.
-        val ageLayer=p.layers.filter{!it.hidden && it.kind=="Weather" && it.option!="Live capsule"}
-            .maxByOrNull{p.layout.box(it,w.toFloat(),h.toFloat()).height()}?.id
+        val readings=p.layers.filter{!it.hidden && it.kind=="Weather" && it.option!="Live capsule"}
+        val ageLayer=(readings.firstOrNull{it.value==WeatherCharts.BARE}
+            ?:readings.maxByOrNull{p.layout.box(it,w.toFloat(),h.toFloat()).height()})?.id
         val musicFraction=if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f)else null
         val flipped=p.layers.filter{!it.hidden && (it.kind=="Album art" && it.spin && it.option=="Track details" || it.action==HomePanels.art && !it.spin)}
         p.layers.filterNot{it.hidden}.forEach{layer->
@@ -465,7 +466,12 @@ object CanvasArt {
                     if(age!=null){
                         // Old readings stay visible but say so. The roomiest weather layer makes space for the note.
                         paint.alpha=paint.alpha*60/100
-                        if(l.id==ageLayer && r.height()>=34*scale){
+                        if(l.id==ageLayer && l.value==WeatherCharts.BARE && l.option=="Temperature"){
+                            // Sized layouts leave a gap under the large digits.
+                            val y=r.centerY()+l.size*scale*.36f+8*scale
+                            text(ctx,c,RectF(r.left,y-8*scale,r.right,y+8*scale),l.copy(size=11,weight=500,opacity=66),scale,age)
+                            noted=true
+                        }else if(l.id==ageLayer && r.height()>=34*scale){
                             val split=r.bottom-min(r.height()*.26f,15*scale)
                             text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(size=11,font=if(WidgetFonts.uses(l))l.font else "Sans",fontFile="",glow=0,outline=0,shadow=0),scale,age)
                             r.bottom=split
@@ -477,9 +483,20 @@ object CanvasArt {
                     val field=if(sample && sky!=null && l.option=="Condition")sky else if(sample)GallerySamples.weather(l.option,Units.current(ctx),HourStyle.is24(ctx)) else if (l.option=="Live capsule") capsuleText(ctx,p,l) else Weather.field(ctx,l)+if(inline)" · $age" else ""
                     val points=if((l.value=="Curve" || l.value=="Lumen hours" || l.value=="Nocturne hours") && l.option=="Hourly")Weather.curve(ctx,l,sample) else emptyList()
                     val setup=field=="Set location"
+                    val sized=l.value in listOf(WeatherCharts.LETTERS,WeatherCharts.LINE) || l.value in WeatherCharts.charts
+                    val outlook=if(sized)Weather.outlook(ctx,l,sample) else null
                     if(setup && locationAsked){
                         // One prompt per widget is enough. The other weather layers wait quietly.
-                    }else if(l.value=="Lumen sky" && l.option=="Condition"){
+                    }else if(setup && (l.value=="Lumen sky" || l.value in WeatherCharts.charts)){
+                        // Pictures leave the prompt to a layer with words.
+                    }else if(l.value in WeatherCharts.charts){
+                        if(outlook!=null)WeatherCharts.draw(c,r,l.value,tint(l),outlook,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,500),scale)
+                    }else if(l.value==WeatherCharts.STAT){
+                        val split=r.top+r.height()*.46f
+                        text(ctx,c,RectF(r.left,r.top,r.right,split),l.copy(opacity=if(age==null)66 else 40,weight=400),scale,l.option)
+                        text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(opacity=if(age==null)100 else 60,weight=500,size=(l.size*1.2f).toInt()),scale,if(setup)"—" else field.removeSuffix(" RH").let{if(l.option=="Feels like")it.removeSuffix("F").removeSuffix("C") else it})
+                    }else if((l.value!=WeatherCharts.BARE || l.option=="Temperature") && l.value in listOf(WeatherCharts.BARE,WeatherCharts.LETTERS,WeatherCharts.LINE))text(ctx,c,r,if(setup)l.copy(size=min(l.size,20),weight=500) else l,scale,WeatherCharts.reword(l,field,outlook))
+                    else if(l.value=="Lumen sky" && l.option=="Condition"){
                         val night=field=="Clear" && Weather.daylight(ctx,l,sample).let{it.fraction==null && it.rise!="—"}
                         if(field in listOf("Clear","Cloudy","Rain","Snow","Fog","Drizzle","Thunderstorm"))LumenArt.icon(c,r,tint(l),if(night)"Moon" else field)
                         else text(ctx,c,r,l,scale,"—")
@@ -511,7 +528,7 @@ object CanvasArt {
                         val sub=if(sample)sky?:"Clear" else if(ready)Weather.field(ctx,l.copy(option="Condition")) else if(field=="—")"Tap to refresh" else "In Properties"
                         text(ctx,c,RectF(r.left,split,r.right,r.bottom),l.copy(size=14,opacity=l.opacity*75/100),scale,sub)
                     }else text(ctx,c,r,l,scale,field)
-                    if(setup)locationAsked=true
+                    if(setup && l.value!="Lumen sky" && l.value !in WeatherCharts.charts)locationAsked=true
                 }
                 "Slideshow"->{val b=if(sample)GallerySamples.art(2) else AdvancedElements.slide(ctx,l);if(b!=null)image(c,r,l,scale,b)else text(ctx,c,r,l,scale,"Add photos")}
                 "Button"->{
