@@ -26,6 +26,18 @@ internal object FirstPage {
         detail("Date","Month day")
     }
 
+    fun battery()=sheet("Battery"){
+        icon("Battery")
+        hero("Battery")
+        name("System info","Charging status")
+        detail("System info","Battery temperature")
+    }
+
+    fun note()=sheet("Text"){
+        put("Text",b(12,18,78,40),b(7,18,86,42),30,value="Your text",weight=700)
+        put("Text",b(12,58,78,14),b(7,60,86,16),15,value="A line below",opacity=66)
+    }
+
     fun orbit()=sheet("Orbit"){
         put("Analog clock",b(12,11,50,50),b(7,14,33,72))
         put("Battery",b(12,66,82,12),b(48,28,46,30),17,weight=600){it.copy(displayOn="Cover")}

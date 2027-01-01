@@ -146,6 +146,12 @@ class StudioNavigationTest {
         }
     }
 
+    private fun openClassic(type:String) {
+        if(compose.onAllNodesWithTag("create_"+type,useUnmergedTree=true).fetchSemanticsNodes().isEmpty())
+            compose.onNodeWithTag("classic_types").performScrollTo().performClick()
+        compose.onNodeWithTag("create_"+type,useUnmergedTree=true).performScrollTo().performClick()
+    }
+
     /** The keyboard opens a moment after a field gets focus and moves the page under the next tap. */
     private fun SemanticsNodeInteraction.type(text:String){
         performTextReplacement(text)
@@ -177,7 +183,7 @@ class StudioNavigationTest {
             shell("wm size 800x1600")
             compose.waitUntil(timeoutMillis=10000){compose.activity.resources.configuration.screenWidthDp<600}
             navigate("Create")
-            compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+            openClassic("Clock")
             waitForTag("editor_compact")
             val name=compose.onNodeWithTag("preset_name")
             name.performScrollTo().type("Live fold test")
@@ -234,7 +240,7 @@ class StudioNavigationTest {
 
     @Test fun settingsOpensFromClockEditorAndSurvivesRecreation() {
         navigate("Create")
-        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        openClassic("Clock")
         compose.onNodeWithTag("basic_editor_page",useUnmergedTree=true).assertIsDisplayed()
         val bounds=compose.onNodeWithTag("adaptive_editor",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
         val density=compose.activity.resources.displayMetrics.density
@@ -256,7 +262,7 @@ class StudioNavigationTest {
 
     @Test fun draftNameSurvivesActivityRecreation(){
         navigate("Create")
-        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        openClassic("Clock")
         val name=compose.onNodeWithTag("preset_name")
         repeat(3){i->
             val expected="Fold test draft "+i
@@ -274,7 +280,7 @@ class StudioNavigationTest {
         val name = compose.onNodeWithTag("preset_name")
         fun startDraft(type: String, title: String, size: String) {
             navigate("Create")
-            compose.onNodeWithTag("create_$type", useUnmergedTree = true).performScrollTo().performClick()
+            openClassic(type)
             compose.onNodeWithText(size).performScrollTo().performClick()
             name.performScrollTo().type(title)
             // The keyboard moves the navigation bar. Wait for its final bounds before tapping.
@@ -316,6 +322,35 @@ class StudioNavigationTest {
         check(store.presets().none { it.id == second.preset.id })
     }
 
+    @Test fun startersOpenTheQuickEditorAndOnlyEditsBecomeDrafts() {
+        val store=Store(compose.activity.applicationContext)
+        val before=store.drafts().map{it.preset.id}.toSet()
+        fun added()=store.drafts().filter{it.preset.id !in before}
+        fun back()=compose.runOnUiThread{compose.activity.onBackPressedDispatcher.onBackPressed()}
+        navigate("Create")
+        compose.onNodeWithTag("start_Battery").performScrollTo().performClick()
+        waitForTag("quick_preview")
+        back()
+        // Back returns to the page the design was opened from.
+        waitForTag("create_page")
+        check(added().isEmpty())
+        compose.onNodeWithTag("start_Text").performScrollTo().performClick()
+        waitForTag("preset_Frost")
+        compose.onNodeWithTag("preset_Frost").performScrollTo().performClick()
+        compose.waitForIdle()
+        back()
+        waitForTag("create_page")
+        val draft=added().single()
+        check(draft.preset.glassStyle=="Frost" && draft.preset.name=="Text")
+        try{
+            compose.onNodeWithTag("drafts").performScrollToKey(draft.preset.id)
+            compose.onNodeWithTag("discard_draft_"+draft.preset.id).performScrollTo().performClick()
+            check(added().isEmpty())
+            compose.onNodeWithTag("undo_discard").performScrollTo().performClick()
+            check(added().single()==draft)
+        }finally{store.discardDraft(draft.preset.id)}
+    }
+
     @Test fun legacyDraftRemainsAvailableAlongsideNewDrafts() {
         val context = compose.activity.applicationContext
         val store = Store(context)
@@ -346,7 +381,7 @@ class StudioNavigationTest {
         compose.onNodeWithTag("gallery_page",useUnmergedTree=true).assertIsDisplayed()
         compose.onNodeWithTag("nav_Gallery",useUnmergedTree=true).assertIsSelected()
         navigate("Create")
-        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        openClassic("Clock")
         compose.onNodeWithText("Add to home screen").assertIsDisplayed()
         compose.onNodeWithText("Apply changes").assertDoesNotExist()
         navigate("Library")
@@ -355,7 +390,7 @@ class StudioNavigationTest {
 
     @Test fun ordinaryLauncherResumeKeepsEditorOpen(){
         navigate("Create")
-        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        openClassic("Clock")
         val name=compose.onNodeWithTag("preset_name")
         name.performScrollTo().type("Launcher resume draft")
         compose.waitForIdle()
@@ -554,7 +589,7 @@ class StudioNavigationTest {
 
     @Test fun clockHistoryCompareAndRecent(){
         navigate("Create")
-        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        openClassic("Clock")
         val field=compose.onNodeWithTag("preset_name")
         field.performScrollTo().type("Studio sample")
         field.assert(hasText("Studio sample"))
@@ -611,7 +646,7 @@ class StudioNavigationTest {
 
     @Test fun previewFollowsSizeAndTextEdits(){
         navigate("Create")
-        compose.onNodeWithTag("create_Text",useUnmergedTree=true).performScrollTo().performClick()
+        openClassic("Text")
         compose.onNodeWithText("Wide").performScrollTo().performClick()
         waitForTag("live_preview_Wide")
         compose.onNode(hasSetTextAction() and hasText("Title")).performScrollTo().type("Live test title")
@@ -986,7 +1021,7 @@ class StudioNavigationTest {
 
     @Test fun versionSavedAndRevertedInEditor(){
         navigate("Create")
-        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        openClassic("Clock")
         waitForTag("versions")
         compose.onNodeWithTag("versions").performClick()
         compose.onNodeWithTag("snapshot").performScrollTo().performClick()
@@ -1263,7 +1298,7 @@ class StudioNavigationTest {
         val prefs=compose.activity.getSharedPreferences("personal_styles_v1",0)
         try{
             navigate("Create")
-            compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+            openClassic("Clock")
             compose.onNodeWithTag("personal_styles").performScrollTo().performClick()
             compose.onNodeWithTag("style_name").performScrollTo().type(key)
             compose.onNodeWithText("Save personal style").performScrollTo().performClick()
@@ -1934,7 +1969,7 @@ class StudioNavigationTest {
 
     @Test fun reflectionControlsRespondToTouch(){
         navigate("Create")
-        compose.onNodeWithTag("create_Clock",useUnmergedTree=true).performScrollTo().performClick()
+        openClassic("Clock")
         compose.onNodeWithTag("glass_lab").performScrollTo().performClick()
         waitForTag("glass_surface")
         compose.onNodeWithTag("look_Liquid",useUnmergedTree=true).performScrollTo().assertIsDisplayed().performTouchInput{click()}
@@ -2107,7 +2142,7 @@ class StudioNavigationTest {
         val choice=Units.choice(compose.activity)
         try{
             navigate("Create")
-            compose.onNodeWithTag("create_Weather",useUnmergedTree=true).performScrollTo().performClick()
+            openClassic("Weather")
             waitForTag("weather_city")
             // The chips scroll sideways, so bring the page to the note below them first.
             compose.onNodeWithText("New weather widgets start",substring=true).performScrollTo()
