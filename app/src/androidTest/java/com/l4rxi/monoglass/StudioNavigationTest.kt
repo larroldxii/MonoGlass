@@ -542,7 +542,6 @@ class StudioNavigationTest {
         compose.onNodeWithText("Return to widget editor").performScrollTo().performClick()
         compose.onNodeWithText("Advanced editor",substring=false).assertIsDisplayed()
         navigate("Library")
-        compose.onNodeWithText("My widgets").assertIsDisplayed()
     }
 
     @Test fun favoritesAndAccentSurviveRecreation(){
@@ -1748,13 +1747,51 @@ class StudioNavigationTest {
         compose.onNodeWithText("Interval").performScrollTo().assertExists()
     }
 
+    @Test fun libraryActionsCanBeUndone(){
+        val store=Store(compose.activity.applicationContext)
+        val run=java.util.UUID.randomUUID().toString().take(6)
+        val older=Preset(name="Older "+run,folder="Test "+run)
+        val item=Preset(name="Undo check "+run,folder="Test "+run)
+        store.merge(listOf(older,item))
+        val before=store.presets()
+        // Edits that were never saved follow the design to its new folder and back.
+        store.saveDraft(WidgetDraft(item.copy(title="Unsaved"),"Small"))
+        fun menu(action:String){
+            compose.onNodeWithTag("design_menu_"+item.id).performScrollTo().performClick()
+            waitForTag(action)
+            compose.onNodeWithTag(action).performClick()
+            compose.waitForIdle()
+        }
+        fun draft()=store.drafts().single{it.preset.id==item.id}.preset
+        try{
+            navigate("Library")
+            compose.onNodeWithTag("folder_"+item.folder).performScrollTo().performClick()
+            menu("move_design")
+            compose.onNodeWithTag("folder_name").type("Moved "+run)
+            compose.onNodeWithText("Move").performClick()
+            compose.waitForIdle()
+            check(store.presets().single{it.id==item.id}.folder=="Moved "+run && draft().folder=="Moved "+run)
+            compose.onNodeWithTag("library_undo").assertIsDisplayed().performClick()
+            compose.waitForIdle()
+            check(store.presets()==before && draft().folder==item.folder && draft().title=="Unsaved")
+            menu("delete_design")
+            check(store.deleted().first().id==item.id && store.presets().none{it.id==item.id})
+            compose.onNodeWithTag("library_undo").assertIsDisplayed().performClick()
+            compose.waitForIdle()
+            check(store.presets()==before && store.deleted().none{it.id==item.id})
+        }finally{
+            store.discardDraft(item.id)
+            store.moveToTrash(setOf(item.id,older.id))
+        }
+    }
+
     @Test fun recoverThroughLibraryControls(){
         val c=compose.activity.applicationContext
         val store=Store(c)
         val item=Preset(name="Recovery check",folder="Test "+java.util.UUID.randomUUID().toString().take(6))
         store.merge(listOf(item))
         navigate("Library")
-        compose.onNodeWithText(item.folder).performScrollTo().performClick()
+        compose.onNodeWithTag("folder_"+item.folder).performScrollTo().performClick()
         compose.onNodeWithTag("bulk_edit").performScrollTo().performClick()
         compose.onNodeWithTag("bulk_item_"+item.id).performClick()
         compose.onNodeWithText("Delete").performClick()

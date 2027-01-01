@@ -113,7 +113,7 @@ internal object DesignCode {
             busy=false
         }
     }
-    TextButton({open=true}){Text("Design QR codes")}
+    OutlinedButton({open=true},Modifier.fillMaxWidth()){Text("Design QR codes")}
     if(!open)return
     fun close(){open=false;pending=null;image=null;message=""}
     AlertDialog(onDismissRequest={if(!busy)close()},title={Text("Design QR codes")},text={
@@ -124,7 +124,7 @@ internal object DesignCode {
             val design=pending
             when{
                 design!=null->{
-                    Text(design.name+" · "+design.type)
+                    Text(design.name.ifBlank{"Untitled"}+" · "+design.type)
                     Text("Save a new copy in Library? Review actions before placing a shared widget.")
                     Button({imported(design);close()}){Text("Save copy")}
                 }
@@ -142,7 +142,7 @@ internal object DesignCode {
                                 .onSuccess{image=it;message=""}.onFailure{message="Use ZIP for this design."}
                             busy=false
                         }
-                    }){Text(p.name)} }
+                    }){Text(p.name.ifBlank{"Untitled"})} }
                 }
             }
         }

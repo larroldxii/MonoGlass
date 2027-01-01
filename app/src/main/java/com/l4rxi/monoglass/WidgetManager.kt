@@ -22,11 +22,9 @@ import androidx.compose.ui.window.DialogProperties
 import java.text.DateFormat
 import java.util.Date
 
-@Composable internal fun WidgetManager(onSaved:()->Unit){
+@Composable internal fun WidgetManager(onChanged:(duplicated:Boolean)->Unit){
     var open by rememberSaveable{mutableStateOf(false)}
-    FilledTonalButton({open=true},Modifier.fillMaxWidth().testTag("widget_manager")){
-        Text("Manage installed widgets")
-    }
+    TextButton({open=true},Modifier.testTag("widget_manager")){Text("Manage")}
     if(!open)return
     val c=LocalContext.current
     val store=remember(c){Store(c)}
@@ -53,7 +51,7 @@ import java.util.Date
                             InstalledCard(id,widgets[id],widgets){message,duplicated->
                                 notice=message
                                 revision++
-                                if(duplicated)onSaved()
+                                onChanged(duplicated)
                             }
                         }
                     }

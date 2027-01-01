@@ -95,16 +95,23 @@ object StudioThumbnails{
         }
     }
     // Device frames live only in the active composition, never in the sample cache.
-    @Composable internal fun device(context:Context,model:Preset,wide:Boolean):Bitmap?{
+    @Composable internal fun device(context:Context,model:Preset,wide:Boolean)=
+        frames(context,model,480,if(wide)218 else 440,if(wide)480f/440 else 2f)
+    /** Like [device], for a widget of any size in dp. */
+    @Composable internal fun sized(context:Context,model:Preset,width:Int,height:Int):Bitmap?{
+        val scale=480f/maxOf(width,height).coerceAtLeast(1)
+        return frames(context,model,(width*scale).toInt().coerceAtLeast(1),(height*scale).toInt().coerceAtLeast(1),scale)
+    }
+    @Composable private fun frames(context:Context,model:Preset,width:Int,height:Int,scale:Float):Bitmap?{
         val active=foregroundPreview()
-        val image=remember(model,wide,active){mutableStateOf<Bitmap?>(null)}
-        LaunchedEffect(model,wide,active){
+        val image=remember(model,width,height,active){mutableStateOf<Bitmap?>(null)}
+        LaunchedEffect(model,width,height,active){
             if(!active)return@LaunchedEffect
             do{
                 image.value=withContext(Dispatchers.Default){
                     rendering.withPermit{
                         try{
-                            CanvasArt.render(context.applicationContext,model,480,if(wide)218 else 440,if(wide)480f/440 else 2f)
+                            CanvasArt.render(context.applicationContext,model,width,height,scale)
                         }catch(e:RuntimeException){
                             StudioDiagnostics.record(context,"Device preview failed",e)
                             null

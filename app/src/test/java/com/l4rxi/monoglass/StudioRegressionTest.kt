@@ -623,6 +623,41 @@ class StudioRegressionTest {
         assertTrue(libraryResults(all,"Home","Alpha","Type").isEmpty())
     }
 
+    @Test fun libraryFiltersSearchesAndSorts(){
+        fun design(name:String,folder:String,vararg kinds:String)=
+            Preset(name=name,type="Custom",folder=folder,layers=kinds.map{CanvasLayer.create(it)})
+        val sky=design("Sky","Home","Weather")
+        val player=design("Player","","Track title")
+        val desk=design("desk","Work","Clock","Weather")
+        val all=listOf(sky,player,desk)
+        fun find(query:String,sort:String="Recent")=LibraryFilter(query=query,sort=sort).results(all)
+        assertEquals(listOf(desk,player,sky),find(""))
+        // Words can match different fields, and what a design shows counts too.
+        assertEquals(listOf(desk),find(" weather  work "))
+        assertEquals(listOf(player),find("music"))
+        assertEquals(listOf(desk,player,sky),find("","Name"))
+        assertEquals(listOf(sky,desk,player),find("","Folder"))
+        assertEquals(LibraryFilter(sort="Name"),LibraryFilter("Gone",sort="Name",page=2).within(all))
+        assertEquals(LibraryFilter("Home",page=2),LibraryFilter("Home",page=2).within(all))
+        assertEquals("Home",folderNamed(" hOME ",all))
+        assertEquals("New",folderNamed("New ",all))
+        assertEquals("",folderNamed("  ",all))
+    }
+
+    @Test fun packsKeepInnerLinksAndDropPrivateOnes(){
+        val page=Preset(name="Page",folder="Home")
+        val root=Preset(name="Root",folder="Home",kit=Kit(pages=listOf(page.id,"missing")),
+            smart=SmartRule(mode="Charging",alternate=page.id,dayLook="Mine"))
+        val styled=Preset(name="Styled",smart=SmartRule(mode="Saved styles",dayLook="Mine",nightLook="Other"))
+        val pack=StudioArchive.packCopies(listOf(page,root,styled),folders=true)
+        assertEquals(listOf(page.id),pack[1].kit.pages)
+        assertEquals(page.id,pack[1].smart.alternate)
+        assertEquals("",pack[1].smart.dayLook)
+        assertEquals("Home",pack[1].folder)
+        assertEquals(SmartRule(),pack[2].smart)
+        assertTrue(StudioArchive.packCopies(listOf(page),folders=false).all{it.folder.isEmpty()})
+    }
+
     @Test fun editionSetsFitBothScreens(){
         assertEquals(listOf(6,6),BlackEdition.designs.groupBy{it.category}.values.map{it.size})
         for(card in BlackEdition.designs){
