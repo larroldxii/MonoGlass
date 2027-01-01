@@ -319,8 +319,16 @@ class CanvasTimeline {
     var past by mutableStateOf<List<Pair<Preset,Boolean>>>(emptyList())
     var future by mutableStateOf<List<Pair<Preset,Boolean>>>(emptyList())
     fun clear(){past=emptyList();future=emptyList()}
-    fun mark(snapshot:Pair<Preset,Boolean>){
+    private var last=0L
+    fun mark(snapshot:Pair<Preset,Boolean>,now:Long=android.os.SystemClock.elapsedRealtime()){
         if(past.lastOrNull()!=snapshot)past=(past+snapshot).takeLast(40)
         future=emptyList()
+        last=now
     }
+    /** For typing and controls without a clear start. Changes made in quick succession undo together. */
+    fun touch(snapshot:Pair<Preset,Boolean>,now:Long=android.os.SystemClock.elapsedRealtime()){
+        if(last==0L || now-last>1000L)mark(snapshot,now) else last=now
+    }
+    /** The next change starts a new step, and clears what could be redone. */
+    fun settle(){last=0L}
 }

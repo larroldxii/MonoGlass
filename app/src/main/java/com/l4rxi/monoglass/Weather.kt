@@ -18,6 +18,8 @@ object Weather {
     }
     private fun key(lat:Double,lon:Double)=String.format(Locale.ROOT,"%.4f,%.4f",lat,lon)
     private fun data(c:Context,lat:String,lon:String):JSONObject?=coordinates(lat,lon)?.let{(a,b)->prefs(c).getString(key(a,b),null)?.let{runCatching{JSONObject(it)}.getOrNull()}}
+    /** False until a classic Weather widget has usable coordinates. */
+    fun located(p:Preset)=coordinates(p.title,p.subtitle)!=null
     fun cached(c:Context,p:Preset):Pair<String,String>?=data(c,p.title,p.subtitle)?.let{
         val age=WeatherAge.label(it.optLong("updated"),System.currentTimeMillis())
         WeatherReading.text(it,"Temperature",Units.current(c),HourStyle.is24(c)) to

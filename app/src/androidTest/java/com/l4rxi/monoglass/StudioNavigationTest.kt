@@ -909,6 +909,20 @@ class StudioNavigationTest {
         check(timeline.past.size==40 && timeline.past.first().first.name=="5")
     }
 
+    @Test fun undoCoversBackgroundEdits(){
+        navigate("Create")
+        compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()
+        compose.onNodeWithText("Background").performScrollTo().performClick()
+        // The finish chips scroll sideways, so bring the button below them into view first.
+        compose.onNodeWithTag("wallpaper_preview").performScrollTo()
+        compose.onNodeWithText("Solid").performScrollTo().performClick()
+        compose.onNodeWithText("Solid").assertIsSelected()
+        compose.onNodeWithText("↶ Undo").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithText("Solid").assertIsNotSelected()
+        compose.onNodeWithText("↷ Redo").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithText("Solid").assertIsSelected()
+    }
+
     @Test fun trySwitchInFullscreenWithoutChangingDraft(){
         navigate("Create")
         compose.onNodeWithText("Start from scratch · Advanced canvas").performScrollTo().performClick()

@@ -160,15 +160,19 @@ internal object EditionArt {
         val uri=android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon()
             .appendPath((start-86400000L).toString()).appendPath((start+9*86400000L).toString()).build()
         val columns=arrayOf(android.provider.CalendarContract.Instances.BEGIN,
-            android.provider.CalendarContract.Instances.ALL_DAY,android.provider.CalendarContract.Instances.TITLE)
+            android.provider.CalendarContract.Instances.ALL_DAY,android.provider.CalendarContract.Instances.TITLE,
+            android.provider.CalendarContract.Instances.END)
         ctx.contentResolver.query(uri,columns,"visible=1",null,"begin ASC")?.use{cursor->
             while(cursor.moveToNext() && result.size<256){
                 val all=cursor.getInt(1)==1
                 val stamp=Instant.ofEpochMilli(cursor.getLong(0)).atZone(if(all)ZoneOffset.UTC else zone)
-                val day=stamp.toLocalDate()
-                if(day<monday || day>=monday.plusDays(7))continue
-                result.add(WeekEvent(day,if(all)"All day" else HourStyle.format(stamp.toLocalTime(),HourStyle.is24(ctx)),
-                    cursor.getString(2)?.take(96)?:"Event"))
+                val covered=UtilityElements.days(cursor.getLong(0),cursor.getLong(3),all,zone)
+                for(i in 0L..6L){
+                    val day=monday.plusDays(i)
+                    if(day !in covered)continue
+                    val time=if(all)"All day" else if(day>covered.start)"Ongoing" else HourStyle.format(stamp.toLocalTime(),HourStyle.is24(ctx))
+                    result.add(WeekEvent(day,time,cursor.getString(2)?.take(96)?:"Event"))
+                }
             }
         }
         return result
