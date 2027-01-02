@@ -47,9 +47,11 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
+            # A system "isn't responding" dialog on a slow emulator takes focus from every test.
+            adb shell settings put global hide_error_dialogs 1
             adb shell wm density 320
             adb shell wm size ${{ matrix.size }}
-            gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.monoglassResizeTest=${{ matrix.resize }}
+            gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.monoglassResizeTest=${{ matrix.resize }} || { adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; exit 1; }
             adb shell wm size reset
             adb shell wm density reset
       - name: Upload test reports
