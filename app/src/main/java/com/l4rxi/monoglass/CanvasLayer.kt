@@ -674,7 +674,11 @@ object CanvasArt {
                     }
                     else text(ctx,c,r,l,scale,when(l.kind){"Previous"->"|◀";"Next"->"▶|";else->if(playing)"Ⅱ" else "▶"})
                 }
-                "Text"->if(l.option in listOf("Arc","Circle")){
+                "Text"->if(TextArt.supports(l.option)){
+                    val small=TextArt.under(p,l)
+                    // Type stays as large as fits. Changing its size in the editor scales it from there.
+                    TextArt.draw(c,r,l.option,l.value,small?.value.orEmpty(),TextArt.Style(face(ctx,l),tint(l),l.size/30f),small?.let{TextArt.Style(face(ctx,it),tint(it),it.size/15f)})
+                }else if(l.option in listOf("Arc","Circle")){
                     paint.typeface=face(ctx,l);paint.textSize=l.size*scale;paint.letterSpacing=l.tracking/100f
                     Contour.lettering(c,r,l,paint)
                 }else text(ctx,c,r,l,scale,l.value,overflow)

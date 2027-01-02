@@ -37,7 +37,7 @@ internal object WidgetSpeech {
         val parts=shown.mapNotNull{l->
             when(l.kind){
                 in music->song
-                "Text"->l.value.takeIf{gauges.isEmpty() || it !in gauges && !it.matches(Regex("[0-9]+%"))}
+                "Text"->if(TextArt.supports(l.option))listOfNotNull(l.value,TextArt.under(p,l)?.value).filter{it.isNotBlank()}.joinToString(", ") else l.value.takeIf{gauges.isEmpty() || it !in gauges && !it.matches(Regex("[0-9]+%"))}
                 "Battery"->battery(c)
                 "Ring"->when(l.option){
                     "Battery"->battery(c)

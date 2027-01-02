@@ -69,11 +69,14 @@ internal object SizeForms {
     private const val GRID_LABELS="Labels"
     private const val GRID_MAIN="Main grid"
     val appGrids=listOf(GRID_CLASSIC,GRID_TILES,GRID_LABELS,GRID_MAIN)
+    /** The original lines of text on the left, now sized to the card so they are never cut off. */
+    const val WORDS="Classic text"
+    val texts=listOf(WORDS,TextArt.CENTERED,TextArt.BAR,TextArt.CARD)
     private val kept=setOf(GRID_CLASSIC,APPS,ROOM,FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,SCREEN,CONTROLS)
     /** Sizes where an original look has a composed layout after all, because its parts did not fit or drifted apart. */
     private fun redrawn(name:String,size:Size)=name==SCREEN && (size==Size.Short || size==Size.Large) || name==CONTROLS && size==Size.Large || name==ROOM && size!=Size.Square || name==APPS && size!=Size.Square || name==GRID_CLASSIC && (size==Size.Short || size==Size.Large)
-    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM,SCREEN,CONTROLS,ROOM,APPS,GRID_CLASSIC->"Classic";BUTTONS,ROOM_TILES,GRID_TILES->"Tiles";APP_MAIN,GRID_MAIN->MAIN;UsageArt.WEEK->"Week";else->name}
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics+usages+controls+rooms+appLists+appGrids
+    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM,SCREEN,CONTROLS,ROOM,APPS,GRID_CLASSIC,WORDS->"Classic";BUTTONS,ROOM_TILES,GRID_TILES->"Tiles";APP_MAIN,GRID_MAIN->MAIN;UsageArt.WEEK->"Week";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics+usages+controls+rooms+appLists+appGrids+texts
     private val cityHands get()=android.os.Build.VERSION.SDK_INT !in 1..30
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
@@ -96,6 +99,7 @@ internal object SizeForms {
         in rooms->"Room design" to rooms
         in appLists->"List design" to appLists
         in appGrids->"Grid design" to appGrids
+        in texts->"Text design" to texts
         in worlds->"Clock design" to if(cityHands)worlds else worlds-CITY_DIALS
         else->null
     }
@@ -363,7 +367,7 @@ internal object SizeForms {
 
     private fun pictured(look:String)=Size.entries.associateWith{mapOf("Photo" to picture(0,0,it.width,it.height,PhotoArt.option(look,it)))}
     /** These draw their title themselves, so its layer goes along unseen. */
-    private val titled=countdowns+photos+(usages-SCREEN)
+    private val titled=countdowns+photos+(usages-SCREEN)+texts
 
     private val deck=mapOf(
         Size.Short to mapOf("Album art" to picture(10,10,104,88,PlayerParts.DECK),PLAY to around(148,54,44)),
@@ -619,6 +623,7 @@ internal object SizeForms {
             Size.Row to (0..3).associate{app(it,22f+it%2*172,9f+it/2*46,158f,44f,17,AppPicks.BADGE)},
             Size.Wide to (0..3).associate{app(it,22f+it%2*172,29f+it/2*84,158f,75f,19,AppPicks.BADGE)},
             Size.Large to (0..3).associate{app(it,28f,37f+it*92,314f,84f,26,AppPicks.BADGE)})
+        in texts->Size.entries.associateWith{mapOf("Text" to picture(0,0,it.width,it.height,TextArt.option(if(name==WORDS)TextArt.PLAIN else name,it)))}
         in appLists->Size.entries.associateWith{appSpots(name,it,appPlaces)}
         GRID_CLASSIC->mapOf(
             Size.Short to (0..9).associate{app(it,5f+it%5*34,8f+it/5*46,34f,46f,14,AppPicks.ICON)},
@@ -633,7 +638,7 @@ internal object SizeForms {
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in usages->listOf(FirstPage.usage());in controls->listOf(FirstPage.controls());in rooms->listOf(FirstPage.room());in appLists->listOf(FirstPage.appList());in appGrids->listOf(FirstPage.appGrid());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in usages->listOf(FirstPage.usage());in controls->listOf(FirstPage.controls());in rooms->listOf(FirstPage.room());in appLists->listOf(FirstPage.appList());in appGrids->listOf(FirstPage.appGrid());in texts->listOf(FirstPage.note());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -672,6 +677,8 @@ internal object SizeForms {
         if(p.kit.home.sizes in months && p.layers.firstOrNull{it.kind=="Calendar"}?.option!="Sunday grid")return null
         // The countdown from Advanced is its own view of the next event.
         if(p.kit.home.sizes in agendas && p.layers.any{it.kind=="Agenda" && it.option=="Next countdown"})return null
+        // Curved and fitted text are chosen in Advanced and keep their own drawing.
+        if(p.kit.home.sizes in texts && p.layers.any{it.kind=="Text" && it.option.isNotEmpty()})return null
         val current=keyed(p.layers)
         return factory(p.kit.home.sizes).firstOrNull{base->current.all{(key,l)->base[key]?.let{same(l,it)}==true && l.showWhen=="Always"}}
     }
@@ -700,6 +707,9 @@ internal object SizeForms {
                 value=if(s.value.isEmpty() || l.kind=="HA control" || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both").let{
                     // Names step back to gray where the number beside them leads, unless they were restyled.
                     if(s.quiet && l.opacity==base.getValue(key).opacity && l.weight==base.getValue(key).weight)it.copy(opacity=66,weight=400) else it
+                }.let{
+                    // The first line draws the whole card, so hiding it only empties its words.
+                    if(l.kind=="Text" && l.hidden && TextArt.supports(it.option))it.copy(hidden=false,value="") else it
                 }.let{
                     if(l.kind!="Album art")it
                     else if(expanded && p.kit.flipCover && l.action=="Toggle details")it.copy(option="Track details")

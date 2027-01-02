@@ -251,7 +251,7 @@ internal object AppPicks {
     var browse by rememberSaveable(p.id){mutableStateOf(pack.isNotEmpty())}
     @Composable fun choice(text:String,on:Boolean,tag:String,pick:()->Unit)=FilterChip(on,pick,{Text(text,maxLines=1)},Modifier.testTag(tag))
     Text("Icons")
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    Row(Modifier.testTag("icon_sources").horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         choice("MonoGlass",source.isEmpty() && !browse,"icons_tiles"){browse=false;changed(AppPicks.withSource(p,""))}
         choice("Phone icons",source==AppPicks.phone && !browse,"icons_phone"){browse=false;changed(AppPicks.withSource(p,AppPicks.phone))}
         choice("Icon pack",browse,"icons_pack"){browse=true}

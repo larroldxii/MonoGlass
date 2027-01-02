@@ -46,7 +46,7 @@ internal object FirstPage {
     fun note()=sheet("Text"){
         put("Text",b(12,18,78,40),b(7,18,86,42),30,value="Your text",weight=700)
         put("Text",b(12,58,78,14),b(7,60,86,16),15,value="A line below",opacity=66)
-    }
+    }.sized(SizeForms.WORDS)
 
     fun orbit()=sheet("Orbit"){
         put("Analog clock",b(12,11,50,50),b(7,14,33,72))

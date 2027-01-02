@@ -307,6 +307,27 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun textKeepsItsLookAndOffersMore(){
+        val made=Starters.all.first{it.name=="Text"}.build().let{Preset.parse(it.json())}
+        val p=made.copy(layers=made.layers.mapIndexed{i,l->l.copy(value=if(i==0)"Big words" else "Small line")})
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Bar"),SizeForms.WORDS))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            for(look in SizeForms.texts){
+                val view=StudioParts.forSize(SizeForms.choose(p,look),w,h)
+                val main=view.layers.single{!it.hidden}
+                assertTrue(TextArt.supports(main.option) && main.width==1f && main.height==1f)
+                assertEquals("Big words" to "Small line",main.value to TextArt.under(view,main)?.value)
+                // Hiding either line leaves the other.
+                for(n in 0..1){
+                    val one=StudioParts.forSize(SizeForms.choose(p.copy(layers=p.layers.mapIndexed{i,l->l.copy(hidden=i==n)}),look),w,h)
+                    val shown=one.layers.single{!it.hidden}
+                    assertEquals(if(n==0)"" to "Small line" else "Big words" to null,shown.value to TextArt.under(one,shown)?.value)
+                }
+            }
+        }
+        assertNull(SizeForms.looks(p.copy(layers=p.layers.map{it.copy(option="Arc")})))
+    }
+
     @Test fun roomKeepsItsLookAndOffersMore(){
         val made=Preset.parse(StudioLibrary.designs.first{it.title=="Room dashboard"}.build().json())
         // Chosen entities and names carry into every design.

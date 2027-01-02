@@ -1871,7 +1871,9 @@ class StudioNavigationTest {
         compose.onNodeWithTag("pick_"+app).performClick().assertIsOn()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Choose apps (1/4)").assertExists()
-        compose.onNodeWithTag("icons_phone").performScrollTo().performClick().assertIsSelected()
+        // Scrolling to a chip only moves its own row, so bring the whole row into view first.
+        compose.onNodeWithTag("icon_sources").performScrollTo()
+        compose.onNodeWithTag("icons_phone").performClick().assertIsSelected()
         compose.onNodeWithTag("icons_pack").performClick().assertIsSelected()
         compose.onNodeWithTag("icons_tiles").performClick().assertIsSelected()
         // Real installed icons draw at every size.
