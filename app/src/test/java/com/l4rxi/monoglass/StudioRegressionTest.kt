@@ -5,10 +5,537 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class StudioRegressionTest {
+    @Test fun clockHasALayoutForEachSize(){
+        val sizes=mapOf((180 to 108) to SizeForms.Size.Short,(230 to 139) to SizeForms.Size.Short,(180 to 50) to SizeForms.Size.Short,
+            (180 to 180) to SizeForms.Size.Square,(230 to 230) to SizeForms.Size.Square,(370 to 108) to SizeForms.Size.Row,
+            (460 to 139) to SizeForms.Size.Row,(370 to 217) to SizeForms.Size.Wide,(460 to 278) to SizeForms.Size.Wide,
+            (370 to 434) to SizeForms.Size.Large,(460 to 556) to SizeForms.Size.Large)
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Time / mono"}.build().json())
+        for((box,size) in sizes){
+            assertEquals(size,SizeForms.size(box.first,box.second))
+            val shown=StudioParts.forSize(p,box.first,box.second).layers
+            assertTrue(shown.any{it.kind=="Calendar"})
+            // Each look falls back to Week where it has no layout, so every size is covered.
+            for(look in SizeForms.clocks)assertTrue(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),box.first,box.second).layers.any{it.kind=="Clock"})
+            assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+        }
+        // Edits to content carry over. A moved layer brings back the saved positions.
+        val red=p.copy(layers=p.layers.map{if(it.kind=="Clock")it.copy(color="#FF0000") else it})
+        assertEquals("#FF0000",StudioParts.forSize(red,370,434).layers.first{it.kind=="Clock"}.color)
+        val moved=p.copy(layers=p.layers.map{if(it.kind=="Clock")it.copy(x=it.x+.05f) else it})
+        assertNull(SizeForms.arrange(moved,370,434))
+        assertTrue(StudioParts.forSize(moved,180,180).layers.none{it.displayOn==SizeForms.EXTRA})
+    }
+
+    @Test fun playersHaveALayoutForEachSize(){
+        for(title in listOf("Now playing","Turntable")){
+            val p=Preset.parse(StudioLibrary.designs.first{it.title==title}.build().json())
+            assertTrue(p.kit.home.live)
+            // Either widget can take any of the designs and go back.
+            for(look in SizeForms.players)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+                val styled=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look)))
+                assertTrue(SizeForms.follows(styled))
+                val shown=StudioParts.forSize(styled,w,h).layers
+                assertEquals(1,shown.count{it.kind=="Play / pause" && it.action=="Play / pause"})
+                assertTrue(shown.any{it.kind=="Track title"})
+                assertEquals("$title $look",look!="Cover",shown.any(PlayerParts::moving))
+                assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                // No control covers another.
+                val keys=shown.filter{it.action in listOf("Previous","Play / pause","Next")}.sortedBy{it.x}
+                keys.zipWithNext().forEach{(a,b)->assertTrue("$look $w x$h",a.x+a.width<=b.x+.002f)}
+            }
+            val flipped=PlaybackStyle.flip(p,true)
+            assertEquals("Track details",StudioParts.forSize(flipped,180,180,true).layers.first{it.kind=="Album art"}.option)
+        }
+    }
+
+    @Test fun analogClockHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Orbit"}.build().json())
+        for(look in SizeForms.dials)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            val dial=shown.single{it.kind=="Analog clock"}
+            assertTrue(dial.option in ClockFaces.faces)
+            // The hands are drawn by Android and need the box to be square to stay centered on the face.
+            assertEquals(dial.width*w,dial.height*h,.5f)
+            assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+        }
+    }
+
+    @Test fun vinylPlayerKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Vinyl player"}.build().json())
+        assertFalse(p.kit.home.live)
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.vinyls-SizeForms.CLASSIC){
+                val styled=SizeForms.choose(p,look)
+                assertTrue(styled.kit.home.live)
+                val shown=StudioParts.forSize(styled,w,h).layers
+                assertTrue(look,shown.single{it.kind=="Album art"}.option in PlayerParts.records)
+                assertEquals(look!="Sleeve",shown.any(PlayerParts::moving))
+                assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                val keys=shown.filter{it.action in listOf("Previous","Play / pause","Next")}.sortedBy{it.x}
+                keys.zipWithNext().forEach{(a,b)->assertTrue("$look $w x$h",a.x+a.width<=b.x+.002f)}
+            }
+        }
+        // Going back to the original turns its motion off again. A choice made in between is kept.
+        val deck=SizeForms.choose(p,"Deck")
+        assertEquals(p,SizeForms.choose(deck,SizeForms.CLASSIC))
+        val still=deck.copy(kit=deck.kit.copy(home=deck.kit.home.copy(live=false)))
+        assertFalse(SizeForms.choose(still,"Close-up").kit.home.live)
+    }
+
+    @Test fun dashboardKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Daily dashboard"}.build().json())
+        assertFalse(LiveSources.calendar(p))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.dashes-SizeForms.DASH){
+                val styled=SizeForms.choose(p,look)
+                assertTrue(SizeForms.follows(styled))
+                val shown=StudioParts.forSize(styled,w,h).layers.filterNot{it.hidden}
+                assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                val readings=shown.filter{it.kind=="System info"}
+                if(look==SizeForms.MORNING){
+                    assertEquals(listOf("Battery"),readings.map{it.option})
+                    assertEquals(1,shown.count{it.kind=="Weather" && it.action=="Refresh"})
+                    assertEquals(w==370 && h>200,shown.any{it.kind=="Agenda"})
+                }else{
+                    assertEquals(listOf("Battery","RAM used","Storage used","Battery temperature"),readings.map{it.option})
+                    assertTrue(shown.none{it.kind=="Weather" || it.kind=="Agenda"})
+                }
+                // Parts never cover each other.
+                val parts=shown.filter{it.kind!="Shape" && it.kind!="Date"}
+                parts.forEachIndexed{i,a->parts.drop(i+1).forEach{b->assertTrue("$look $w x$h ${a.label} ${b.label}",
+                    a.x+a.width<=b.x+.002f || b.x+b.width<=a.x+.002f || a.y+a.height<=b.y+.002f || b.y+b.height<=a.y+.002f)}}
+            }
+        }
+        // Only Morning reads the calendar and weather, and leaving it puts them away again.
+        val morning=SizeForms.choose(p,SizeForms.MORNING)
+        assertTrue(LiveSources.calendar(morning))
+        assertEquals(p,SizeForms.choose(SizeForms.choose(morning,"Tiles"),SizeForms.DASH))
+    }
+
+    @Test fun agendaKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Upcoming agenda"}.build().json())
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.agendas-SizeForms.EVENTS){
+                val only=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers.single()
+                assertTrue(look,AgendaArt.supports(only.value))
+                assertEquals(TapTargets.CALENDAR,TapTargets.subject(only))
+            }
+        }
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"List"),SizeForms.EVENTS))
+    }
+
+    @Test fun checklistKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Today's checklist"}.build().json())
+        val tasks="[x] A\n[ ] B\n\n[x] C\n[ ] D\n[ ] E\n[ ] F\n[ ] G\n[ ] H"
+        fun filled(value:String)=p.copy(layers=p.layers.map{if(it.kind=="Checklist")it.copy(value=value) else it})
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,ListArt.ONE),SizeForms.TASKS))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            assertNull(StudioParts.forSize(p,w,h).let{s->s.layers.firstNotNullOfOrNull{ListArt.look(s,it)}})
+            for(look in SizeForms.lists-SizeForms.TASKS)for(list in listOf(tasks,"[ ] Only one","[x] Done","")){
+                val shown=StudioParts.forSize(SizeForms.choose(filled(list),look),w,h)
+                val layer=shown.layers.single()
+                assertEquals(look,ListArt.look(shown,layer))
+                val spots=ListArt.spots(look,list,w*2f,h*2f,2f)
+                spots.forEachIndexed{i,a->
+                    assertTrue("$look $w x$h",a.box.left>=0 && a.box.top>=0 && a.box.right<=w*2f+1 && a.box.bottom<=h*2f+1)
+                    spots.drop(i+1).forEach{b->assertFalse("$look $w x$h",a.box.left<b.box.right-.5f && b.box.left<a.box.right-.5f && a.box.top<b.box.bottom-.5f && b.box.top<a.box.bottom-.5f)}
+                    // A tap changes the task it is on, counted the way the saved list counts.
+                    val after=WidgetInteraction.applyTap(shown,"task:"+layer.id+":"+a.task.index+":"+a.task.label.hashCode())!!.layers.single().value
+                    assertEquals(!a.task.done,ListArt.tasks(after)[a.task.index].done)
+                }
+            }
+        }
+        // Open tasks come first when there is no room for all, and one thing leads with the first of them.
+        assertEquals(listOf("B","D","E","F"),ListArt.pick(ListArt.tasks(tasks),4).map{it.label})
+        assertEquals("B",ListArt.spots(ListArt.ONE,tasks,360f,360f,2f).single().task.label)
+        assertEquals(8,ListArt.spots("Big list",tasks,740f,868f,2f).size)
+        assertEquals("2 of 8 tasks done",ListArt.speech(tasks))
+    }
+
+    @Test fun worldClocksKeepTheirLookAndOfferMore(){
+        val made=Preset.parse(StudioLibrary.designs.first{it.title=="Across the world"}.build().json())
+        // A city chosen in the editor follows into every design.
+        val p=WorldCities.set(made,made.layers.last{it.kind=="World clock"}.id,"Asia/Kolkata","Mumbai")
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Dials"),SizeForms.CITIES))
+        assertTrue(WidgetHealth.periodic(SizeForms.choose(p,"Day lines")))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.worlds-SizeForms.CITIES){
+                val shown=StudioParts.forSize(SizeForms.choose(p,look),w,h)
+                val plate=shown.layers.single{it.kind=="Shape"}
+                assertEquals(look,plate.option.substringBeforeLast(' '))
+                assertTrue(shown.layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                val faces=shown.layers.filter{it.kind=="Analog clock"}
+                val cities=if(h==108 && w==180 && look!="Home first")2 else 3
+                assertEquals("$look $w x$h",if(look=="Dials")cities else 0,faces.size)
+                assertEquals("$look $w x$h",if(look!="Dials")cities else if(w==370 && h==217)3 else 0,WorldArt.cities(shown).count{!it.hidden})
+                assertEquals("Mumbai",WorldCities.name(WorldArt.cities(shown).last()))
+            }
+        }
+    }
+
+    @Test fun photoMosaicSpacesPhotosEvenly(){
+        val made=Preset.parse(StudioLibrary.designs.first{it.title=="Photo mosaic"}.build().json())
+        // A filmstrip chosen earlier is still there after trying the other design.
+        val film=made.copy(layers=made.layers.map{it.copy(option="Filmstrip")})
+        assertEquals(film,SizeForms.choose(SizeForms.choose(film,"Lead"),SizeForms.ALBUM))
+        for((w,h) in listOf(180 to 108,180 to 180,180 to 217,370 to 108,370 to 217,370 to 434)){
+            assertEquals("Filmstrip",StudioParts.forSize(film,w,h).layers.single().option)
+            for(look in SizeForms.mosaics){
+                val option=StudioParts.forSize(SizeForms.choose(made,look),w,h).layers.single().option
+                assertTrue(MosaicArt.supports(option))
+                for(count in 1..6){
+                    val boxes=MosaicArt.boxes(option,w.toFloat(),h.toFloat(),count)
+                    val name="$option $w x$h with $count"
+                    // The grid shows every photo. Lead keeps its small ones large enough to see.
+                    assertTrue(name,boxes.size==count || look=="Lead" && boxes.size>=3)
+                    assertEquals(name,MosaicArt.gap,boxes.minOf{it.left},.01f);assertEquals(name,MosaicArt.gap,boxes.minOf{it.top},.01f)
+                    assertEquals(name,w-MosaicArt.gap,boxes.maxOf{it.right},.01f);assertEquals(name,h-MosaicArt.gap,boxes.maxOf{it.bottom},.01f)
+                    for(b in boxes)assertTrue(name,b.width>=40 && b.height>=40 && (count==1 || b.width/b.height in .4f..2.2f))
+                    for(a in boxes)for(b in boxes)if(a!==b)assertTrue(name,a.right<b.left || b.right<a.left || a.bottom<b.top || b.bottom<a.top)
+                    if(look=="Lead" && count>1)assertTrue(name,boxes.drop(1).all{it.width*it.height<boxes[0].width*boxes[0].height})
+                }
+            }
+        }
+    }
+
+    @Test fun usageKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Usage today"}.build().json())
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Apps"),SizeForms.SCREEN))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val classic=StudioParts.forSize(p,w,h)
+            // One row and the tallest size were redrawn so that the parts fit and stay together.
+            if(w==180 && h==108 || h==434){
+                val reading=classic.layers.filter{it.kind!="Icon"}.sortedBy{it.y}
+                assertEquals(listOf("Screen time","Text","Text"),reading.map{it.kind})
+                assertTrue(reading.zipWithNext().all{(a,b)->(b.y+b.height/2-a.y-a.height/2)*h<h*.32f})
+                assertTrue(classic.layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1 && it.y+it.height<=1})
+            }else assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,classic.layers)
+            for(look in SizeForms.usages-SizeForms.SCREEN){
+                val shown=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers.single{!it.hidden}
+                assertTrue(UsageArt.supports(shown.option));assertTrue(shown.option.startsWith(look))
+            }
+        }
+    }
+
+    @Test fun controlsKeepTheirLookAndOfferMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Quick controls"}.build().json())
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Round"),SizeForms.CONTROLS))
+        // Classic asks about its three buttons only.
+        assertEquals(3,p.layers.count{!SizeForms.waiting(it)});assertEquals(6,SizeForms.choose(p,"Main").layers.count{!SizeForms.waiting(it)})
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            if(h==434)assertTrue(StudioParts.forSize(p,w,h).layers.filterNot{it.hidden}.all{it.value==ControlArt.BADGE})
+            else assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            assertEquals(3,StudioParts.forSize(p,w,h).layers.count{!it.hidden})
+            for(look in SizeForms.controls-SizeForms.CONTROLS){
+                val shown=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers.filterNot{it.hidden}
+                val name="$look $w x$h"
+                assertTrue(name,shown.size>=3 && shown.all{it.value in ControlArt.styles})
+                assertEquals(name,UtilityElements.shortcuts.size,(UtilityElements.shortcuts+shown.map{it.option}).distinct().size)
+                // Every button is its own tap target, large enough for a finger.
+                assertTrue(name,shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f && it.width*w>=46 && it.height*h>=39})
+                for(a in shown)for(b in shown)if(a!==b)assertTrue(name,a.x+a.width<=b.x+.001f || b.x+b.width<=a.x+.001f || a.y+a.height<=b.y+.001f || b.y+b.height<=a.y+.001f)
+            }
+        }
+    }
+
+    @Test fun appListKeepsItsLookAndOffersMore(){
+        var p=Preset.parse(StudioLibrary.designs.first{it.title=="App list"}.build().json())
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Names"),SizeForms.APPS))
+        assertEquals(4,AppPicks.places(p).size)
+        for(app in listOf("a","b","c","d","e"))p=AppPicks.toggle(p,app)
+        assertEquals(listOf("a","b","c","d"),AppPicks.chosen(p))
+        val sizes=listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)
+        for((w,h) in sizes){
+            val shown=StudioParts.forSize(p,w,h).layers.filterNot{it.hidden}
+            assertEquals(listOf("a","b","c","d"),shown.map{it.app})
+            if(w==h)assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            else assertTrue(shown.all(AppPicks::sized))
+        }
+        // Six places, kept while Classic shows four. Choosing one of the kept apps again moves it instead of doubling it.
+        var six=SizeForms.choose(p,"Names")
+        for(app in listOf("e","f"))six=AppPicks.toggle(six,app)
+        assertEquals(6,AppPicks.chosen(six).size)
+        val back=SizeForms.choose(six,SizeForms.APPS)
+        assertEquals(6,AppPicks.chosen(SizeForms.choose(back,"Cards")).size)
+        val moved=AppPicks.toggle(AppPicks.toggle(back,"a"),"f")
+        assertEquals(listOf("f","b","c","d","e"),AppPicks.chosen(SizeForms.choose(moved,"Cards")))
+        for(look in SizeForms.appLists-SizeForms.APPS)for((w,h) in sizes)for(count in 0..6){
+            var q=SizeForms.choose(Preset.parse(StudioLibrary.designs.first{it.title=="App list"}.build().json()),look)
+            val apps=listOf("a","b","c","d","e","f")
+            apps.forEach{q=AppPicks.toggle(q,it)}
+            // Removing the first ones leaves gaps that the layout closes.
+            apps.drop(count).let{gone->if(count==0)gone else apps.take(6-count)}.forEach{q=AppPicks.toggle(q,it)}
+            val shown=StudioParts.forSize(q,w,h).layers
+            val name="$look $w x$h with $count"
+            val left=if(count==0)List(6){""} else apps.takeLast(count)
+            assertEquals(name,left.take(shown.size),shown.map{it.app})
+            assertTrue(name,shown.size==left.size || shown.size>=2)
+            assertTrue(name,shown.all{AppPicks.sized(it) && it.value=="" && it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f && it.width*w>=40 && it.height*h>=24})
+            for(a in shown)for(b in shown)if(a!==b)assertTrue(name,a.x+a.width<=b.x+.004f || b.x+b.width<=a.x+.004f || a.y+a.height<=b.y+.004f || b.y+b.height<=a.y+.004f)
+        }
+    }
+
+    @Test fun appGridKeepsItsLookAndOffersMore(){
+        val made=Preset.parse(StudioLibrary.designs.first{it.title=="App grid"}.build().json())
+        assertEquals(made,SizeForms.choose(SizeForms.choose(made,"Labels"),SizeForms.GRID_CLASSIC))
+        assertEquals(10,AppPicks.places(made).size)
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(made,w,h).layers.filterNot{it.hidden}
+            if(w==180 && h==108 || h==434)assertTrue(shown.size>=9 && shown.all(AppPicks::sized))
+            else assertEquals(StudioParts.forSize(made.copy(kit=made.kit.copy(home=made.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(made,w,h).layers)
+        }
+        val apps=('a'..'l').map{it.toString()}
+        for(look in SizeForms.appGrids-SizeForms.GRID_CLASSIC)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            var most=0
+            for(count in 0..12){
+                var q=SizeForms.choose(made,look)
+                apps.take(count).forEach{q=AppPicks.toggle(q,it)}
+                val shown=StudioParts.forSize(q,w,h).layers
+                val name="$look $w x$h with $count"
+                val all=if(count==0)List(12){""} else apps.take(count)
+                assertEquals(name,all.take(shown.size),shown.map{it.app})
+                if(count==0)most=shown.size else assertEquals(name,minOf(count,most),shown.size)
+                assertTrue(name,shown.all{AppPicks.sized(it) && it.x>=0 && it.y>=0 && it.x+it.width<=1.003f && it.y+it.height<=1.003f && it.width*w>=36 && it.height*h>=42})
+                for(a in shown)for(b in shown)if(a!==b)assertTrue(name,a.x+a.width<=b.x+.006f || b.x+b.width<=a.x+.006f || a.y+a.height<=b.y+.006f || b.y+b.height<=a.y+.006f)
+            }
+        }
+    }
+
+    @Test fun textKeepsItsLookAndOffersMore(){
+        val made=Starters.all.first{it.name=="Text"}.build().let{Preset.parse(it.json())}
+        val p=made.copy(layers=made.layers.mapIndexed{i,l->l.copy(value=if(i==0)"Big words" else "Small line")})
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Bar"),SizeForms.WORDS))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            for(look in SizeForms.texts){
+                val view=StudioParts.forSize(SizeForms.choose(p,look),w,h)
+                val main=view.layers.single{!it.hidden}
+                assertTrue(TextArt.supports(main.option) && main.width==1f && main.height==1f)
+                assertEquals("Big words" to "Small line",main.value to TextArt.under(view,main)?.value)
+                // Hiding either line leaves the other.
+                for(n in 0..1){
+                    val one=StudioParts.forSize(SizeForms.choose(p.copy(layers=p.layers.mapIndexed{i,l->l.copy(hidden=i==n)}),look),w,h)
+                    val shown=one.layers.single{!it.hidden}
+                    assertEquals(if(n==0)"" to "Small line" else "Big words" to null,shown.value to TextArt.under(one,shown)?.value)
+                }
+            }
+        }
+        assertNull(SizeForms.looks(p.copy(layers=p.layers.map{it.copy(option="Arc")})))
+    }
+
+    @Test fun roomKeepsItsLookAndOffersMore(){
+        val made=Preset.parse(StudioLibrary.designs.first{it.title=="Room dashboard"}.build().json())
+        // Chosen entities and names carry into every design.
+        val p=made.copy(layers=made.layers.mapIndexed{i,l->if(i==0)l.copy(value="light.desk",label="Desk",option="Toggle light") else l})
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Climate"),SizeForms.ROOM))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            // 2x2 keeps the original drawing; the other sizes are laid out again.
+            if(w!=h)StudioParts.forSize(p,w,h).layers.let{shown->
+                assertEquals("$w x $h",4,shown.size)
+                assertTrue("$w x $h",shown.all{it.shapeStyle in RoomArt.styles})
+            }
+            else assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.rooms-SizeForms.ROOM){
+                val shown=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers
+                val name="$look $w x$h"
+                assertTrue(name,shown.size>=2 && shown.all{it.shapeStyle in RoomArt.styles})
+                val light=shown.single{it.label=="Desk"}
+                assertEquals(name,"light.desk" to "Toggle light",light.value to light.option)
+                assertTrue(name,shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                for(a in shown)for(b in shown)if(a!==b && RoomArt.NOTE !in listOf(a.shapeStyle,b.shapeStyle) && RoomArt.NOTE_VALUE !in listOf(a.shapeStyle,b.shapeStyle))
+                    assertTrue(name,a.x+a.width<=b.x+.001f || b.x+b.width<=a.x+.001f || a.y+a.height<=b.y+.001f || b.y+b.height<=a.y+.001f)
+            }
+        }
+    }
+
+    @Test fun roomReadingsInWords(){
+        fun say(option:String,status:String)=RoomArt.say("Desk",option,status).let{listOf(it.lead,it.under,it.active,it.percent)}
+        assertEquals(listOf("65%","Desk",true,65),say("Brightness","On · 65%"))
+        assertEquals(listOf("On","Desk",true,null),say("Toggle light","On"))
+        assertEquals(listOf("Off","Desk",false,null),say("Brightness","Off"))
+        assertEquals(listOf("21.7°","Desk",false,null),say("Temperature","21.7 °C"))
+        assertEquals(listOf("48%","Desk",false,null),say("Humidity","48 %"))
+        assertEquals(listOf("48%","Not updated",false,null),say("Humidity","Stale · 48 %"))
+        assertEquals(listOf("65%","Not updated",true,65),say("Brightness","Stale · On · 65%"))
+        assertEquals(listOf("Desk","Tap to start",false,null),say("Activate scene","Activate scene"))
+        assertEquals(listOf("Desk","Set entity",false,null),say("Activate scene","Set entity"))
+        assertEquals(listOf("Desk","Unavailable",false,null),say("Temperature","Stale · Unavailable"))
+    }
+
+    @Test fun usageDaysAndWords(){
+        val zone=java.time.ZoneId.of("America/Chicago");val today=java.time.LocalDate.of(2027,1,2)
+        fun at(day:Int,hour:Int,minute:Int)=java.time.LocalDateTime.of(if(day>20)2026 else 2027,if(day>20)12 else 1,day,hour,minute).atZone(zone).toInstant().toEpochMilli()
+        // Yesterday's record began a minute before midnight, and nothing was kept before the 30th.
+        val days=UsageArt.days(listOf(at(31,23,59) to 3600000L,at(31,23,59) to 600000L,at(30,0,0) to 7200000L,at(2,0,0) to 60000L),today,zone)
+        assertEquals(listOf(null,null,null,120,null,70,1),days)
+        val use=UsageArt.Use(days,emptyList(),today)
+        assertEquals("1h 9m less than yesterday",UsageArt.compared(use));assertEquals(95,use.average)
+        assertEquals("Today",UsageArt.compared(UsageArt.Use(List(6){null}+5,emptyList(),today)))
+        assertEquals(listOf("0m","59m","1h 0m"),listOf(0,59,60).map(UsageArt::time))
+    }
+
+    @Test fun cityDetailsSayTheDay(){
+        val at=java.time.Instant.parse("2027-01-02T03:29:00Z");val home=java.time.ZoneId.of("America/Chicago")
+        fun say(zone:String)=WorldArt.detail(at,java.time.ZoneId.of(zone),home)
+        assertEquals(listOf("Local time","Tomorrow, +6 h","Tomorrow, +11:30 h","Today, −2 h"),listOf("America/Chicago","Europe/London","Asia/Kolkata","America/Los_Angeles").map(::say))
+        assertEquals("Yesterday, −9 h",WorldArt.detail(at,java.time.ZoneId.of("America/Chicago"),java.time.ZoneId.of("Europe/Moscow")))
+        assertTrue(WorldArt.daytime(at,java.time.ZoneId.of("Asia/Tokyo")));assertFalse(WorldArt.daytime(at,home))
+    }
+
+    @Test fun dayPlanPutsWhatMattersFirst(){
+        val day=java.time.LocalDate.of(2027,1,2)
+        fun item(title:String,start:java.time.LocalDateTime,minutes:Long)=CalendarItem(title,start,start.plusMinutes(minutes),false)
+        fun whole(title:String,from:java.time.LocalDate,days:Long=1)=CalendarItem(title,from.atStartOfDay(),from.plusDays(days).atStartOfDay(),true)
+        val items=listOf(whole("Birthday",day),item("Gym",day.atTime(7,0),60),item("Coffee",day.atTime(10,30),30),item("Late show",day.atTime(23,0),120),item("Lunch",day.plusDays(1).atTime(12,0),60))
+        val plan=DayPlan(items,day.atTime(10,40),false,java.util.Locale.US)
+        // Gym is over and Coffee is still on.
+        assertEquals(listOf("Coffee","Late show","Birthday","Lunch"),plan.ahead.map{it.title})
+        assertEquals(listOf("10:30","11:00","All day","Sun 12:00"),plan.ahead.map(plan::stamp))
+        assertEquals("Until 11:00",plan.note(plan.ahead[0],false))
+        assertEquals("Tomorrow",plan.note(plan.ahead[3],false))
+        assertEquals("Tomorrow until 1:00",plan.note(plan.ahead[3],true))
+        assertEquals("Tomorrow, 12:00 to 1:00",plan.range(plan.ahead[3]))
+        assertEquals("3 left today",plan.count())
+        assertEquals(listOf("Gym","Coffee","Late show"),plan.timed.map{it.title})
+        assertEquals(7..24,plan.span());assertEquals(10..24,plan.ahead())
+        // After the last event the plan moves on to the next day that has one.
+        val evening=DayPlan(items.drop(1).dropLast(2)+items.last(),day.atTime(20,0),true,java.util.Locale.US)
+        assertEquals(day.plusDays(1),evening.day);assertEquals("Nothing left today",evening.count())
+        assertEquals(listOf("Lunch"),evening.timed.map{it.title})
+        // All-day events last through their final day, and longer ones say when they end.
+        val trip=whole("Trip",day.minusDays(1),3)
+        val away=DayPlan(listOf(trip,whole("Done",day.minusDays(1))),day.atTime(9,0),false,java.util.Locale.US)
+        assertEquals(listOf("Trip"),away.ahead.map{it.title})
+        assertEquals("Until Sun",away.note(trip,false));assertEquals("All day",away.stamp(trip))
+        assertNull(DayPlan(emptyList(),day.atTime(9,0),false).next)
+    }
+
+    @Test fun nextEventIsNamedByDay(){
+        val day=java.time.LocalDate.of(2027,1,2)
+        fun next(start:java.time.LocalDateTime,allDay:Boolean=false,full:Boolean=false)=DashArt.event("Trip",start,allDay,full,day,java.util.Locale.US).let{it.short to it.full}
+        assertEquals("10:30" to "10:30 AM",next(day.atTime(10,30)))
+        assertEquals("15:00" to "15:00",next(day.atTime(15,0),full=true))
+        assertEquals("Sun" to "Tomorrow, 9:00 AM",next(day.plusDays(1).atTime(9,0)))
+        assertEquals("Tue" to "Tuesday, all day",next(day.plusDays(3).atStartOfDay(),true))
+        // Still on from yesterday.
+        assertEquals("Today" to "Today, all day",next(day.minusDays(1).atStartOfDay(),true))
+        assertEquals("Now" to "Now",next(day.minusDays(1).atTime(23,0)))
+        assertEquals(listOf("40 min","6 h","3 days"),listOf(40L,350L,4300L).map(DashArt::span))
+    }
+
+    @Test fun photoFrameKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Photo frame"}.build().json())
+        fun styled(name:String)=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=name)))
+        assertEquals("Photo design",SizeForms.looks(p)?.first)
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(styled(""),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.photos-SizeForms.FRAME){
+                val shown=StudioParts.forSize(styled(look),w,h).layers
+                assertTrue(look,PhotoArt.supports(shown.single{!it.hidden}.option))
+                assertEquals("Photos",shown.single{it.hidden}.value)
+            }
+        }
+        // A frame style picked for the original doesn't block the other designs.
+        val print=styled("Full").let{it.copy(layers=it.layers.map{l->if(l.kind=="Photo")l.copy(option="Print") else l})}
+        assertEquals("Full Square",StudioParts.forSize(print,180,180).layers.single{!it.hidden}.option)
+    }
+
+    @Test fun countdownHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Until then"}.build().json())
+        for(look in SizeForms.countdowns)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            assertTrue(look,CountdownArt.supports(shown.single{!it.hidden}.option))
+            assertEquals("Until then",shown.single{it.hidden}.value)
+        }
+        val day=java.time.LocalDate.of(2027,5,19)
+        fun words(target:String,title:String="Summer trip")=CountdownArt.words(target,"2027-04-13",title,day,locale=java.util.Locale.US)
+        words("2027-06-12").run{assertEquals("24",number);assertEquals("days to Summer trip",named);assertEquals(.6f,part,.001f);assertEquals("Apr 13",start)}
+        assertEquals("day to go",words("2027-05-20").long)
+        words("2027-05-19").run{assertEquals("Today",number);assertEquals("Summer trip",named);assertEquals(1f,part,0f)}
+        assertEquals("Done",words("2027-05-01").number)
+        assertEquals("Set date",words("soon").number)
+        // A new date starts the count again from today.
+        val timer=p.layers.single{it.kind=="Countdown"}.copy(countdownStart="2026-01-01")
+        assertEquals(java.time.LocalDate.now().toString(),timer.withTarget("2030-01-01").countdownStart)
+    }
+
+    @Test fun monthHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Month at a glance"}.build().json())
+        for(look in SizeForms.months)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val styled=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look)))
+            val shown=StudioParts.forSize(styled,w,h).layers
+            assertTrue(look,shown.filter{it.kind=="Calendar"}.all{it.option in MonthArt.drawn || it.option in MonthArt.lines})
+            assertTrue(shown.isNotEmpty() && shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+            // Choosing the agenda view still fills the card. One-row cards show just the week.
+            val agenda=styled.copy(layers=styled.layers.map{if(it.option=="Sunday grid")it.copy(option="Week agenda") else it})
+            assertTrue(StudioParts.forSize(agenda,w,h).layers.single().option in if(h<180)listOf("Week agenda","Week dates","Week strip") else listOf("Week agenda"))
+        }
+        val sunday=java.time.DayOfWeek.SUNDAY
+        assertEquals(6,MonthArt.weeks(java.time.LocalDate.of(2027,1,14),sunday))
+        assertEquals(4,MonthArt.weeks(java.time.LocalDate.of(2026,2,1),sunday))
+        assertEquals("17 days left",MonthArt.line(MonthArt.LEFT,sunday,java.time.LocalDate.of(2027,1,14)))
+        assertEquals("1 day left",MonthArt.line(MonthArt.LEFT,sunday,java.time.LocalDate.of(2027,1,30)))
+        assertEquals("Last day",MonthArt.line(MonthArt.LEFT_SHORT,sunday,java.time.LocalDate.of(2027,1,31)))
+        assertEquals("Week 1",MonthArt.line(MonthArt.NUMBER,sunday,java.time.LocalDate.of(2027,1,2)))
+        assertEquals("Week 2",MonthArt.line(MonthArt.NUMBER,java.time.DayOfWeek.MONDAY,java.time.LocalDate.of(2027,1,14)))
+    }
+
+    @Test fun systemMonitorHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="System monitor"}.build().json())
+        for(look in SizeForms.monitors)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            val gauges=shown.filter{it.value in BatteryParts.gauges}.map{it.option}
+            assertTrue(look,shown.any{it.value==BatteryParts.NEST} || gauges==listOf("Battery","RAM used","Storage used"))
+            assertTrue(shown.none{it.option=="Tile"})
+            assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+        }
+        assertEquals("5.5 of 12 GB",BatteryParts.amount(55,120,10))
+        assertEquals("156 of 256 GB",BatteryParts.amount(1564,2561,10))
+    }
+
+    @Test fun batteryHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Battery"}.build().json())
+        for(look in SizeForms.batteries)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            assertTrue(look,shown.any{it.kind=="Battery" && it.value.isEmpty()} && shown.any{it.value in BatteryParts.charts})
+            assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+        }
+        assertEquals("3h 5m",BatteryParts.uptime((3*60+5)*60000L))
+        assertEquals("2d 1h",BatteryParts.uptime(49*3600000L))
+    }
+
+    @Test fun weatherHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Weather station"}.build().json())
+        for(look in SizeForms.weathers)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            assertTrue(look,shown.any{it.option=="Temperature"})
+            shown.forEachIndexed{i,a->
+                assertTrue(look,a.x>=0 && a.y>=0 && a.x+a.width<=1.001f && a.y+a.height<=1.001f)
+            }
+        }
+    }
+
+    @Test fun outlookReadsHoursDaysAndNight(){
+        val hours=JSONObject("""{"celsius":20,"condition":"Clear","Sunrise":"06:42","Sunset":"18:26",
+            "hours":[{"time":"19:00","c":19,"code":0},{"time":"20:00","c":18,"code":61}],
+            "days":[{"date":"2026-12-31","high":9,"low":1,"code":0},{"date":"2027-01-01","high":22,"low":12,"code":3},{"date":"2027-01-02","high":21,"low":11}]}""")
+        val o=WeatherReading.outlook(hours,Units(false,false),false,java.time.LocalDateTime.parse("2027-01-01T18:30"))!!
+        assertEquals(listOf("Now","7","8"),o.hours.map{it.label})
+        assertEquals(listOf("Moon","Moon","Rain"),o.hours.map{it.sky})
+        assertEquals(listOf("Today","Sat"),o.days.map{it.label})
+        assertEquals(listOf("Cloudy",null),o.days.map{it.sky})
+        assertNull(WeatherReading.outlook(JSONObject(),Units(false,false),false,java.time.LocalDateTime.now()))
+    }
+
     @Test fun discoveryAndPreviewEdits(){
         assertEquals("2x2 clock",GalleryIndex.normalize("2 × 2 CLOCK"))
         val index=GalleryIndex.Cache().entries(StudioAppearance(null))
-        assertEquals(320,index.size)
+        assertEquals(321,index.size)
         assertTrue(index.values.all{entry->entry.tags.any{it in GalleryIndex.groups}})
         assertTrue(index.values.any{it.matches(listOf("wide","music"),GalleryQuery())})
         val player=StudioLibrary.designs.first{it.title=="Now playing"}.build()
@@ -107,7 +634,7 @@ class StudioRegressionTest {
         val picks=GalleryShelf.picks
         assertEquals(picks.size,picks.toSet().size)
         assertEquals(emptyList<String>(),picks-all.map{it.title}.toSet())
-        assertEquals(82,picks.size)
+        assertEquals(83,picks.size)
         fun view(category:String,searching:Boolean=false)=
             GalleryShelf.order(all).filter{GalleryShelf.shows(it,category,searching)}
         assertEquals(picks,view("All").map{it.title})
@@ -175,16 +702,18 @@ class StudioRegressionTest {
         val card=StudioLibrary.designs.first{it.title=="Now playing"}.build()
         val saved=card.copy(kit=card.kit.copy(home=HomeOptions()))
         assertEquals(StudioParts.forWidth(saved,350).layers.map{it.id},StudioParts.forSize(saved,350,80).layers.map{it.id})
-        val wide=StudioParts.swap(card).layers.first{it.kind=="Album art"}
-        assertEquals(wide.width,StudioParts.forSize(card,350,180).layers.first{it.kind=="Album art"}.width,.001f)
+        val plain=card.copy(kit=card.kit.copy(home=card.kit.home.copy(sizes="")))
+        val wide=StudioParts.swap(plain).layers.first{it.kind=="Album art"}
+        assertEquals(wide.width,StudioParts.forSize(plain,350,180).layers.first{it.kind=="Album art"}.width,.001f)
         assertFalse(Strip.fits(350,160))
         assertFalse(Strip.fits(80,80))
         assertTrue(Strip.fits(350,80))
         assertFalse(HomeOptions.parse(JSONObject()).strip)
         assertTrue(HomeOptions.parse(HomeOptions(strip=true).json()).strip)
         val month=StudioLibrary.designs.first{it.title=="Month at a glance"}.build()
-        assertEquals("Week strip",StudioParts.forSize(month,350,80).layers.single().option)
-        assertEquals("Sunday grid",month.layers.single().option)
+        val older=month.copy(kit=month.kit.copy(home=month.kit.home.copy(sizes="")))
+        assertEquals("Week strip",StudioParts.forSize(older,350,80).layers.single().option)
+        assertEquals("Sunday grid",month.layers.single{it.displayOn!=SizeForms.EXTRA}.option)
     }
 
     @Test fun gallerySamplesFillDeviceReadings(){
@@ -247,7 +776,7 @@ class StudioRegressionTest {
         assertTrue(GalleryQuery(opacity="Transparent").accepts(false,QuickStyles.apply(weather,"Invisible")))
         assertTrue(GalleryQuery(look="OLED",opacity="Opaque").accepts(false,QuickStyles.apply(weather,"Pure OLED")))
         val all=StudioLibrary.designs.map{it.build()}
-        assertEquals(320,all.size)
+        assertEquals(321,all.size)
         for(look in listOf("Textured","Reflective","OLED"))
             assertTrue(all.any{GalleryQuery(look=look).accepts(true,it)})
         assertTrue(all.any{GalleryQuery(opacity="Translucent").accepts(true,it)})
@@ -354,7 +883,7 @@ class StudioRegressionTest {
         fun load(name:String)=Preset.parse(StudioLibrary.designs.single{it.title==name}.build().json())
         assertEquals("",load("Photo frame").layers.first().option)
         assertEquals("",load("Photo mosaic").layers.single().option)
-        assertEquals("Sunday grid",load("Month at a glance").layers.single().option)
+        assertEquals("Sunday grid",load("Month at a glance").layers.single{it.displayOn!=SizeForms.EXTRA}.option)
         assertTrue(load("Room dashboard").layers.all{it.shapeStyle=="Row"})
         assertTrue(load("Vinyl player").layers.any{it.option=="Tonearm" && it.spin})
         assertEquals(3,load("Across the world").layers.count{it.kind=="World clock"})
@@ -371,9 +900,9 @@ class StudioRegressionTest {
         assertEquals(listOf("EEEE","MMM d"),clock.layers.filter{it.kind=="Date"}.map{WidgetDetails.datePattern(it.option)})
         assertEquals("EEE, MMM d",WidgetDetails.datePattern(""))
         val weather=load("Weather station")
-        assertEquals(listOf("Condition","Temperature","Condition","Humidity","Hourly"),weather.layers.map{it.option})
+        assertEquals(listOf("Condition","Temperature","Condition","Humidity","Hourly"),weather.layers.filter{it.displayOn!=SizeForms.EXTRA}.map{it.option})
         val monitor=load("System monitor")
-        assertEquals(listOf("{battery}%","{ram}%","{storage}%"),monitor.layers.filter{it.kind=="Text" && "{" in it.value}.map{it.value})
+        assertEquals(listOf("{battery}%","{ram}%","{storage}%"),monitor.layers.filter{it.kind=="Text" && "{" in it.value && it.displayOn!=SizeForms.EXTRA}.map{it.value})
         for(card in listOf(clock,weather,monitor)){
             val cover=StudioParts.forWidth(card,240).layers
             val wide=StudioParts.forWidth(card,440).layers
@@ -560,7 +1089,7 @@ class StudioRegressionTest {
     }
 
     @Test fun newCollectionsAndIndependentContent() {
-        assertEquals(320,StudioLibrary.designs.distinctBy{it.title}.size)
+        assertEquals(321,StudioLibrary.designs.distinctBy{it.title}.size)
         assertEquals(30,PremiumGallery.additions.size)
         assertEquals(40,PremiumGallery.studio.size)
         PremiumGallery.studioGroups.forEach{assertEquals(6,StudioBundle.build(it,false).size)}
@@ -1015,8 +1544,8 @@ class StudioRegressionTest {
         for(app in listOf("a","b","c","d","e"))p=AppPicks.toggle(p,app)
         assertEquals(listOf("a","b","c","d"),AppPicks.chosen(p))
         p=AppPicks.toggle(AppPicks.toggle(p,"b"),"e")
-        assertEquals(listOf("a","e","c","d"),p.layers.map{it.app})
-        assertTrue(p.layers.all{it.action=="Open app"})
+        assertEquals(listOf("a","e","c","d"),AppPicks.places(p).map{it.app})
+        assertTrue(AppPicks.places(p).all{it.action=="Open app"})
         assertEquals(p.layers,Preset.parse(p.json()).layers)
         val themed=Preset.parse(AppPicks.withSource(p,AppPicks.packed("my.pack")).json())
         assertEquals("my.pack",AppPicks.pack(AppPicks.source(themed)))
@@ -1024,7 +1553,9 @@ class StudioRegressionTest {
         val grid=load("App grid")
         assertEquals(9,StudioParts.forSize(grid,170,170).layers.count{!it.hidden})
         assertEquals(10,StudioParts.forSize(grid,350,160).layers.count{!it.hidden})
-        assertTrue(StudioParts.forSize(p,350,80).layers.all{it.option==AppPicks.tile})
+        // A list saved before the designs still becomes a strip of icons in one row.
+        val saved=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes="")),layers=p.layers.take(4))
+        assertTrue(StudioParts.forSize(saved,350,80).layers.all{it.option==AppPicks.tile})
     }
 
     @Test fun startersUseTheFlatLookAndStayDistinct(){

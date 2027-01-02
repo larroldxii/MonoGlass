@@ -8,6 +8,9 @@ internal object GallerySamples {
     private val scenes=List(4){index->lazy{landscape(index)}}
     fun art(seed:Int)=scenes[Math.floorMod(seed,scenes.size)].value
 
+    /** Six different pictures for a full mosaic. */
+    val album by lazy{List(6){if(it<scenes.size)scenes[it].value else landscape(it)}}
+
     private val sleeves=List(3){i->lazy{
         val bitmap=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888)
         val c=Canvas(bitmap)
@@ -94,11 +97,11 @@ internal object GallerySamples {
                 "Text"->l.copy(value=reading(l.value).replace("{remaining}","−2:18").replace("{elapsed}","1:42"))
                 "App shortcut"->if(AppPicks.drawn(l) && l.app.isNotBlank())l else l.copy(glyph=icons[shortcut++%icons.size],iconTint=true)
                 "System info"->when(l.option){
-                    "Bluetooth battery"->l.copy(kind="Text",value="82%")
+                    "Bluetooth battery"->if(l.value in BatteryParts.extras)l else l.copy(kind="Text",value="82%")
                     "Next alarm"->l.copy(kind="Text",value="Tue "+HourStyle.show("06:45",full))
                     else->l
                 }
-                "Screen time"->l.copy(kind="Text",value="2h 14m")
+                "Screen time"->if(UsageArt.supports(l.option))l else l.copy(kind="Text",value="3h 42m")
                 else->l
             }
         })

@@ -39,13 +39,27 @@ internal object AccessoryBattery {
         prefs(c).edit().clear().putString("address",address).apply()
     }
 
+    /** The last reading of the chosen accessory, while it is recent enough to trust. */
+    fun level(c:Context):Int? {
+        val state=prefs(c)
+        if (!state.contains("address") || !allowed(c)) return null
+        return state.getInt("level",-1).takeIf {
+            it in 0..100 && System.currentTimeMillis()-state.getLong("read",0) in 0..3600000L
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun audio(c:Context):Boolean = allowed(c) && runCatching {
+        val address=prefs(c).getString("address",null)
+        c.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices?.find { it.address==address }
+            ?.bluetoothClass?.majorDeviceClass==BluetoothClass.Device.Major.AUDIO_VIDEO
+    }.getOrDefault(false)
+
     fun label(c:Context):String {
         val state=prefs(c)
         if (!state.contains("address")) return "Choose accessory"
         if (!allowed(c)) return "Allow Bluetooth"
-        val value=state.getInt("level",-1)
-        return if (value in 0..100 && System.currentTimeMillis()-state.getLong("read",0) in 0..3600000L)
-            "$value%" else "Unavailable"
+        return level(c)?.let { "$it%" } ?: "Unavailable"
     }
 
     // Called on a worker thread for the user's selected paired accessory only.

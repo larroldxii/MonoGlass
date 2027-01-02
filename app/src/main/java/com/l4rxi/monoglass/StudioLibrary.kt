@@ -33,6 +33,7 @@ object StudioLibrary {
         Design("Month at a glance","Month grid or weekly agenda","Calendar",false){ FirstPage.month() },
         Design("Until then","A countdown to a date of your choice","Calendar",true){ FirstPage.countdown() },
         Design("Weather station","Temperature, conditions and humidity · set your location in Content","Weather",true){ FirstPage.weather() },
+        Design("Battery","Charge level as a line, ring or blocks","System",true){ FirstPage.battery() },
         Design("Photo frame","Your photo with a caption bar","Photo",false){ FirstPage.photo() },
         Design("Glass reflections","Layered highlights and frosted texture","Clock",true){
             design("Glass reflections",listOf(layer("Clock",.05f,.12f,.53f,.76f,45,bold=true,align="Center"),layer("Date",.60f,.23f,.36f,.25f,14,align="Center"),layer("Battery",.60f,.52f,.36f,.23f,16,align="Center"))).copy(highlight=48,frost=24,innerShade=30,edgeGlow=35)

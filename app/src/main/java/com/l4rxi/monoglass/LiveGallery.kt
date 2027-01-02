@@ -27,7 +27,7 @@ internal object LiveGallery {
 }
 
 @Composable internal fun LiveControls(p:Preset,change:(Preset)->Unit){
-    if(!p.layers.any(LiveMotion::supports))return
+    if(!p.layers.any(LiveMotion::supports) || p.kit.home.sizes in listOf("Cover","Sleeve") && SizeForms.follows(p))return
     val h=p.kit.home
     FilterChip(h.live,{change(p.copy(kit=p.kit.copy(home=h.copy(live=!h.live))))},
         {Text("Home screen motion")},Modifier.testTag("live_motion"))

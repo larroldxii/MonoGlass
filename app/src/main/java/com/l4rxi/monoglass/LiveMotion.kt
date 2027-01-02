@@ -28,7 +28,7 @@ internal object LiveMotion {
     // 12 frames × 9,216 pixels × 4 bytes maximum per responsive size.
     fun loop(c:Context,p:Preset,w:Int,h:Int,scale:Float):List<RemoteViews>{
         if(!p.kit.home.live || p.layout.alpha==0 || reduced(c) || savingPower(c))return emptyList()
-        val layers=p.layers.filter(::supports)
+        val layers=p.layers.filter{supports(it) && it.option!=PlayerParts.WAVE}
         if(layers.isEmpty())return emptyList()
         val charging=c.getSystemService(BatteryManager::class.java)?.isCharging==true
         val sky=if(layers.any{it.kind=="Weather"})Weather.conditionFor(c,p) else null
@@ -85,7 +85,7 @@ internal object LiveMotion {
                         c.drawArc(r.centerX()-radius,r.centerY()-radius,r.centerX()+radius,r.centerY()+radius,i*12f,10f,false,paint)
                     }
                 }
-                "Music bars"->if(host && playing){
+                "Music bars"->if(host && playing && l.option!=PlayerParts.WAVE){
                     PlaybackStyle.waveform(c,r,paint,"Mirror",phase*2f*PI.toFloat(),null)
                 }
                 "Album art"->if(host && playing){

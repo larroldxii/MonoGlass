@@ -67,7 +67,12 @@ internal object SignatureArt {
         if(show)c.drawText(count?.let{"$it%"}?:"—",0f,-(paint.ascent()+paint.descent())/2,paint)
     }
 
-    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface,start:java.time.DayOfWeek=java.time.DayOfWeek.MONDAY,heading:Typeface?=null){
+    /** Just the weekday letters and dates, for widgets that already name the month. */
+    const val DAYS="Month days"
+    fun days(c:Canvas,r:RectF,color:Int,face:Typeface,start:java.time.DayOfWeek)=
+        paper(c,RectF(r.left,r.bottom-r.height()/.82f,r.right,r.bottom),color,face,start,titled=false)
+
+    fun paper(c:Canvas,r:RectF,color:Int,face:Typeface,start:java.time.DayOfWeek=java.time.DayOfWeek.MONDAY,heading:Typeface?=null,titled:Boolean=true){
         val date=LocalDate.now()
         val first=date.withDayOfMonth(1)
         val offset=(first.dayOfWeek.value-start.value+7)%7
@@ -83,11 +88,11 @@ internal object SignatureArt {
         val month=date.month.getDisplayName(TextStyle.FULL,locale)
         paint.textSize*=min(1f,r.width()*.73f/paint.measureText(month).coerceAtLeast(1f))
         if(heading!=null)paint.typeface=heading
-        c.drawText(month,r.left+width*.2f,r.top+r.height()*.115f,paint)
+        if(titled)c.drawText(month,r.left+width*.2f,r.top+r.height()*.115f,paint)
         paint.typeface=face
         if(heading!=null)paint.alpha=Color.alpha(color)*66/100
         paint.textAlign=Paint.Align.RIGHT
-        c.drawText(date.year.toString(),r.right-width*.2f,r.top+r.height()*.115f,paint)
+        if(titled)c.drawText(date.year.toString(),r.right-width*.2f,r.top+r.height()*.115f,paint)
         paint.textSize=min(width*.46f,height*.57f)
         paint.textAlign=Paint.Align.CENTER
         repeat((weeks+1)*7){i->

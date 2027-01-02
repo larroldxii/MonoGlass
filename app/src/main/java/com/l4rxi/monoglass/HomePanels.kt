@@ -14,10 +14,12 @@ import org.json.JSONArray
 data class HomeOptions(
     val agenda:Boolean=false,val forecast:Boolean=false,val record:Boolean=false,
     val wideStyle:String="",val landscape:Boolean=false,val threshold:Int=20,val hours:List<Int> = listOf(6,9,17,22),
-    val live:Boolean=false,val stats:Boolean=false,val strip:Boolean=false,val taps:Boolean=true
+    val live:Boolean=false,val stats:Boolean=false,val strip:Boolean=false,val taps:Boolean=true,
+    /** The [SizeForms] sheet this widget follows, if any. */
+    val sizes:String=""
 ){
     fun json()=JSONObject().put("agenda",agenda).put("forecast",forecast).put("record",record)
-        .put("wideStyle",wideStyle).put("landscape",landscape).put("threshold",threshold).put("hours",JSONArray(hours)).put("live",live).put("stats",stats).put("strip",strip).put("taps",taps)
+        .put("wideStyle",wideStyle).put("landscape",landscape).put("threshold",threshold).put("hours",JSONArray(hours)).put("live",live).put("stats",stats).put("strip",strip).put("taps",taps).put("sizes",sizes)
     companion object{
         fun parse(o:JSONObject?):HomeOptions{
             if(o==null)return HomeOptions()
@@ -27,7 +29,7 @@ data class HomeOptions(
                 o.optString("wideStyle").takeIf{it in QuickStyles.presets}.orEmpty(),
                 o.optBoolean("landscape"),o.optInt("threshold",20).coerceIn(5,50),
                 starts.takeIf{it.all{h->h in 0..23} && it.zipWithNext().all{(a,b)->a<b}}?:HomeOptions().hours,
-                o.optBoolean("live"),o.optBoolean("stats"),o.optBoolean("strip"),o.optBoolean("taps",true))
+                o.optBoolean("live"),o.optBoolean("stats"),o.optBoolean("strip"),o.optBoolean("taps",true),o.optString("sizes").takeIf{it in SizeForms.names}.orEmpty())
         }
     }
 }
@@ -41,9 +43,9 @@ internal object HomePanels {
     fun action(l:CanvasLayer):String?{
         if(l.hidden || l.rotation!=0 || l.locked)return null
         return when{
-            l.kind=="System info" && l.action=="None" && l.option in readings->stats
+            l.kind=="System info" && l.value !in BatteryParts.gauges && l.value !in DashArt.figures && l.value !in DashArt.pairs && l.action=="None" && l.option in readings->stats
             l.kind=="Clock" && l.action=="None" && l.option !in listOf("Hours","Minutes")->events
-            l.kind=="Weather" && l.option=="Temperature" && l.action in listOf("None","Refresh")->weather
+            l.kind=="Weather" && l.option=="Temperature" && l.value !in DashArt.pairs && l.action in listOf("None","Refresh")->weather
             PlaybackStyle.eligible(l) && l.action=="None"->art
             else->null
         }
@@ -64,7 +66,7 @@ internal object HomePanels {
             val step=(steps[kind]?:0).coerceIn(0,count(kind)-1)
             val layer=l.copy(action=kind)
             when(kind){
-                stats->layer.copy(value="Metric",option=readings[(readings.indexOf(l.option)+step)%readings.size])
+                stats->layer.copy(value=if(SizeForms.follows(p))l.value else "Metric",option=readings[(readings.indexOf(l.option)+step)%readings.size])
                 events->if(step==0)layer else layer.copy(kind="Agenda",option="Compact",size=14,font=if(layer.font==WidgetFonts.DM)WidgetFonts.DM else "Sans",bold=false)
                 weather->if(step==0)layer else layer.copy(option=if(step==1)"Hourly" else "Seven days",size=14)
                 else->when(step){

@@ -31,6 +31,89 @@ class StudioNavigationTest {
         }
     }
 
+    @Test fun musicLoopsShowInPlace(){
+        val c=compose.activity
+        for((title,look) in listOf("Now playing" to "Record","Now playing" to "Wave","Vinyl player" to "Deck","Vinyl player" to "Close-up")){
+            val base=StudioLibrary.designs.first{it.title==title}.build()
+            val p=StudioParts.forSize(base.copy(kit=base.kit.copy(home=base.kit.home.copy(sizes=look))),370,217)
+            val loop=PlayerParts.frames(p,p.layers.first(PlayerParts::moving),740f,434f,2f,GallerySamples.art(0),"Song",1f,0L)
+            check(loop.frames.size==24 && loop.frames.all{it.allocationByteCount<=65536})
+            compose.runOnUiThread{
+                val remote=android.widget.RemoteViews(c.packageName,R.layout.music_widget)
+                PlayerParts.show(c,remote,loop,740f,434f)
+                val view=remote.apply(c,android.widget.FrameLayout(c))
+                view.measure(android.view.View.MeasureSpec.makeMeasureSpec(740,android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(434,android.view.View.MeasureSpec.EXACTLY))
+                view.layout(0,0,740,434)
+                check(view.findViewById<android.widget.ViewFlipper>(R.id.live_loop).childCount==24)
+                val shot=android.graphics.Bitmap.createBitmap(740,434,android.graphics.Bitmap.Config.ARGB_8888)
+                view.draw(android.graphics.Canvas(shot))
+                fun lit(x:Int,y:Int)=android.graphics.Color.alpha(shot.getPixel(x,y))>0 && android.graphics.Color.red(shot.getPixel(x,y))>40
+                val b=loop.box
+                // Something bright inside the moving part, and nothing outside it.
+                check((b.left.toInt() until b.right.toInt()).any{lit(it,(b.top+b.height()*.25f).toInt()) || lit(it,b.centerY().toInt())}){look}
+                check((0 until 740).none{lit(it,3)}){look}
+            }
+        }
+    }
+
+    @Test fun checklistDesignsKeepTheirTapsOnTheTasks(){
+        val c=compose.activity
+        val base=StudioLibrary.designs.single{it.title=="Today's checklist"}.build()
+        compose.runOnUiThread{for((look,count) in listOf("Big list" to 3,ListArt.RING to 3,ListArt.ONE to 3)){
+            val density=c.resources.displayMetrics.density
+            val w=(370*density).toInt();val h=(434*density).toInt()
+            val view=GlassWidget.views(c,-1,SizeForms.choose(base,look),370,434).apply(c,android.widget.FrameLayout(c))
+            view.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.EXACTLY))
+            view.layout(0,0,w,h)
+            val found=ArrayList<android.view.View>()
+            view.findViewsWithText(found,"Open, ",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            check(found.size==count && found.all{it.hasOnClickListeners() && it.width>200*density && it.height>=36*density}){"$look ${found.map{it.width to it.height}}"}
+        }}
+    }
+
+    @Test fun analogHandsFillTheirFace(){
+        assumeTrue(android.os.Build.VERSION.SDK_INT>=31)
+        val c=compose.activity
+        val base=StudioLibrary.designs.single{it.title=="Orbit"}.build()
+        compose.runOnUiThread{for(look in SizeForms.dials){
+            val p=base.copy(kit=base.kit.copy(home=base.kit.home.copy(sizes=look)))
+            val density=c.resources.displayMetrics.density
+            val w=(370*density).toInt();val h=(434*density).toInt()
+            val view=GlassWidget.views(c,-1,p,370,434).apply(c,android.widget.FrameLayout(c))
+            view.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.EXACTLY))
+            view.layout(0,0,w,h)
+            val clock=view.findViewById<android.widget.AnalogClock>(R.id.layer_analog)
+            check(clock.width>240*density && kotlin.math.abs(clock.width-clock.height)<=2){look}
+            // Hands only, drawn at the full size of the face.
+            val shot=android.graphics.Bitmap.createBitmap(clock.width,clock.height,android.graphics.Bitmap.Config.ARGB_8888)
+            clock.draw(android.graphics.Canvas(shot))
+            val middle=clock.width/2
+            val reach=(0 until clock.width step 2).flatMap{x->(0 until clock.height step 2).filter{android.graphics.Color.alpha(shot.getPixel(x,it))>128}
+                .map{y->kotlin.math.hypot((x-middle).toDouble(),(y-middle).toDouble())}}.maxOrNull()?:0.0
+            val expected=(if(look=="Hands").395 else .304)*clock.width
+            check(kotlin.math.abs(reach-expected)<clock.width*.03){"$look $reach $expected"}
+        }}
+    }
+
+    @Test fun cityDialsRunOnTheirOwnTime(){
+        assumeTrue(android.os.Build.VERSION.SDK_INT>=31)
+        val c=compose.activity
+        val p=SizeForms.choose(StudioLibrary.designs.single{it.title=="Across the world"}.build(),"Dials")
+        compose.runOnUiThread{
+            val view=GlassWidget.views(c,-1,p,370,434).apply(c,android.widget.FrameLayout(c))
+            fun clocks(v:android.view.View):List<android.widget.AnalogClock> = when(v){
+                is android.widget.AnalogClock->listOf(v)
+                is android.view.ViewGroup->(0 until v.childCount).flatMap{clocks(v.getChildAt(it))}
+                else->emptyList()
+            }
+            val zones=clocks(view).map{it.timeZone}
+            check(zones==listOf("America/Chicago","Europe/London","Asia/Tokyo")){zones}
+        }
+    }
+
     @Test fun liveHostCyclesAndPauses(){
         assumeTrue(InstrumentationRegistry.getArguments().getString("hostManager")=="true")
         val c=compose.activity
@@ -174,6 +257,15 @@ class StudioNavigationTest {
         compose.waitForIdle()
         androidx.test.espresso.Espresso.closeSoftKeyboard()
         compose.waitForIdle()
+        // Closing it moves the page too. Wait for the final bounds before the next tap.
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            val decor=compose.activity.window.decorView
+            compose.runOnIdle{decor.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
+            compose.waitUntil(5000){decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())!=true}
+        }
+        // A page with a running animation never goes quiet, so this wait may time out.
+        runCatching{InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300,3000)}
+        compose.waitForIdle()
     }
 
     private fun waitForTag(tag:String){
@@ -299,14 +391,6 @@ class StudioNavigationTest {
             openClassic(type)
             compose.onNodeWithText(size).performScrollTo().performClick()
             name.performScrollTo().type(title)
-            // The keyboard moves the navigation bar. Wait for its final bounds before tapping.
-            compose.waitForIdle()
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                val decor=compose.activity.window.decorView
-                compose.runOnIdle{decor.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
-                compose.waitUntil(5000){decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())!=true}
-            }
-            InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300,5000)
         }
 
         val runId = java.util.UUID.randomUUID().toString().take(6)
@@ -456,12 +540,13 @@ class StudioNavigationTest {
         waitForTag("quick_preview")
         compose.onNodeWithText("Content").performScrollTo().performClick()
         compose.onNodeWithTag("tap_agenda").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithTag("quick_preview").performClick()
+        // On a cover screen the preview scrolls away with the page.
+        compose.onNodeWithTag("quick_preview").performScrollTo().performClick()
         waitForTag("interactive_preview")
         val area=compose.onNodeWithTag("interactive_preview")
-        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.5f,height*.6f))}
+        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.4f,height*.3f))}
         compose.onNodeWithText("Clock agenda · 2 / 2").assertExists()
-        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.5f,height*.6f))}
+        area.performTouchInput{click(androidx.compose.ui.geometry.Offset(width*.4f,height*.3f))}
         compose.onNodeWithText("Clock agenda · 1 / 2").assertExists()
     }
 
@@ -1585,7 +1670,7 @@ class StudioNavigationTest {
                     val (width,height)=HomeSize.card(space,220)
                     val view=body.apply(c,host)
                     check(view!=null)
-                    val preview=StudioParts.forWidth(p,width)
+                    val preview=SizeForms.arrange(p,width,height)?:StudioParts.forWidth(p,width)
                     val density=c.resources.displayMetrics.density
                     // Automatic tap targets go below chosen actions.
                     val clocks=preview.layers.sortedBy{if(TapTargets.automatic(preview,it)==null)1 else 0}.filter{!it.hidden && it.kind in listOf("Clock","Date","World clock","Analog clock") && !WidgetFonts.drawnDate(it)}
@@ -1786,7 +1871,9 @@ class StudioNavigationTest {
         compose.onNodeWithTag("pick_"+app).performClick().assertIsOn()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Choose apps (1/4)").assertExists()
-        compose.onNodeWithTag("icons_phone").performScrollTo().performClick().assertIsSelected()
+        // Scrolling to a chip only moves its own row, so bring the whole row into view first.
+        compose.onNodeWithTag("icon_sources").performScrollTo()
+        compose.onNodeWithTag("icons_phone").performClick().assertIsSelected()
         compose.onNodeWithTag("icons_pack").performClick().assertIsSelected()
         compose.onNodeWithTag("icons_tiles").performClick().assertIsSelected()
         // Real installed icons draw at every size.

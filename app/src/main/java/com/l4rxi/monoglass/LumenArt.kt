@@ -82,6 +82,10 @@ internal object LumenArt {
         c.restore()
     }
 
+    fun sky(code:Int)=when(code){
+        0->"Clear";1,2,3->"Cloudy";45,48->"Fog";in 71..77,85,86->"Snow";in 95..99->"Thunderstorm";else->"Rain"
+    }
+
     fun hours(c:Canvas,r:RectF,ink:Int,points:List<ForecastPoint>,face:Typeface){
         val step=r.width()/points.size
         val h=r.height()
@@ -97,17 +101,15 @@ internal object LumenArt {
         points.forEachIndexed{i,a->
             val x=r.left+(i+.5f)*step
             label(c,x,r.top+h*.14f,step*.78f,timeSize,times[i],fade(ink,.74f),face)
-            val sky=when(a.code){
-                0->"Clear";1,2,3->"Cloudy";45,48->"Fog";in 71..77,85,86->"Snow";in 95..99->"Thunderstorm";else->"Rain"
-            }
+            val sky=sky(a.code)
             icon(c,RectF(x-step*.4f,r.top+h*.29f,x+step*.4f,r.top+h*.65f),ink,sky)
             label(c,x,r.top+h*.84f,step*.91f,heatSize,"${a.degrees}°",ink,face)
         }
     }
 
-    fun icon(c:Canvas,r:RectF,ink:Int,sky:String){
+    fun icon(c:Canvas,r:RectF,ink:Int,sky:String,stroke:Float?=null){
         val d=min(r.width(),r.height())/100f
-        val p=paint(ink).apply{style=Paint.Style.STROKE;strokeWidth=if(d<.45f)5.5f else 3.2f;strokeJoin=Paint.Join.ROUND}
+        val p=paint(ink).apply{style=Paint.Style.STROKE;strokeWidth=stroke?:if(d<.45f)5.5f else 3.2f;strokeJoin=Paint.Join.ROUND}
         c.save()
         c.translate(r.centerX(),r.centerY())
         c.scale(d,d)

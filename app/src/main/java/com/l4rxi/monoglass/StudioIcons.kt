@@ -17,7 +17,7 @@ object StudioIcons {
         return tile
     }
     fun bitmap(name:String):Bitmap? {
-        if(name !in names && name !in listOf("Grid","Filters","Bulb","Thermometer","Drop","Calendar","Image","Memory"))return null
+        if(name !in names && name !in listOf("Grid","Filters","Bulb","Thermometer","Drop","Calendar","Image","Memory","Alarm","Bolt"))return null
         cache.get(name)?.let{return it}
         val b=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);val c=Canvas(b);c.scale(5.333333f,5.333333f)
         val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=STROKE;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
@@ -30,6 +30,8 @@ object StudioIcons {
         }
         when(name){
             "Calendar"->{rect(3f,5f,21f,21f);line(3f,10f,21f,10f);line(8f,2.5f,8f,6f);line(16f,2.5f,16f,6f)}
+            "Bolt"->path(13f,2.5f,5.5f,13.5f,11f,13.5f,10f,21.5f,18f,10f,12.5f,10f,closed=true)
+            "Alarm"->{circle(12f,13f,7.5f);path(12f,9f,12f,13f,14.5f,14.5f);line(4f,5.5f,7f,3f);line(20f,5.5f,17f,3f)}
             "Image"->{rect(3f,3f,21f,21f);path(6f,17f,10f,12f,13f,15f,15f,13f,18f,17f,closed=true,fill=true)}
             "Memory"->{
                 rect(6f,6f,18f,18f);rect(10f,10f,14f,14f,.5f)

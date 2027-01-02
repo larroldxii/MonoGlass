@@ -61,6 +61,30 @@ object UtilityElements {
             };result.ifEmpty{message("No upcoming events")}
         }.getOrDefault(message("Calendar unavailable"))
     }
+    /** A week of events, starting with today's. Null without calendar access or when the calendar does not answer. */
+    internal fun events(ctx:Context):List<CalendarItem>?{
+        if(!TapTargets.calendarAllowed(ctx))return null
+        return runCatching{
+            val now=System.currentTimeMillis();val today=LocalDate.now()
+            val uri=CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath((now-86400000L).toString()).appendPath((now+168*3600000L).toString()).build()
+            val projection=arrayOf(CalendarContract.Instances.TITLE,CalendarContract.Instances.BEGIN,CalendarContract.Instances.ALL_DAY,CalendarContract.Instances.END)
+            val found=mutableListOf<CalendarItem>()
+            requireNotNull(ctx.contentResolver.query(uri,projection,CalendarOptions.filter(ctx),null,CalendarContract.Instances.BEGIN+" ASC")).use{cursor->
+                while(cursor.moveToNext() && found.size<60){
+                    val allDay=cursor.getInt(2)==1;val begin=cursor.getLong(1);val end=maxOf(begin,cursor.getLong(3))
+                    if(days(begin,end,allDay).endInclusive<today)continue
+                    fun local(ms:Long)=Instant.ofEpochMilli(ms).atZone(if(allDay)ZoneOffset.UTC else ZoneId.systemDefault()).toLocalDateTime()
+                    found+=CalendarItem((cursor.getString(0)?.trim().orEmpty().ifEmpty{"Event"}).take(80),local(begin),local(end),allDay)
+                }
+            }
+            found
+        }.getOrNull()
+    }
+    /** The soonest day's first timed event, or its all-day event when it has no other. Null when the week is free. */
+    internal fun next(ctx:Context):DashArt.Event?{
+        val now=java.time.LocalDateTime.now()
+        return events(ctx)?.let{DayPlan(it,now,HourStyle.is24(ctx)).next}?.let{DashArt.event(it.title,it.start,it.allDay,HourStyle.is24(ctx),now.toLocalDate())}
+    }
     fun hasUsage(ctx:Context):Boolean=runCatching{val m=ctx.getSystemService(AppOpsManager::class.java);m?.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),ctx.packageName)==AppOpsManager.MODE_ALLOWED}.getOrDefault(false)
     fun usage(ctx:Context):String{
         if(!hasUsage(ctx))return "Allow usage access"

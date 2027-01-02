@@ -32,10 +32,12 @@ internal object WidgetSpeech {
                 ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING)
         }
         val old=shown.firstOrNull{it.kind=="Weather" && it.option!="Live capsule"}?.let{Weather.age(c,it)}
+        // A drawn gauge already says its name and percentage together.
+        val gauges=shown.filter{it.kind=="System info" && it.value in BatteryParts.gauges}.map{BatteryParts.title(it.option)}
         val parts=shown.mapNotNull{l->
             when(l.kind){
                 in music->song
-                "Text"->l.value
+                "Text"->if(TextArt.supports(l.option))listOfNotNull(l.value,TextArt.under(p,l)?.value).filter{it.isNotBlank()}.joinToString(", ") else l.value.takeIf{gauges.isEmpty() || it !in gauges && !it.matches(Regex("[0-9]+%"))}
                 "Battery"->battery(c)
                 "Ring"->when(l.option){
                     "Battery"->battery(c)
@@ -43,19 +45,28 @@ internal object WidgetSpeech {
                     "Habits"->"Habits ${(p.habitProgress()*100).roundToInt()}%"
                     else->AdvancedElements.fraction(c,l.option,null)?.let{l.option+" ${(it*100).roundToInt()}%"}
                 }
-                "System info"->l.option+" "+AdvancedElements.system(c,l.option)
+                "System info"->if(l.value in DashArt.figures || l.value in DashArt.pairs)(if(l.option=="Battery")battery(c) else BatteryParts.title(l.option)+" "+DashArt.value(c,l.option,false))
+                    else if(l.value in BatteryParts.extras || l.value in BatteryParts.gauges)BatteryParts.describe(c,l.value,l.option)
+                    else if(l.value==BatteryParts.PLAIN)BatteryParts.plain(c,l.option,false)?:AdvancedElements.system(c,l.option)
+                    else l.option+" "+AdvancedElements.system(c,l.option)
                 "Weather"->when(l.option){
                     "Live capsule"->capsuleText(c,p,l)
                     "Condition","Hourly","Seven days"->Weather.field(c,l)
                     else->l.option.ifBlank{"Temperature"}+" "+Weather.field(c,l)
                 }
-                "Countdown"->"Countdown "+AdvancedElements.countdown(l.value)
-                "Agenda"->UtilityElements.agenda(c,countdown=l.option=="Next countdown").joinToString("\n")
+                "Countdown"->(if(CountdownArt.supports(l.option))p.layers.firstOrNull{it.kind=="Text"}?.value.orEmpty().ifBlank{"Countdown"}+": " else "Countdown ")+AdvancedElements.countdown(l.value)
+                "Agenda"->if(l.value in DashArt.pairs)UtilityElements.next(c)?.let{"Next, "+it.title+", "+it.full}?:if(TapTargets.calendarAllowed(c))"Nothing coming up this week" else "Calendar access needed"
+                    else UtilityElements.agenda(c,countdown=l.option=="Next countdown").joinToString("\n")
+                "Shape"->if(WorldArt.supports(l.option))WorldArt.cities(p).filter(WorldArt::shown).joinToString(", ",transform=WorldCities::name) else null
+                "Checklist"->ListArt.look(p,l)?.let{ListArt.speech(l.today().value)}
                 "Screen time"->"Screen time "+UtilityElements.usage(c)
                 "Network"->UtilityElements.network(c)
                 "HA control"->l.label+" "+HomeAssistant.status(c,l)
+                // Launcher dates speak for themselves. Dates drawn into the picture need words, unless a calendar says them.
+                "Date"->if(WidgetFonts.drawnDate(l) && shown.none{it.kind=="Calendar"})java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)) else null
                 "Calendar"->"Calendar, "+java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG))
-                "Photo","Slideshow","Photo collage"->"Photo"
+                "Photo"->if(PhotoArt.supports(l.option))listOf("Photo",p.layers.firstOrNull{it.kind=="Text"}?.value.orEmpty()).filter{it.isNotBlank()}.joinToString(", ") else "Photo"
+                "Slideshow","Photo collage"->"Photo"
                 else->null
             }
         }

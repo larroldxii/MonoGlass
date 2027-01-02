@@ -12,6 +12,7 @@ internal object GalleryShelf {
         "Month at a glance","Until then","Photo frame","Vinyl player","Daily dashboard","Upcoming agenda")
 
     private val rest=listOf(
+        "Battery",
         "Nocturne time","Nocturne player","Nocturne weather","Nocturne power","Nocturne vitals","Nocturne month",
         "Nocturne agenda","Nocturne hands",
         "Today's checklist","Across the world","Photo mosaic","Usage today","Quick controls","App list","App grid","Room dashboard",

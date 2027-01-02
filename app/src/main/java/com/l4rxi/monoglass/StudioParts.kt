@@ -43,6 +43,7 @@ internal object StudioParts {
         }).let(FrameStyle::resolveEdges)
     }
     fun forSize(p:Preset,width:Int,height:Int,expanded:Boolean=false):Preset {
+        SizeForms.arrange(p,width,height,expanded)?.let{return FrameStyle.resolveEdges(it)}
         val landscape=p.kit.home.landscape && p.wideAt>0 && width>=240 && width>=height*1.85f
         val view=if(landscape)visible(swap(p),true,expanded) else forWidth(p,width,expanded)
         if(p.kit.home.strip && Strip.fits(width,height)){

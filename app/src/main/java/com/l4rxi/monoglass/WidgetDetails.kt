@@ -10,8 +10,14 @@ internal object WidgetDetails {
     fun datePattern(option:String)=when(option){
         "Weekday"->"EEEE"
         "Month day"->"MMM d"
+        "Short weekday"->"EEE"
+        "Long date"->"MMMM d"
+        TwoTone.DATE->"EEEE  MMMM d"
+        "Short day"->"EEE d"
+        "Full line"->"EEEE, MMMM d"
         "Day"->"d"
         "Month"->"MMMM"
+        "Year"->"yyyy"
         else->"EEE, MMM d"
     }
 

@@ -111,7 +111,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val store=remember{Store(context)};val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState(onChange)
-    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Switch","Button","Screen time","Photo collage","Settings shortcut","World clock","Countdown")})"Content" else "Style")}
+    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.filterNot(SizeForms::waiting).any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Switch","Button","Screen time","Photo collage","Settings shortcut","World clock","Countdown")})"Content" else "Style")}
     var tuning by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by rememberSaveable{mutableStateOf<String?>(null)};var appSearch by rememberSaveable{mutableStateOf("")}
     var target by rememberSaveable{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
@@ -126,7 +126,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val slides=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->current.layers.find{it.id==target}?.let{l->val files=uris.take(if(l.kind=="Photo collage")6 else 20).mapNotNull{runCatching{store.copyPhoto(it)}.getOrNull()};if(files.isNotEmpty())update(l.copy(photos=files))}}
     var inspect by rememberSaveable(p.id){mutableStateOf(false)}
     val placed=LocalHomeSize.current
-    val sizes=listOfNotNull(HomeSize.PLACED.takeIf{placed!=null})+listOf("Small","Medium","Wide","Large")
+    val sizes=listOfNotNull(HomeSize.PLACED.takeIf{placed!=null})+listOf("Short","Small","Row","Medium","Wide","Large")
     if(inspect)InteractivePreview(p,previewSize,HomeSize.wide(p,previewSize,placed),tick){inspect=false}
     val spectrum=remember(p.id){Spectrum()}
     val image=liveCanvasImage(p,previewSize,tick,spectrum)
@@ -200,8 +200,20 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
             }
             else->{
                 OutlinedTextField(p.name,{changed(current.copy(name=it.take(80)))},label={Text("Widget name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                SizeForms.looks(p)?.let{(title,looks)->
+                    Text(title,fontWeight=FontWeight.Medium)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        looks.forEach{name->
+                            FilterChip(selected=p.kit.home.sizes==name,modifier=Modifier.testTag("look_$name"),
+                                onClick={changed(SizeForms.choose(current,name))},label={Text(SizeForms.title(name))})
+                        }
+                    }
+                    SizeForms.note(p.kit.home.sizes)?.let{Text(it,fontSize=13.sp,color=MaterialTheme.colorScheme.secondary)}
+                }
                 if(p.layers.isEmpty())Text("Start adding clocks, text or images in Advanced.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
-                p.layers.filter{it.kind in listOf("Photo","Photo collage","Calendar")}.forEach { l->
+                // The composed photo designs bring their own frame.
+                val framed=(p.kit.home.sizes in SizeForms.photos && p.kit.home.sizes!=SizeForms.FRAME || p.kit.home.sizes in SizeForms.mosaics && p.kit.home.sizes!=SizeForms.ALBUM) && SizeForms.follows(p)
+                p.layers.filter{it.kind=="Calendar" || it.kind in listOf("Photo","Photo collage") && !framed}.forEach { l->
                     val choices=when(l.kind){
                         "Photo"->listOf("Print" to "Instant print","" to "Frameless","Floating" to "Floating glass")
                         "Photo collage"->listOf("Filmstrip" to "Filmstrip","" to "Grid")
@@ -228,7 +240,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 }
                 val picks=AppPicks.grouped(p)
                 if(picks)AppPicker(p){changed(it)}
-                p.layers.filter{QuickStyles.needsSetup(it)&&it.kind!="Weather"&&!(picks && it.kind=="App shortcut")}.forEach{l->
+                p.layers.filter{QuickStyles.needsSetup(it)&&!SizeForms.waiting(it)&&it.kind!="Weather"&&!(picks && it.kind=="App shortcut")&&!(it.displayOn==SizeForms.EXTRA && "{" in it.value)}.forEach{l->
                     Text(l.label,fontWeight=FontWeight.Medium)
                     when(l.kind){
                         "Text"->OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
@@ -247,13 +259,17 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                         else->OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Configure "+l.kind)}
                     }
                 }
-                val weather=p.layers.filter{it.kind=="Weather"}
+                val weather=p.layers.filter{it.kind=="Weather" && !SizeForms.waiting(it)}
                 if(weather.isNotEmpty()){
                     val first=weather.first()
                     Text("Weather location",fontWeight=FontWeight.Medium)
                     WeatherPlaceFields(first.latitude,first.longitude){lat,lon->
                         changed(current.copy(layers=current.layers.map{if(it.kind=="Weather")it.copy(latitude=lat,longitude=lon) else it}))
                     }
+                }
+                if(p.kit.home.sizes in SizeForms.batteries && SizeForms.follows(p)){
+                    Text("Headphones",fontWeight=FontWeight.Medium)
+                    AccessoryPicker()
                 }
                 LiveControls(p){changed(it)}
                 TapPanels(p){changed(it)}

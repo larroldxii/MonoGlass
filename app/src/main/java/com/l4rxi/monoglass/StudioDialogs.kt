@@ -80,7 +80,10 @@ import androidx.compose.ui.window.DialogProperties
     }
     val effective=remember(draft,simulate,tick){if(simulate)SmartRules.effective(context,draft) else draft}
     var expanded by rememberSaveable(source.id){mutableStateOf(false)}
-    val visible=StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
+    val placed=LocalHomeSize.current
+    val shownSize=if(source.wideAt==0 || wide==HomeSize.wide(source,sizeName,placed))sizeName else if(wide)"Wide" else "Small"
+    val (frameWidth,frameHeight)=HomeSize.box(source,shownSize,placed)
+    val visible=SizeForms.arrange(effective,frameWidth,frameHeight,expanded)?:StudioParts.visible(if(wide && effective.wideAt>0)StudioParts.swap(effective)else effective,wide,expanded)
     var panels by remember(source.id){mutableStateOf(emptyMap<String,Int>())}
     val interactive=HomePanels.project(visible,panels)
     val p=if(transparent)QuickStyles.apply(interactive,"Transparent").copy(borderWidth=0) else interactive
@@ -99,9 +102,6 @@ import androidx.compose.ui.window.DialogProperties
             flash.animateTo(0f,androidx.compose.animation.core.tween(280))
         }
     }
-    val placed=LocalHomeSize.current
-    val shownSize=if(source.wideAt==0 || wide==HomeSize.wide(source,sizeName,placed))sizeName else if(wide)"Wide" else "Small"
-    val frameWidth=HomeSize.box(source,shownSize,placed).first
     val ratio=HomeSize.ratio(source,shownSize,placed)
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(modifier=Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
@@ -162,7 +162,8 @@ import androidx.compose.ui.window.DialogProperties
                                 else if(l.kind=="Switch"||l.kind=="Checklist"){
                                     val count=UtilityElements.tasks(l.value).size
                                     val bounds=p.layout.box(l,width,height)
-                                    val index=(((point.y-bounds.top)/bounds.height())*count).toInt().coerceIn(0,(count-1).coerceAtLeast(0))
+                                    val spots=ListArt.look(resolved,l)?.let{ListArt.spots(it,l.today().value,bounds.width(),bounds.height(),density)}
+                                    val index=if(spots!=null)spots.firstOrNull{it.box.contains(point.x-bounds.left,point.y-bounds.top)}?.task?.index?:-1 else (((point.y-bounds.top)/bounds.height())*count).toInt().coerceIn(0,(count-1).coerceAtLeast(0))
                                     val action=if(l.kind=="Switch")"switch:"+l.id else "task:"+l.id+":"+index
                                     val next=WidgetInteraction.applyTap(draft,action)
                                     if(next!=null){draft=next;hint="Preview only · "+l.kind+" updated"}else hint="No active row"
