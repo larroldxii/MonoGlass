@@ -32,10 +32,12 @@ internal object WidgetSpeech {
                 ctrl?.playbackState?.state==PlaybackState.STATE_PLAYING)
         }
         val old=shown.firstOrNull{it.kind=="Weather" && it.option!="Live capsule"}?.let{Weather.age(c,it)}
+        // A drawn gauge already says its name and percentage together.
+        val gauges=shown.filter{it.kind=="System info" && it.value in BatteryParts.gauges}.map{BatteryParts.title(it.option)}
         val parts=shown.mapNotNull{l->
             when(l.kind){
                 in music->song
-                "Text"->l.value
+                "Text"->l.value.takeIf{gauges.isEmpty() || it !in gauges && !it.matches(Regex("[0-9]+%"))}
                 "Battery"->battery(c)
                 "Ring"->when(l.option){
                     "Battery"->battery(c)
@@ -43,7 +45,9 @@ internal object WidgetSpeech {
                     "Habits"->"Habits ${(p.habitProgress()*100).roundToInt()}%"
                     else->AdvancedElements.fraction(c,l.option,null)?.let{l.option+" ${(it*100).roundToInt()}%"}
                 }
-                "System info"->if(l.value in BatteryParts.extras)BatteryParts.describe(c,l.value) else l.option+" "+AdvancedElements.system(c,l.option)
+                "System info"->if(l.value in BatteryParts.extras || l.value in BatteryParts.gauges)BatteryParts.describe(c,l.value,l.option)
+                    else if(l.value==BatteryParts.PLAIN)BatteryParts.plain(c,l.option,false)?:AdvancedElements.system(c,l.option)
+                    else l.option+" "+AdvancedElements.system(c,l.option)
                 "Weather"->when(l.option){
                     "Live capsule"->capsuleText(c,p,l)
                     "Condition","Hourly","Seven days"->Weather.field(c,l)

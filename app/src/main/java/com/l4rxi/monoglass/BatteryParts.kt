@@ -19,8 +19,14 @@ internal object BatteryParts {
     const val PLAIN="Plain"
     /** The charge and its status in one line. */
     const val LEVEL="Level line"
+    /** For the system monitor: one reading as a filling column, all three as nested rings, and a list of facts. */
+    const val TANK="Tank"
+    const val NEST="Nested rings"
+    const val FACTS="System facts"
     private val charge=setOf(LINE,RING,CELLS)
-    val extras=setOf(LIST,SECOND,FACT,TRIO)
+    /** Drawings of a single reading, which a System info layer names in its option. */
+    val gauges=setOf(LINE,RING,TANK)
+    val extras=setOf(LIST,SECOND,FACT,TRIO,NEST,FACTS)
     val charts=charge+extras
 
     class Extra(val name:String,val value:String,val part:Float?,val short:String=name)
@@ -45,6 +51,16 @@ internal object BatteryParts {
             Extra("Since restart",if(sample)"3d 4h" else uptime(android.os.SystemClock.elapsedRealtime()),null)
         ).plus(rest.filter{it!==headphones}).take(4)
     }
+    fun facts(c:Context,sample:Boolean)=listOf(Extra("Temperature",temperature(c,sample),null),
+        Extra("Network",if(sample)"Wi-Fi" else UtilityElements.network(c).let{if(it.endsWith("No internet"))"No internet" else it.substringBefore(" · ")},null),
+        Extra("Since restart",if(sample)"3d 4h" else uptime(android.os.SystemClock.elapsedRealtime()),null))
+    private fun gauge(c:Context,source:String,sample:Boolean)=percent(title(source),storage(c,sample,source))
+    private val sources=listOf("Battery","RAM used","Storage used")
+    /** "5.5 of 12 GB". Small amounts keep one decimal. */
+    fun amount(used:Long,total:Long,unit:Long):String{
+        fun show(n:Long)=(n.toDouble()/unit).let{v->if(v<9.95 && v.roundToInt().toDouble()!=v)String.format(java.util.Locale.ROOT,"%.1f",v).removeSuffix(".0") else v.roundToInt().toString()}
+        return show(used)+" of "+show(total)+" GB"
+    }
     fun uptime(ms:Long):String{
         val hours=ms/3600000
         return if(hours>=24)"${hours/24}d ${hours%24}h" else "${hours}h ${ms/60000%60}m"
@@ -57,23 +73,28 @@ internal object BatteryParts {
     fun plain(c:Context,option:String,sample:Boolean):String?=when(option){
         "Battery temperature"->temperature(c,sample)
         "Charging status"->if(sample)"On battery" else AdvancedElements.system(c,option).let{if(it=="Discharging")"On battery" else it}
+        "RAM used"->if(sample)"5.5 of 12 GB" else AdvancedElements.memory(c)?.takeIf{it.second>0}?.let{amount(it.first,it.second,1L shl 30)}?:"—"
+        "Storage used"->if(sample)"156 of 256 GB" else AdvancedElements.storage(c)?.takeIf{it.second>0}?.let{amount(it.first,it.second,1_000_000_000L)}?:"—"
         else->null
     }
     fun title(option:String)=when(option){"Charging status"->"Status";"Battery temperature"->"Temperature";"RAM used"->"Memory";"Storage used"->"Storage";else->option}
     fun charging(c:Context)=c.getSystemService(BatteryManager::class.java)?.isCharging==true
 
-    fun describe(c:Context,kind:String)=when(kind){
+    fun describe(c:Context,kind:String,source:String="")=when(kind){
+        in gauges->listOf(gauge(c,source,false))
+        NEST->sources.map{gauge(c,it,false)}
+        FACTS->facts(c,false)
         LIST->rows(c,false)
         TRIO->rings(c,false)
         in extras->rings(c,false).take(1)
         else->emptyList()
     }.joinToString(". "){it.name+" "+it.value}
 
-    fun draw(ctx:Context,c:Canvas,r:RectF,kind:String,ink:Int,sample:Boolean,align:String,plain:Typeface,medium:Typeface,bold:Typeface,scale:Float){
+    fun draw(ctx:Context,c:Canvas,r:RectF,kind:String,ink:Int,sample:Boolean,align:String,plain:Typeface,medium:Typeface,bold:Typeface,scale:Float,source:String="Battery"){
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
         fun fade(f:Float)=Color.argb((Color.alpha(ink)*f).toInt().coerceIn(0,255),Color.red(ink),Color.green(ink),Color.blue(ink))
         val track=fade(.13f);val soft=fade(.64f)
-        val level=if(sample).82f else AdvancedElements.fraction(ctx,"Battery",null)
+        val level=storage(ctx,sample,source)
         fun label(s:String,x:Float,y:Float,size:Float,color:Int,face:Typeface,align:Paint.Align,room:Float=Float.MAX_VALUE){
             p.style=Paint.Style.FILL;p.typeface=face;p.textSize=size;p.color=color;p.textAlign=align
             val need=p.measureText(s)
@@ -113,15 +134,27 @@ internal object BatteryParts {
                     c.drawRoundRect(cell,round,round,p)
                 }
             }
-            LIST->{
-                val shown=rows(ctx,sample).take((r.height()/(30*scale)).toInt().coerceIn(1,4))
+            TANK->{
+                val round=min(8*scale,r.width()*.4f)
+                p.color=track;c.drawRoundRect(r,round,round,p)
+                // At least as tall as its rounded corners, so a low reading still shows.
+                p.color=ink;if(level!=null && level>0)c.drawRoundRect(r.left,r.bottom-max(r.height()*level,2*round).coerceAtMost(r.height()),r.right,r.bottom,round,round,p)
+            }
+            NEST->{
+                val d=min(r.width(),r.height())
+                val large=d>=210*scale
+                val stroke=d*(if(large).072f else .081f);val step=d*(if(large).195f else .216f)
+                sources.forEachIndexed{i,s->ring(r.centerX(),r.centerY(),d-i*step,stroke,storage(ctx,sample,s))}
+            }
+            LIST,FACTS->{
+                val shown=(if(kind==FACTS)facts(ctx,sample) else rows(ctx,sample)).take((r.height()/(30*scale)).toInt().coerceIn(1,4))
                 val step=min(r.height()/shown.size,46*scale)
                 val size=min(step*.4f,r.width()*.052f)
                 shown.forEachIndexed{i,row->
                     val y=r.top+(i+.5f)*step
                     label(row.name,r.left,y,size,soft,plain,Paint.Align.LEFT,r.width()*.55f)
                     label(row.value,r.right,y,size,ink,medium,Paint.Align.RIGHT,r.width()*.42f)
-                    if(i>0){p.color=track;c.drawRect(r.left,r.top+i*step-scale/2,r.right,r.top+i*step+scale/2,p)}
+                    if(i>0 || kind==FACTS){p.color=track;c.drawRect(r.left,r.top+i*step-scale/2,r.right,r.top+i*step+scale/2,p)}
                 }
             }
             SECOND->{

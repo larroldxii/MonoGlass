@@ -12,7 +12,8 @@ internal object SizeForms {
     val batteries=listOf("Level","Ring","Cells")
     val players=listOf("Cover","Record","Wave")
     val dials=listOf("Hands","Orbit","Numbers")
-    val names=clocks+weathers+batteries+players+dials
+    val monitors=listOf("Lines","Rings","Tanks")
+    val names=clocks+weathers+batteries+players+dials+monitors
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
@@ -20,6 +21,7 @@ internal object SizeForms {
         in batteries->"Battery design" to batteries
         in players->"Player design" to players
         in dials->"Clock design" to dials
+        in monitors->"Monitor design" to monitors
         else->null
     }
     fun note(name:String)=when(name){
@@ -44,7 +46,7 @@ internal object SizeForms {
     }
 
     /** A place on the sheet in dp: left, vertical middle, width and type size. Pictures give a height instead. */
-    private class Spot(val x:Int,val middle:Float,val width:Int,val type:Int,val align:String,val height:Int,val option:String,val value:String)
+    private class Spot(val x:Int,val middle:Float,val width:Int,val type:Int,val align:String,val height:Int,val option:String,val value:String,val quiet:Boolean=false)
     private fun type(x:Int,middle:Int,width:Int,size:Int,align:String="Left",option:String="",value:String="",height:Int=0)=Spot(x,middle.toFloat(),width,size,align,height,option,value)
     private fun picture(x:Int,y:Int,width:Int,height:Int,option:String="",value:String="")=Spot(x,y+height/2f,width,0,"",height,option,value)
 
@@ -212,16 +214,54 @@ internal object SizeForms {
         Size.Large to mapOf(DIAL to dial(43,24,284,ClockFaces.ALL),"Date" to type(18,358,190,30),"Date 2" to type(18,392,190,18),
             POWER to type(212,358,140,30,"Right"),STATUS to words(212,392,140,16,"Right")))
 
+    // System monitor layers: an icon, name and percent for each reading, then its gauge and its detail.
+    private val monitored=listOf("Battery","Memory","Storage")
+    private fun nth(kind:String,n:Int)=if(n==1)kind else "$kind $n"
+    private fun each(part:(Int)->Map<String,Spot>)=monitored.indices.map(part).reduce{a,b->a+b}
+    private fun glyph(i:Int,x:Int,y:Int,side:Int)=nth("Icon",i+1) to picture(x-side/2,y-side/2,side,side,"Plain")
+    private fun label(i:Int,x:Int,middle:Int,width:Int,size:Int,align:String="Left",quiet:Boolean=false)=
+        nth("Text",i*2+1) to Spot(x,middle.toFloat(),width,size,align,0,"","",quiet)
+    private fun share(i:Int,x:Int,middle:Int,width:Int,size:Int,align:String="Left")=nth("Text",i*2+2) to type(x,middle,width,size,align)
+    private fun gauge(i:Int,x:Int,y:Int,width:Int,height:Int,kind:String)=nth("System info",i+1) to picture(x,y,width,height,value=kind)
+    private fun around(i:Int,x:Int,y:Int,side:Int)=gauge(i,x-side/2,y-side/2,side,side,BatteryParts.RING)
+    private fun about(i:Int,x:Int,middle:Int,width:Int,size:Int,align:String="Left")=nth("System info",i+4) to type(x,middle,width,size,align)
+    private const val NEST="System info 7"
+    private const val FACTS="System info 8"
+    private val lines=mapOf(
+        Size.Short to each{i->mapOf(glyph(i,29,26+i*28,17),gauge(i,48,23+i*28,70,6,BatteryParts.LINE),share(i,118,26+i*28,46,14,"Right"))},
+        Size.Square to each{i->mapOf(label(i,18,32+i*50,90,15),share(i,108,32+i*50,54,16,"Right"),gauge(i,20,47+i*50,140,6,BatteryParts.LINE))},
+        Size.Row to each{i->mapOf(label(i,18+i*116,30,102,14,quiet=true),share(i,18+i*116,54,102,26),gauge(i,20+i*116,79,98,6,BatteryParts.LINE))},
+        Size.Wide to each{i->mapOf(glyph(i,31,40+i*58,22),label(i,52,40+i*58,80,18),about(i,138,40+i*58,136,14),share(i,276,40+i*58,76,20,"Right"),
+            gauge(i,20,61+i*58,330,6,BatteryParts.LINE))},
+        Size.Large to each{i->mapOf(glyph(i,33,38+i*92,26),label(i,58,38+i*92,180,20),share(i,242,38+i*92,110,28,"Right"),
+            gauge(i,20,62+i*92,330,8,BatteryParts.LINE),about(i,18,86+i*92,330,15))}+mapOf(FACTS to picture(20,296,330,120)))
+    private val rings=mapOf(
+        Size.Short to each{i->mapOf(around(i,36+i*54,44,46),glyph(i,36+i*54,44,18),share(i,9+i*54,84,54,14,"Center"))},
+        Size.Square to mapOf(NEST to picture(16,16,148,148),share(0,56,90,68,20,"Center")),
+        Size.Row to each{i->mapOf(around(i,44+i*116,54,52),glyph(i,44+i*116,54,20),share(i,75+i*116,44,60,19),label(i,76+i*116,66,60,12,quiet=true))},
+        Size.Wide to each{i->mapOf(around(i,72+i*113,86,96),share(i,36+i*113,86,72,24,"Center"),label(i,17+i*113,158,110,16,"Center"),
+            about(i,17+i*113,180,110,12,"Center"))},
+        Size.Large to each{i->mapOf(glyph(i,32,302+i*44,22),label(i,54,302+i*44,80,18),about(i,140,302+i*44,136,14))}+
+            mapOf(NEST to picture(67,30,236,236),share(0,130,148,110,42,"Center"),"Text 7" to type(276,302,76,20,"Right"),share(1,276,346,76,20,"Right"),share(2,276,390,76,20,"Right")))
+    private val tanks=mapOf(
+        Size.Short to each{i->mapOf(gauge(i,18+i*27,18,20,72,BatteryParts.TANK))}+mapOf(share(0,104,42,72,26),label(0,105,68,70,14,quiet=true)),
+        Size.Square to each{i->mapOf(gauge(i,20+i*50,18,40,118,BatteryParts.TANK),glyph(i,40+i*50,155,20))},
+        Size.Row to each{i->mapOf(gauge(i,20+i*116,18,32,72,BatteryParts.TANK),share(i,60+i*116,42,74,24),label(i,61+i*116,68,73,14,quiet=true))},
+        Size.Wide to each{i->mapOf(gauge(i,20+i*113,20,104,112,BatteryParts.TANK),share(i,18+i*113,154,106,24),label(i,18+i*113,181,106,15,quiet=true))},
+        Size.Large to each{i->mapOf(gauge(i,20+i*113,20,104,262,BatteryParts.TANK),glyph(i,33+i*113,308,24),share(i,17+i*113,344,108,30),
+            label(i,18+i*113,374,108,16),about(i,18+i*113,397,108,12))})
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
         "Level"->level;"Ring"->ring;"Cells"->cells
         "Cover"->cover;"Record"->record;"Wave"->wave
-        "Hands"->hands;"Orbit"->orbit;"Numbers"->numbers;else->null}
+        "Hands"->hands;"Orbit"->orbit;"Numbers"->numbers
+        "Lines"->lines;"Rings"->rings;"Tanks"->tanks;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -262,6 +302,9 @@ internal object SizeForms {
             l.copy(x=s.x.toFloat()/size.width,y=(s.middle-tall/2)/size.height,width=s.width.toFloat()/size.width,height=tall/size.height,
                 size=scaled,align=if(s.type==0 || l.align!=base.getValue(key).align)l.align else s.align,
                 option=if(s.option.isEmpty() || l.option!=base.getValue(key).option)l.option else s.option,value=if(s.value.isEmpty() || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both").let{
+                    // Names step back to gray where the number beside them leads, unless they were restyled.
+                    if(s.quiet && l.opacity==base.getValue(key).opacity && l.weight==base.getValue(key).weight)it.copy(opacity=66,weight=400) else it
+                }.let{
                     if(l.kind!="Album art")it
                     else if(expanded && p.kit.flipCover && l.action=="Toggle details")it.copy(option="Track details")
                     else it.copy(spin=false,mask=if(l.mask==base.getValue(key).mask)"Rounded" else l.mask)

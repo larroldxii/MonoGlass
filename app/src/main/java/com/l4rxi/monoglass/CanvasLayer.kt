@@ -347,7 +347,7 @@ object CanvasArt {
                     val iconRect=RectF(r).apply{if(l.iconBackground)inset(width()*.15f,height()*.15f)}
                     val b=if(l.iconFile.isNotBlank())localImage(ctx,l.iconFile)else if(l.glyph.isNotBlank())StudioIcons.bitmap(
                         // Small battery layouts have no room for a status line, so the icon says it.
-                        if(l.glyph=="Battery" && p.kit.home.sizes in SizeForms.batteries && !sample && BatteryParts.charging(ctx))"Bolt" else l.glyph)else if(l.kind=="App shortcut")runCatching{GlassArt.icon(ctx.packageManager.getApplicationIcon(l.app),p.monochrome)}.getOrNull()else null
+                        if(l.glyph=="Battery" && (p.kit.home.sizes in SizeForms.batteries || p.kit.home.sizes in SizeForms.monitors) && !sample && BatteryParts.charging(ctx))"Bolt" else l.glyph)else if(l.kind=="App shortcut")runCatching{GlassArt.icon(ctx.packageManager.getApplicationIcon(l.app),p.monochrome)}.getOrNull()else null
                     if(b!=null){val side=min(iconRect.width(),iconRect.height());image(c,RectF(iconRect.centerX()-side/2,iconRect.centerY()-side/2,iconRect.centerX()+side/2,iconRect.centerY()+side/2),l,scale,b,l.iconTint||l.glyph.isNotBlank())}else text(ctx,c,r,l,scale,if(l.kind=="Icon")"Icon" else "App")
                 }
                 "GIF"->{val frame=AnimatedAssets.frame(ctx,l.gifFile,if(nativeClock)0 else animationMs);if(frame!=null)image(c,r,l,scale,frame)else text(ctx,c,r,l,scale,"Choose GIF")}
@@ -467,7 +467,7 @@ object CanvasArt {
                         if(!iconOnly)text(ctx,c,RectF(r.left,cut,r.right,r.bottom),l.copy(size=min(l.size,12)),scale,l.option)
                     }else text(ctx,c,r,l,scale,l.option)
                 }
-                "System info"->if(l.value in BatteryParts.extras)BatteryParts.draw(ctx,c,r,l.value,tint(l),sample,l.align,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700),scale)
+                "System info"->if(l.value in BatteryParts.extras || l.value in BatteryParts.gauges)BatteryParts.draw(ctx,c,r,l.value,tint(l),sample,l.align,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700),scale,l.option)
                 else if(l.value==BatteryParts.PLAIN || l.value==BatteryParts.LEVEL || l.value==WeatherCharts.STAT){
                     val reading=BatteryParts.plain(ctx,l.option,sample)?:(if(sample)GallerySamples.readings[l.option] else null)?:AdvancedElements.system(ctx,l.option)
                     if(l.value==BatteryParts.PLAIN)text(ctx,c,r,l,scale,reading)

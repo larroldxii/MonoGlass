@@ -99,7 +99,14 @@ internal object FirstPage {
                 put("Text",b(34,y,33,20),b(21,y,40,22),14,value=name,weight=500)
                 put("Text",b(67,y,24,20),b(70,y,23,22),16,value="{$source}%",align="Right",weight=700)
             }
-    }
+        val sources=listOf("Battery" to "Battery","Memory" to "RAM used","Storage" to "Storage used")
+        sources.forEach{(name,source)->extra("System info"){it.copy(option=source,value=BatteryParts.LINE,label="$name gauge")}}
+        sources.forEach{(name,source)->extra("System info"){
+            it.copy(option=if(name=="Battery")"Charging status" else source,value=BatteryParts.PLAIN,label="$name detail",opacity=66)}}
+        extra("System info"){it.copy(option="Battery",value=BatteryParts.NEST,label="Rings")}
+        extra("System info"){it.copy(option="Uptime",value=BatteryParts.FACTS,label="More readings")}
+        extra("Text"){it.copy(value="{battery}%",label="Battery percent",align="Right",weight=700)}
+    }.sized(SizeForms.monitors.first())
 
     fun month()=sheet("Month at a glance"){
         put("Calendar",b(8,8,84,86),b(5,7,90,88),option="Sunday grid")

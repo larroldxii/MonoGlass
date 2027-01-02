@@ -21,8 +21,8 @@ object AdvancedElements {
     val weatherFields=listOf("Temperature","Feels like","Condition","Humidity","Wind","Today high / low","Rain chance","Hourly","Seven days","Sunrise","Sunset","Forecast switch","Live capsule")
     val haActions=listOf("Toggle light","Brightness","Light color","Temperature","Humidity","Sensor","Toggle switch","Run script","Activate scene")
     fun battery(ctx:Context):Int?=ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf{it in 0..100}
-    private fun memory(ctx:Context):Pair<Long,Long>?=runCatching{val m=ActivityManager.MemoryInfo();requireNotNull(ctx.getSystemService(ActivityManager::class.java)).getMemoryInfo(m);(m.totalMem-m.availMem).coerceAtLeast(0) to m.totalMem}.getOrNull()
-    private fun storage(ctx:Context):Pair<Long,Long>?=runCatching{val s=StatFs(ctx.filesDir.path);(s.totalBytes-s.availableBytes).coerceAtLeast(0) to s.totalBytes}.getOrNull()
+    internal fun memory(ctx:Context):Pair<Long,Long>?=runCatching{val m=ActivityManager.MemoryInfo();requireNotNull(ctx.getSystemService(ActivityManager::class.java)).getMemoryInfo(m);(m.totalMem-m.availMem).coerceAtLeast(0) to m.totalMem}.getOrNull()
+    internal fun storage(ctx:Context):Pair<Long,Long>?=runCatching{val s=StatFs(ctx.filesDir.path);(s.totalBytes-s.availableBytes).coerceAtLeast(0) to s.totalBytes}.getOrNull()
     private fun ratio(p:Pair<Long,Long>?):Float?=p?.takeIf{it.second>0}?.let{(it.first.toDouble()/it.second).toFloat().coerceIn(0f,1f)}
     fun fraction(ctx:Context,source:String,music:Float?):Float?=when(source){"Music"->music;"RAM used"->ratio(memory(ctx));"Storage used"->ratio(storage(ctx));else->battery(ctx)?.div(100f)}
     internal fun moonPhase(time: Long): String {

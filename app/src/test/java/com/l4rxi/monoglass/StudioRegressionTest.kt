@@ -61,6 +61,19 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun systemMonitorHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="System monitor"}.build().json())
+        for(look in SizeForms.monitors)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            val gauges=shown.filter{it.value in BatteryParts.gauges}.map{it.option}
+            assertTrue(look,shown.any{it.value==BatteryParts.NEST} || gauges==listOf("Battery","RAM used","Storage used"))
+            assertTrue(shown.none{it.option=="Tile"})
+            assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+        }
+        assertEquals("5.5 of 12 GB",BatteryParts.amount(55,120,10))
+        assertEquals("156 of 256 GB",BatteryParts.amount(1564,2561,10))
+    }
+
     @Test fun batteryHasALayoutForEachSize(){
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="Battery"}.build().json())
         for(look in SizeForms.batteries)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
@@ -464,7 +477,7 @@ class StudioRegressionTest {
         val weather=load("Weather station")
         assertEquals(listOf("Condition","Temperature","Condition","Humidity","Hourly"),weather.layers.filter{it.displayOn!=SizeForms.EXTRA}.map{it.option})
         val monitor=load("System monitor")
-        assertEquals(listOf("{battery}%","{ram}%","{storage}%"),monitor.layers.filter{it.kind=="Text" && "{" in it.value}.map{it.value})
+        assertEquals(listOf("{battery}%","{ram}%","{storage}%"),monitor.layers.filter{it.kind=="Text" && "{" in it.value && it.displayOn!=SizeForms.EXTRA}.map{it.value})
         for(card in listOf(clock,weather,monitor)){
             val cover=StudioParts.forWidth(card,240).layers
             val wide=StudioParts.forWidth(card,440).layers
