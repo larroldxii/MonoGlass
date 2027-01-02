@@ -157,6 +157,36 @@ class StudioRegressionTest {
         assertEquals("2 of 8 tasks done",ListArt.speech(tasks))
     }
 
+    @Test fun worldClocksKeepTheirLookAndOfferMore(){
+        val made=Preset.parse(StudioLibrary.designs.first{it.title=="Across the world"}.build().json())
+        // A city chosen in the editor follows into every design.
+        val p=WorldCities.set(made,made.layers.last{it.kind=="World clock"}.id,"Asia/Kolkata","Mumbai")
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Dials"),SizeForms.CITIES))
+        assertTrue(WidgetHealth.periodic(SizeForms.choose(p,"Day lines")))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.worlds-SizeForms.CITIES){
+                val shown=StudioParts.forSize(SizeForms.choose(p,look),w,h)
+                val plate=shown.layers.single{it.kind=="Shape"}
+                assertEquals(look,plate.option.substringBeforeLast(' '))
+                assertTrue(shown.layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                val faces=shown.layers.filter{it.kind=="Analog clock"}
+                val cities=if(h==108 && w==180 && look!="Home first")2 else 3
+                assertEquals("$look $w x$h",if(look=="Dials")cities else 0,faces.size)
+                assertEquals("$look $w x$h",if(look!="Dials")cities else if(w==370 && h==217)3 else 0,WorldArt.cities(shown).count{!it.hidden})
+                assertEquals("Mumbai",WorldCities.name(WorldArt.cities(shown).last()))
+            }
+        }
+    }
+
+    @Test fun cityDetailsSayTheDay(){
+        val at=java.time.Instant.parse("2027-01-02T03:29:00Z");val home=java.time.ZoneId.of("America/Chicago")
+        fun say(zone:String)=WorldArt.detail(at,java.time.ZoneId.of(zone),home)
+        assertEquals(listOf("Local time","Tomorrow, +6 h","Tomorrow, +11:30 h","Today, −2 h"),listOf("America/Chicago","Europe/London","Asia/Kolkata","America/Los_Angeles").map(::say))
+        assertEquals("Yesterday, −9 h",WorldArt.detail(at,java.time.ZoneId.of("America/Chicago"),java.time.ZoneId.of("Europe/Moscow")))
+        assertTrue(WorldArt.daytime(at,java.time.ZoneId.of("Asia/Tokyo")));assertFalse(WorldArt.daytime(at,home))
+    }
+
     @Test fun dayPlanPutsWhatMattersFirst(){
         val day=java.time.LocalDate.of(2027,1,2)
         fun item(title:String,start:java.time.LocalDateTime,minutes:Long)=CalendarItem(title,start,start.plusMinutes(minutes),false)

@@ -200,7 +200,9 @@ internal object FirstPage {
         cities.forEachIndexed{i,zone->
             put("World clock",b(60,12+i*27,33,22),b(58,12+i*27,35,22),24,zone,align="Right",weight=700)
         }
-    }
+        cities.indices.forEach{i->extra("Analog clock"){it.copy(option=WorldArt.FACE,value=i.toString(),label="City face")}}
+        extra("Shape"){it.copy(option=WorldArt.PLATE,label="City names")}
+    }.sized(SizeForms.CITIES)
 
     fun film()=sheet("Photo mosaic"){
         put("Photo collage",b(2,2,96,96),b(2,4,96,92)){it.copy(radius=8)}

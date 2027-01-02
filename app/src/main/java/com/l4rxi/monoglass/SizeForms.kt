@@ -33,9 +33,17 @@ internal object SizeForms {
     /** The original checklist. */
     const val TASKS="Classic checklist"
     val lists=listOf(TASKS,"Big list","Ring tasks",ListArt.ONE)
-    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS)
-    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS->"Classic";else->name}
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists
+    /** The original world clock. */
+    const val CITIES="Classic cities"
+    /** Hands for another time zone need Android 12. */
+    private const val CITY_DIALS="Dials"
+    /** Marks a city that a layout names or draws without writing its time. */
+    const val UNPLACED="Unplaced"
+    val worlds=listOf(CITIES,"Home first",CITY_DIALS,"Day lines")
+    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES)
+    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES->"Classic";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds
+    private val cityHands get()=android.os.Build.VERSION.SDK_INT !in 1..30
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
@@ -51,6 +59,7 @@ internal object SizeForms {
         in dashes->"Dashboard design" to dashes
         in agendas->"Agenda design" to agendas
         in lists->"List design" to lists
+        in worlds->"Clock design" to if(cityHands)worlds else worlds-CITY_DIALS
         else->null
     }
     fun note(name:String)=when(name){
@@ -388,6 +397,30 @@ internal object SizeForms {
 
     private fun planned(look:String)=Size.entries.associateWith{mapOf("Agenda" to picture(0,0,it.width,it.height,value=AgendaArt.option(look,it)))}
 
+    // World clocks: a plate with the names and lines, a ticking time for each city, and faces for Dials.
+    private fun plate(look:String,size:Size)=mapOf("Shape 4" to picture(0,0,size.width,size.height,WorldArt.option(look,size)))
+    private fun city(n:Int,x:Int,middle:Int,width:Int,size:Int,align:String="Center",quiet:Boolean=false)=nth("World clock",n) to Spot(x,middle.toFloat(),width,size,align,0,"","",quiet)
+    private fun face(n:Int,x:Int,y:Int,side:Int)=nth(DIAL,n) to picture(x-side/2,y-side/2,side,side)
+    private fun every(part:(Int)->Pair<String,Spot>)=(0..2).associate(part)
+    private val homeFirst=mapOf(
+        Size.Short to plate("Home first",Size.Short)+mapOf(city(1,6,45,96,40),city(2,108,26,70,18),city(3,108,72,70,18)),
+        Size.Square to plate("Home first",Size.Square)+mapOf(city(1,8,52,164,62),city(2,4,138,86,21),city(3,90,138,86,21)),
+        Size.Row to plate("Home first",Size.Row)+mapOf(city(1,8,46,160,62),city(2,176,45,94,26),city(3,270,45,94,26)),
+        Size.Wide to plate("Home first",Size.Wide)+mapOf(city(1,20,67,330,96),city(2,20,168,165,30),city(3,185,168,165,30)),
+        Size.Large to plate("Home first",Size.Large)+mapOf(city(1,20,138,330,136),city(2,14,346,171,50),city(3,185,346,171,50)))
+    private val cityDials=mapOf(
+        Size.Short to plate("Dials",Size.Short)+mapOf(face(1,48,46,66),face(2,132,46,66)),
+        Size.Square to plate("Dials",Size.Square)+mapOf(face(1,48,50,68),face(2,132,50,68),face(3,136,146,54)),
+        Size.Row to plate("Dials",Size.Row)+every{face(it+1,64+it*121,46,70)},
+        Size.Wide to plate("Dials",Size.Wide)+every{face(it+1,68+it*117,80,104)}+every{city(it+1,12+it*117,180,112,15,quiet=true)},
+        Size.Large to plate("Dials",Size.Large)+mapOf(face(1,185,116,188),face(2,100,314,112),face(3,270,314,112)))
+    private val dayLines=mapOf(
+        Size.Short to plate("Day lines",Size.Short)+mapOf(city(1,92,27,74,18,"Right"),city(2,92,75,74,18,"Right")),
+        Size.Square to plate("Day lines",Size.Square)+every{city(it+1,92,27+it*54,74,18,"Right")},
+        Size.Row to plate("Day lines",Size.Row)+every{city(it+1,20+it*116,56,98,26,"Left")},
+        Size.Wide to plate("Day lines",Size.Wide)+every{city(it+1,240,36+it*64,110,24,"Right")},
+        Size.Large to plate("Day lines",Size.Large)+every{city(it+1,198,66+it*130,150,46,"Right")})
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
@@ -398,13 +431,14 @@ internal object SizeForms {
         "Grid"->grid;"Today"->today;"Dots"->dots
         in countdowns->until(title(name));in photos->pictured(name)
         CLASSIC->deck;"Deck"->deck;"Sleeve"->slip;"Close-up"->close
+        CITIES,"Home first"->homeFirst;CITY_DIALS->if(cityHands)cityDials else homeFirst;"Day lines"->dayLines
         in lists->Size.entries.associateWith{mapOf("Checklist" to picture(0,0,it.width,it.height))}
         EVENTS->planned("List");in agendas->planned(name)
         DASH->tiles;"Tiles"->tiles;"Headline"->headline;MORNING->morning;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -455,7 +489,9 @@ internal object SizeForms {
         val spots=sheet.getValue(size)
         val fit=minOf(width.toFloat()/size.width,height.toFloat()/size.height)
         val layers=current.mapNotNull{(key,l)->
-            val s=spots[key]?:return@mapNotNull if(l.kind=="Text" && p.kit.home.sizes in titled)l.copy(hidden=true,value=if(l.hidden)"" else l.value) else null
+            if(l.option==WorldArt.FACE && WorldArt.city(p,l)?.hidden!=false)return@mapNotNull null
+            val s=spots[key]?:return@mapNotNull if(l.kind=="Text" && p.kit.home.sizes in titled)l.copy(hidden=true,value=if(l.hidden)"" else l.value)
+                else if(l.kind=="World clock" && p.kit.home.sizes in worlds)l.copy(hidden=true,displayOn=if(l.hidden)"Both" else UNPLACED) else null
             // Type keeps any enlargement chosen in the editor. Its box leaves room for accents and descenders.
             val scaled=if(s.type==0)l.size else (s.type*fit*l.size/base.getValue(key).size).toInt().coerceAtLeast(9)
             val tall=if(s.height>0)s.height.toFloat() else s.type*1.36f

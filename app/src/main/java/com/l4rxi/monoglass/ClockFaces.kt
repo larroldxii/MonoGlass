@@ -15,7 +15,7 @@ internal object ClockFaces {
     const val NUMBERS="Numbers"
     const val ALL="All numbers"
     val faces=setOf(TICKS,FINE,RING,NUMBERS,ALL)
-    fun layout(face:String)=if(face==TICKS || face==FINE)R.layout.hands_long else R.layout.hands_short
+    fun layout(face:String)=if(face==TICKS || face==FINE || face==WorldArt.FACE)R.layout.hands_long else R.layout.hands_short
 
     private fun fade(ink:Int,f:Float)=Color.argb((Color.alpha(ink)*f).toInt(),Color.red(ink),Color.green(ink),Color.blue(ink))
 

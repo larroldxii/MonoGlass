@@ -57,6 +57,7 @@ internal object WidgetSpeech {
                 "Countdown"->(if(CountdownArt.supports(l.option))p.layers.firstOrNull{it.kind=="Text"}?.value.orEmpty().ifBlank{"Countdown"}+": " else "Countdown ")+AdvancedElements.countdown(l.value)
                 "Agenda"->if(l.value in DashArt.pairs)UtilityElements.next(c)?.let{"Next, "+it.title+", "+it.full}?:if(TapTargets.calendarAllowed(c))"Nothing coming up this week" else "Calendar access needed"
                     else UtilityElements.agenda(c,countdown=l.option=="Next countdown").joinToString("\n")
+                "Shape"->if(WorldArt.supports(l.option))WorldArt.cities(p).filter(WorldArt::shown).joinToString(", ",transform=WorldCities::name) else null
                 "Checklist"->ListArt.look(p,l)?.let{ListArt.speech(l.today().value)}
                 "Screen time"->"Screen time "+UtilityElements.usage(c)
                 "Network"->UtilityElements.network(c)

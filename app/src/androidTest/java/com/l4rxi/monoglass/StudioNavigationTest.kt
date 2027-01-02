@@ -98,6 +98,22 @@ class StudioNavigationTest {
         }}
     }
 
+    @Test fun cityDialsRunOnTheirOwnTime(){
+        assumeTrue(android.os.Build.VERSION.SDK_INT>=31)
+        val c=compose.activity
+        val p=SizeForms.choose(StudioLibrary.designs.single{it.title=="Across the world"}.build(),"Dials")
+        compose.runOnUiThread{
+            val view=GlassWidget.views(c,-1,p,370,434).apply(c,android.widget.FrameLayout(c))
+            fun clocks(v:android.view.View):List<android.widget.AnalogClock> = when(v){
+                is android.widget.AnalogClock->listOf(v)
+                is android.view.ViewGroup->(0 until v.childCount).flatMap{clocks(v.getChildAt(it))}
+                else->emptyList()
+            }
+            val zones=clocks(view).map{it.timeZone}
+            check(zones==listOf("America/Chicago","Europe/London","Asia/Tokyo")){zones}
+        }
+    }
+
     @Test fun liveHostCyclesAndPauses(){
         assumeTrue(InstrumentationRegistry.getArguments().getString("hostManager")=="true")
         val c=compose.activity

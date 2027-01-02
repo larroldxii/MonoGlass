@@ -119,12 +119,12 @@ object CanvasArt {
             else Typeface.create(base,if(weight>=600)Typeface.BOLD else Typeface.NORMAL)
     }
     /** The size [text] settles on for the widest time, so the launcher's clock matches the preview. */
-    private fun clockSize(ctx:Context,l:CanvasLayer,r:RectF,density:Float):Float {
+    private fun clockSize(ctx:Context,l:CanvasLayer,r:RectF,density:Float,half:WorldArt.Half?=null):Float {
         val paint=Paint().apply{typeface=face(ctx,l);textSize=l.size*density}
         if(l.option in listOf("Matrix","Segments"))paint.textSize=minOf(paint.textSize,((r.width()-5*density)/2.7f).coerceAtLeast(1f))
         val metrics=paint.fontMetrics
         paint.textSize=minOf(paint.textSize,r.height()*(paint.textSize/(metrics.descent-metrics.ascent).coerceAtLeast(1f)).coerceIn(.76f,.86f))
-        val need=paint.measureText(WidgetFonts.widest(l,HourStyle.is24(ctx)))
+        val need=if(half!=null)WorldArt.widest(half,HourStyle.is24(ctx),paint) else paint.measureText(WidgetFonts.widest(l,HourStyle.is24(ctx)))
         val available=(r.width()-4*density).coerceAtLeast(1f)
         return if(need>available)paint.textSize*available/need else paint.textSize
     }
@@ -254,7 +254,8 @@ object CanvasArt {
             if(l.kind=="Shape"&&l.glow>0)c.drawPath(Contour.path(l,r,scale),Paint(paint).apply{maskFilter=BlurMaskFilter((l.glow*scale).coerceAtLeast(.5f),BlurMaskFilter.Blur.OUTER)})
             c.clipRect(r)
             when(l.kind) {
-                "Shape"->if(l.option==PlayerParts.SCRIM)PlayerParts.scrim(c,r,p.radius*scale,l.opacity)
+                "Shape"->if(WorldArt.supports(l.option))WorldArt.draw(ctx,c,r,l.option,p,now.toInstant())
+                else if(l.option==PlayerParts.SCRIM)PlayerParts.scrim(c,r,p.radius*scale,l.opacity)
                 else if(l.option=="Zone label")EditionArt.zoneLabel(c,r,l,p,tint(l.copy(color=p.color)),now.toInstant(),WidgetFonts.detail(ctx,l))
                 else if(l.option=="Moonrise"){if(backdrop)SignatureArt.scene(c,r,p,scale,l.opacity)}
                 else if(l.option=="Steel bezel" || l.option=="Black bezel")BlackDetails.bezel(c,r,l) else {val path=Contour.path(l,r,scale)
@@ -391,7 +392,11 @@ object CanvasArt {
                     else {paint.alpha=l.opacity*60/100;c.drawRoundRect(bar,corner,corner,paint);paint.alpha=l.opacity*255/100;if(part>0)c.drawRoundRect(RectF(bar.left,bar.top,bar.left+bar.width()*part,bar.bottom),corner,corner,paint);if(l.progressStyle=="Dot"&&(musicFraction!=null||l.meter.isNotBlank()))c.drawCircle((bar.left+bar.width()*part).coerceIn(bar.left+half, max(bar.left+half,bar.right-half)),bar.centerY(),half*1.4f,paint)}
                 }
                 }
-                "Analog clock"->if(l.option in ClockFaces.faces){
+                "Analog clock"->if(l.option==WorldArt.FACE){
+                    val zone=WorldArt.zone(p,l);val day=WorldArt.daytime(now.toInstant(),zone)
+                    WorldArt.face(c,r,tint(l),day)
+                    if(!nativeClock)ClockFaces.hands(c,r,l.option,WorldArt.hands(tint(l),day),now.toInstant().atZone(zone).toLocalTime())
+                }else if(l.option in ClockFaces.faces){
                     ClockFaces.draw(c,r,l.option,tint(l),if(sample)GallerySamples.levels["Battery"] else AdvancedElements.fraction(ctx,"Battery",null),
                         WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700))
                     if(!nativeClock)ClockFaces.hands(c,r,l.option,tint(l),if(sample)java.time.LocalTime.of(10,8) else java.time.LocalTime.now())
@@ -436,7 +441,11 @@ object CanvasArt {
                         else SignatureArt.precision(c,bounds,tint(l),part,face(ctx,l),l.showValue)
                     }else AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:(if(sample)GallerySamples.levels[l.option] else null)?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
-                "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant(),HourStyle.is24(ctx)))
+                "World clock"->if(nativeClock){} else if(WorldArt.half(p,l)!=null){
+                    val half=WorldArt.half(p,l)!!
+                    WorldArt.time(c,r,now.toInstant(),UtilityElements.zone(l.option),half,HourStyle.is24(ctx),l.align,2*scale,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);typeface=face(ctx,l);textSize=clockSize(ctx,l,r,scale,half)})
+                }else text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant(),HourStyle.is24(ctx)))
                 "Agenda" -> if(AgendaArt.supports(l.value)){
                     val allowed=sample || TapTargets.calendarAllowed(ctx)
                     val events=if(sample)AgendaArt.sample() else UtilityElements.events(ctx)
@@ -714,7 +723,7 @@ object CanvasArt {
             val child=RemoteViews(ctx.packageName,when{
                 l.kind=="Clock" && l.option=="Matrix"->R.layout.clock_matrix
                 l.kind=="Clock" && l.option=="Segments"->R.layout.clock_segments
-                clock->WidgetFonts.clockLayout(l);analog && l.option=="Index"->R.layout.index_analog;analog && l.option in ClockFaces.faces->ClockFaces.layout(l.option);analog->R.layout.custom_analog;else->R.layout.custom_hit})
+                clock->WidgetFonts.clockLayout(l);analog && l.option=="Index"->R.layout.index_analog;analog && (l.option in ClockFaces.faces || l.option==WorldArt.FACE)->ClockFaces.layout(l.option);analog->R.layout.custom_analog;else->R.layout.custom_hit})
             val bounds=when{clock->R.id.clock_bounds;analog->R.id.analog_bounds;else->R.id.layer_bounds};val target=when{clock->R.id.layer_clock;analog->R.id.layer_analog;else->R.id.layer_hit}
             // Drawn text keeps 2 dp clear of its box, so clocks need the same to line up with it.
             val gap=if(clock)2*density else 0f
@@ -763,17 +772,19 @@ object CanvasArt {
                     child.setCharSequence(target,"setFormat24Hour",TwoTone.format(true,ink,l))
                 }
                 // Same units as the drawn text, so a larger system font does not make clocks outgrow the design.
-                val pixels=if(l.kind=="Date")minOf(l.size*density,r.height()*.76f,r.width()/(chars*.62f)) else clockSize(ctx,l,r,density)
+                val pixels=if(l.kind=="Date")minOf(l.size*density,r.height()*.76f,r.width()/(chars*.62f)) else clockSize(ctx,l,r,density,WorldArt.half(p,l))
                 child.setTextViewTextSize(target,TypedValue.COMPLEX_UNIT_PX,pixels.coerceAtLeast(1f))
                 child.setInt(target,"setGravity",Gravity.CENTER_VERTICAL or when(l.align){"Left"->Gravity.LEFT;"Right"->Gravity.RIGHT;else->Gravity.CENTER_HORIZONTAL})
-                if(l.kind=="World clock"){child.setString(target,"setTimeZone",UtilityElements.zone(l.option).id);child.setCharSequence(target,"setFormat12Hour",HourStyle.worldPattern());child.setCharSequence(target,"setFormat24Hour","HH:mm")}
+                if(l.kind=="World clock"){child.setString(target,"setTimeZone",UtilityElements.zone(l.option).id);child.setCharSequence(target,"setFormat12Hour",WorldArt.pattern(WorldArt.half(p,l)));child.setCharSequence(target,"setFormat24Hour","HH:mm")}
                 if(l.kind=="Date"){
                     val pattern=WidgetDetails.datePattern(l.option)
                     child.setCharSequence(target,"setFormat12Hour",pattern)
                     child.setCharSequence(target,"setFormat24Hour",pattern)
                 }
             }
-            if(analog&&android.os.Build.VERSION.SDK_INT>=31){val color=android.content.res.ColorStateList.valueOf(tint(l.copy(opacity=l.opacity*p.layout.alpha/100)));child.setColorStateList(target,"setDialTintList",color);child.setColorStateList(target,"setHourHandTintList",color);child.setColorStateList(target,"setMinuteHandTintList",color)}
+            if(analog&&android.os.Build.VERSION.SDK_INT>=31){
+                if(l.option==WorldArt.FACE)child.setString(target,"setTimeZone",WorldArt.zone(p,l).id)
+                val color=android.content.res.ColorStateList.valueOf(tint(l.copy(opacity=l.opacity*p.layout.alpha/100)).let{if(l.option==WorldArt.FACE)WorldArt.hands(it,WorldArt.daytime(java.time.Instant.now(),WorldArt.zone(p,l))) else it});child.setColorStateList(target,"setDialTintList",color);child.setColorStateList(target,"setHourHandTintList",color);child.setColorStateList(target,"setMinuteHandTintList",color)}
             val automatic=if(previewOnly)null else TapTargets.automatic(p,l)
             val pending=if(previewOnly)null else if(l.kind=="Switch")WidgetActions.pending(ctx,id,"switch:"+l.id) else when(l.action){
                 in PlayerTools.timers->PlayerTools.timerAction(ctx,id,l)
@@ -800,6 +811,7 @@ object CanvasArt {
                 if(!clock&&!analog)child.setContentDescription(target,when(l.kind){
                     "System info"->if(l.action==HomePanels.stats)l.option+" · Show next statistic" else l.label
                     "Switch"->l.label+", "+l.value
+                    "Analog clock"->(if(l.option==WorldArt.FACE)WorldArt.city(p,l)?.let(WorldCities::name) else null)?:l.label
                     "Button"->l.value.ifBlank{l.action}
                     "App shortcut"->"Open "+AppPicks.name(ctx,l)
                     else->l.label+" · "+(automatic?.let{"Open $it"}?:l.action)
