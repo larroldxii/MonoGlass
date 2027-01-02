@@ -208,10 +208,38 @@ class StudioRegressionTest {
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="Usage today"}.build().json())
         assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Apps"),SizeForms.SCREEN))
         for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
-            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            val classic=StudioParts.forSize(p,w,h)
+            // One row and the tallest size were redrawn so that the parts fit and stay together.
+            if(w==180 && h==108 || h==434){
+                val reading=classic.layers.filter{it.kind!="Icon"}.sortedBy{it.y}
+                assertEquals(listOf("Screen time","Text","Text"),reading.map{it.kind})
+                assertTrue(reading.zipWithNext().all{(a,b)->(b.y+b.height/2-a.y-a.height/2)*h<h*.32f})
+                assertTrue(classic.layers.all{it.x>=0 && it.y>=0 && it.x+it.width<=1 && it.y+it.height<=1})
+            }else assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,classic.layers)
             for(look in SizeForms.usages-SizeForms.SCREEN){
                 val shown=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers.single{!it.hidden}
                 assertTrue(UsageArt.supports(shown.option));assertTrue(shown.option.startsWith(look))
+            }
+        }
+    }
+
+    @Test fun controlsKeepTheirLookAndOfferMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Quick controls"}.build().json())
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Round"),SizeForms.CONTROLS))
+        // Classic asks about its three buttons only.
+        assertEquals(3,p.layers.count{!SizeForms.waiting(it)});assertEquals(6,SizeForms.choose(p,"Main").layers.count{!SizeForms.waiting(it)})
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            if(h==434)assertTrue(StudioParts.forSize(p,w,h).layers.filterNot{it.hidden}.all{it.value==ControlArt.BADGE})
+            else assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            assertEquals(3,StudioParts.forSize(p,w,h).layers.count{!it.hidden})
+            for(look in SizeForms.controls-SizeForms.CONTROLS){
+                val shown=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers.filterNot{it.hidden}
+                val name="$look $w x$h"
+                assertTrue(name,shown.size>=3 && shown.all{it.value in ControlArt.styles})
+                assertEquals(name,UtilityElements.shortcuts.size,(UtilityElements.shortcuts+shown.map{it.option}).distinct().size)
+                // Every button is its own tap target, large enough for a finger.
+                assertTrue(name,shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f && it.width*w>=46 && it.height*h>=39})
+                for(a in shown)for(b in shown)if(a!==b)assertTrue(name,a.x+a.width<=b.x+.001f || b.x+b.width<=a.x+.001f || a.y+a.height<=b.y+.001f || b.y+b.height<=a.y+.001f)
             }
         }
     }

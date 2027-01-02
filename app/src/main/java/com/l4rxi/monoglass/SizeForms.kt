@@ -46,9 +46,16 @@ internal object SizeForms {
     /** The original screen time card. */
     const val SCREEN="Classic usage"
     val usages=listOf(SCREEN,"Total","Apps",UsageArt.WEEK)
-    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,SCREEN)
-    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM,SCREEN->"Classic";UsageArt.WEEK->"Week";else->name}
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics+usages
+    /** The original settings buttons. */
+    const val CONTROLS="Classic controls"
+    private const val BUTTONS="Control tiles"
+    private const val MAIN="Main"
+    val controls=listOf(CONTROLS,BUTTONS,"Round",MAIN)
+    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,SCREEN,CONTROLS)
+    /** Sizes where an original look has a composed layout after all, because its parts did not fit or drifted apart. */
+    private fun redrawn(name:String,size:Size)=name==SCREEN && (size==Size.Short || size==Size.Large) || name==CONTROLS && size==Size.Large
+    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM,SCREEN,CONTROLS->"Classic";BUTTONS->"Tiles";UsageArt.WEEK->"Week";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics+usages+controls
     private val cityHands get()=android.os.Build.VERSION.SDK_INT !in 1..30
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
@@ -67,6 +74,7 @@ internal object SizeForms {
         in lists->"List design" to lists
         in mosaics->"Mosaic design" to mosaics
         in usages->"Screen time design" to usages
+        in controls->"Button design" to controls
         in worlds->"Clock design" to if(cityHands)worlds else worlds-CITY_DIALS
         else->null
     }
@@ -429,6 +437,27 @@ internal object SizeForms {
         Size.Wide to plate("Day lines",Size.Wide)+every{city(it+1,240,36+it*64,110,24,"Right")},
         Size.Large to plate("Day lines",Size.Large)+every{city(it+1,198,66+it*130,150,46,"Right")})
 
+    // Settings buttons, in the order they were chosen.
+    private fun button(n:Int,x:Int,y:Int,width:Int,height:Int,size:Int,style:String)=nth("Settings shortcut",n+1) to part(x,y,width,height,size,style)
+    private fun tiles(size:Size,columns:Int,rows:Int,type:Int,style:String=ControlArt.TILE):Map<String,Spot>{
+        val w=(size.width-10-5*(columns-1))/columns;val h=(size.height-10-5*(rows-1))/rows
+        return (0 until columns*rows).associate{button(it,5+it%columns*(w+5),5+it/columns*(h+5),w,h,type,style)}
+    }
+    private val buttons=mapOf(Size.Short to tiles(Size.Short,3,1,13,ControlArt.TILE_ICON),Size.Square to tiles(Size.Square,2,2,13),
+        Size.Row to tiles(Size.Row,4,1,14),Size.Wide to tiles(Size.Wide,3,2,15),Size.Large to tiles(Size.Large,2,3,19))
+    /** Circles of [d] with their first center at [x] and [y]. */
+    private fun circles(count:Int,columns:Int,x:Int,y:Int,across:Int,down:Int,d:Int,type:Int)=(0 until count).associate{
+        button(it,x+it%columns*across-across/2,y+it/columns*down-d/2,across,d+type*2,type,ControlArt.ROUND)}
+    private val rounds=mapOf(Size.Short to (0..2).associate{button(it,13+it*54,31,46,46,13,ControlArt.ROUND_ICON)},
+        Size.Square to circles(4,2,49,39,82,84,52,12),Size.Row to circles(4,4,53,43,88,0,54,13),
+        Size.Wide to circles(6,3,70,52,115,98,60,14),Size.Large to circles(6,2,104,72,162,136,86,17))
+    private val mains=mapOf(
+        Size.Short to mapOf(button(0,5,5,85,98,14,ControlArt.TILE),button(1,95,5,80,47,13,ControlArt.TILE_ICON),button(2,95,57,80,46,13,ControlArt.TILE_ICON)),
+        Size.Square to mapOf(button(0,5,5,170,85,17,ControlArt.TILE))+(0..2).associate{button(it+1,5+it*58,95,54,80,13,ControlArt.TILE_ICON)},
+        Size.Row to mapOf(button(0,5,5,120,98,17,ControlArt.TILE))+(0..3).associate{button(it+1,146+it%2*114,13+it/2*42,108,40,15,ControlArt.LINE)},
+        Size.Wide to mapOf(button(0,5,5,174,207,22,ControlArt.TILE))+(0..3).associate{button(it+1,202,9+it*50,152,49,18,ControlArt.LINE)},
+        Size.Large to mapOf(button(0,5,5,360,172,26,ControlArt.TILE))+(0..4).associate{button(it+1,30,181+it*49,310,49,20,if(it<4)ControlArt.LINE_RULE else ControlArt.LINE)})
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
@@ -441,6 +470,11 @@ internal object SizeForms {
         CLASSIC->deck;"Deck"->deck;"Sleeve"->slip;"Close-up"->close
         CITIES,"Home first"->homeFirst;CITY_DIALS->if(cityHands)cityDials else homeFirst;"Day lines"->dayLines
         in mosaics->Size.entries.associateWith{mapOf("Photo collage" to picture(0,0,it.width,it.height,MosaicArt.option(if(name==ALBUM)MosaicArt.GRID else name,it)))}
+        SCREEN->mapOf(
+            Size.Short to mapOf("Screen time" to type(18,35,146,40),"Text" to type(18,67,146,15),"Text 2" to type(18,87,146,13)),
+            Size.Large to mapOf("Icon" to picture(18,101,44,44),"Screen time" to type(26,214,322,98),"Text" to type(28,290,314,28),"Text 2" to type(28,325,314,20)))
+        CONTROLS->mapOf(Size.Large to (0..2).associate{button(it,28,79+it*96,314,84,27,ControlArt.BADGE)})
+        BUTTONS->buttons;"Round"->rounds;MAIN->mains
         in usages->Size.entries.associateWith{mapOf("Screen time" to picture(0,0,it.width,it.height,UsageArt.option(if(name==SCREEN)"Total" else name,it)))}
         in lists->Size.entries.associateWith{mapOf("Checklist" to picture(0,0,it.width,it.height))}
         EVENTS->planned("List");in agendas->planned(name)
@@ -448,7 +482,7 @@ internal object SizeForms {
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in usages->listOf(FirstPage.usage());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in usages->listOf(FirstPage.usage());in controls->listOf(FirstPage.controls());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -468,7 +502,8 @@ internal object SizeForms {
         val live=if(name !in vinyls || home.sizes==name)home.live else if(name==CLASSIC)false else home.live || home.sizes==CLASSIC
         // Weather and the next event only join in with the design that shows them, so nothing asks for access before that.
         val joins=name==MORNING
-        val layers=if(name !in dashes || joins==(home.sizes==MORNING))p.layers
+        val layers=if(name in controls)p.layers.map{if(it.displayOn==EXTRA && it.kind=="Settings shortcut")it.copy(hidden=name==CONTROLS) else it}
+            else if(name !in dashes || joins==(home.sizes==MORNING))p.layers
             else p.layers.map{if(it.displayOn==EXTRA && it.value in DashArt.pairs && it.kind in listOf("Weather","Agenda"))it.copy(hidden=!joins) else it}
         return p.copy(kit=p.kit.copy(home=home.copy(sizes=name,live=live)),layers=layers)
     }
@@ -491,7 +526,7 @@ internal object SizeForms {
 
     /** Null when the design has no composed layouts, or its saved positions should win. */
     fun arrange(p:Preset,width:Int,height:Int,expanded:Boolean=false):Preset? {
-        if(width<=0 || height<=0 || p.kit.home.sizes in kept)return null
+        if(width<=0 || height<=0 || p.kit.home.sizes in kept && !redrawn(p.kit.home.sizes,size(width,height)))return null
         val base=base(p)?:return null
         val sheet=sheet(p.kit.home.sizes)?:return null
         val current=keyed(p.layers)

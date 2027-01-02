@@ -82,29 +82,7 @@ object CanvasArt {
     fun rect(l:CanvasLayer,w:Float,h:Float)=RectF(l.x*w,l.y*h,(l.x+l.width)*w,(l.y+l.height)*h)
     private fun tint(l:CanvasLayer):Int {val c=Color.parseColor(l.color);return Color.argb(l.opacity*255/100,Color.red(c),Color.green(c),Color.blue(c))}
     private fun shortcutIcon(c:Canvas,r:RectF,name:String,paint:Paint,scale:Float){
-        val size=minOf(32*scale,r.width()*.78f,r.height()*.86f)/24f
-        c.save()
-        c.translate(r.centerX(),r.centerY())
-        c.scale(size,size)
-        paint.style=Paint.Style.STROKE
-        paint.strokeWidth=StudioIcons.STROKE
-        paint.strokeCap=Paint.Cap.ROUND
-        paint.strokeJoin=Paint.Join.ROUND
-        when(name){
-            "Wi-Fi"->{
-                for(rad in listOf(5f,9f,13f))c.drawArc(-rad,7-rad,rad,7+rad,222f,96f,false,paint)
-                paint.style=Paint.Style.FILL
-                c.drawCircle(0f,7f,1.4f,paint)
-            }
-            "Bluetooth"->c.drawPath(Path().apply{
-                moveTo(-6f,-5f);lineTo(5f,5f);lineTo(0f,10f);lineTo(0f,-10f);lineTo(5f,-5f);lineTo(-6f,5f)
-            },paint)
-            else->{
-                c.drawCircle(0f,0f,4.5f,paint)
-                repeat(8){c.drawLine(0f,-8f,0f,-10f,paint);c.rotate(45f)}
-            }
-        }
-        c.restore()
+        ControlArt.icon(c,r.centerX(),r.centerY(),minOf(32*scale,r.width()*.78f,r.height()*.86f),name,paint.color)
     }
     internal fun face(ctx:Context,l:CanvasLayer):Typeface {
         if(l.kind=="Clock")when(l.option){
@@ -499,12 +477,13 @@ object CanvasArt {
                     else text(ctx,c,r,l,scale,UtilityElements.usage(ctx))
                 }
                 "Network"->text(ctx,c,r,l,scale,UtilityElements.network(ctx))
-                "Settings shortcut"->{
+                "Settings shortcut"->if(l.value in ControlArt.styles)ControlArt.draw(c,r,l.value,l.option,tint(l),l.size*scale,scale,8*scale,WidgetFonts.detail(ctx,l,if(l.weight>=600)l.weight else 500))
+                else{
                     if(l.value=="Row" && r.width()>=126*scale){
                         val (tile,rest)=FlatArt.row(r,scale)
                         FlatArt.tile(c,tile,tint(l)){box,ink->shortcutIcon(c,RectF(box).apply{inset(-box.width()*.14f,-box.height()*.14f)},l.option,Paint(paint).apply{color=ink},scale)}
                         text(ctx,c,rest,l.copy(align="Left"),scale,l.option)
-                    }else if(l.value in listOf("Pictogram","Row") && l.option in listOf("Wi-Fi","Bluetooth","Display")){
+                    }else if(l.value in listOf("Pictogram","Row") && l.option in UtilityElements.shortcuts){
                         val iconOnly=r.height()<44*scale || r.width()<54*scale
                         val cut=if(iconOnly)r.bottom else r.top+.61f*r.height()
                         shortcutIcon(c,RectF(r.left,r.top,r.right,cut),l.option,paint,scale)

@@ -222,7 +222,9 @@ internal object FirstPage {
                 it.copy(label=name)
             }
         }
-    }
+        // Hidden until a design with room for them is chosen, so Classic asks about its three only.
+        listOf("Sound","Battery","Alarm").forEach{name->extra("Settings shortcut"){it.copy(option=name,value="Row",label=name,hidden=true)}}
+    }.sized(SizeForms.CONTROLS)
 
     fun appList()=sheet("App list"){
         repeat(4){i->
