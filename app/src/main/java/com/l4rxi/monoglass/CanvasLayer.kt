@@ -475,7 +475,11 @@ object CanvasArt {
                 }
                 "Checklist"->if(ListArt.look(p,l)!=null)ListArt.draw(c,r,ListArt.look(p,l)!!,l.today().value,tint(l),(l.size/17f).coerceIn(.6f,1.4f),scale,
                     WidgetFonts.detail(ctx,l,if(l.weight>=500)500 else 400),WidgetFonts.detail(ctx,l,600),WidgetFonts.detail(ctx,l,700)) else UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.today().value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
-                "Photo collage"->if(l.option=="Filmstrip"){
+                "Photo collage"->if(MosaicArt.supports(l.option)){
+                    val photos=if(sample)GallerySamples.album else l.photos.take(6).mapNotNull{localImage(ctx,it)}
+                    if(photos.isEmpty())text(ctx,c,r,l.copy(align="Center"),scale,"Choose photos")
+                    else MosaicArt.draw(c,r,l.option,photos.size,l.radius,l.opacity){i,box,corner->image(c,box,l.copy(mask="Rounded",radius=corner.roundToInt()),1f,photos[i])}
+                }else if(l.option=="Filmstrip"){
                     val photos=if(sample)List(3){GallerySamples.art(it)} else l.photos.take(6).mapNotNull{localImage(ctx,it)}
                     if(photos.isEmpty())text(ctx,c,r,l,scale,"Choose photos") else EditionArt.film(c,r,l,photos)
                 }else if(sample){

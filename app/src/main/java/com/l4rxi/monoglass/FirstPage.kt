@@ -206,7 +206,7 @@ internal object FirstPage {
 
     fun film()=sheet("Photo mosaic"){
         put("Photo collage",b(2,2,96,96),b(2,4,96,92)){it.copy(radius=8)}
-    }
+    }.sized(SizeForms.ALBUM)
 
     fun usage()=sheet("Usage today"){
         icon("Phone")

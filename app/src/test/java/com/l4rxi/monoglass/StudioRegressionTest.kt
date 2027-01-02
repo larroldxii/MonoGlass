@@ -179,6 +179,32 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun photoMosaicKeepsItsLookAndOffersMore(){
+        val made=Preset.parse(StudioLibrary.designs.first{it.title=="Photo mosaic"}.build().json())
+        // A filmstrip chosen earlier is still there after trying the others.
+        val p=made.copy(layers=made.layers.map{it.copy(option="Filmstrip")})
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Prints"),SizeForms.ALBUM))
+        for((w,h) in listOf(180 to 108,180 to 180,180 to 217,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.mosaics-SizeForms.ALBUM){
+                val option=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers.single().option
+                assertTrue(MosaicArt.supports(option));assertTrue(option.startsWith(look))
+                for(count in 1..6){
+                    val spots=MosaicArt.spots(option,w.toFloat(),h.toFloat(),count)
+                    val name="$option $w x$h with $count"
+                    assertEquals(name,(0 until spots.size).toList(),spots.map{it.index}.sorted())
+                    assertTrue(name,spots.size>=minOf(count,3))
+                    for(s in spots){
+                        val turn=Math.toRadians(kotlin.math.abs(s.turn).toDouble());val cos=kotlin.math.cos(turn);val sin=kotlin.math.sin(turn)
+                        val x=(s.box.width()*cos+s.box.height()*sin)/2;val y=(s.box.width()*sin+s.box.height()*cos)/2
+                        assertTrue(name,s.box.centerX()-x>=2 && s.box.centerX()+x<=w-2 && s.box.centerY()-y>=2 && s.box.centerY()+y<=h-2)
+                    }
+                    if(look=="Lead")for(a in spots)for(b in spots)if(a!==b)assertTrue(name,a.box.right<=b.box.left || b.box.right<=a.box.left || a.box.bottom<=b.box.top || b.box.bottom<=a.box.top)
+                }
+            }
+        }
+    }
+
     @Test fun cityDetailsSayTheDay(){
         val at=java.time.Instant.parse("2027-01-02T03:29:00Z");val home=java.time.ZoneId.of("America/Chicago")
         fun say(zone:String)=WorldArt.detail(at,java.time.ZoneId.of(zone),home)

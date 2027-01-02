@@ -8,6 +8,9 @@ internal object GallerySamples {
     private val scenes=List(4){index->lazy{landscape(index)}}
     fun art(seed:Int)=scenes[Math.floorMod(seed,scenes.size)].value
 
+    /** Six different pictures for a full mosaic. */
+    val album by lazy{List(6){if(it<scenes.size)scenes[it].value else landscape(it)}}
+
     private val sleeves=List(3){i->lazy{
         val bitmap=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888)
         val c=Canvas(bitmap)

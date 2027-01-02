@@ -40,9 +40,12 @@ internal object SizeForms {
     /** Marks a city that a layout names or draws without writing its time. */
     const val UNPLACED="Unplaced"
     val worlds=listOf(CITIES,"Home first",CITY_DIALS,"Day lines")
-    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES)
-    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES->"Classic";else->name}
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds
+    /** The original mosaic, a grid or a filmstrip. */
+    const val ALBUM="Classic mosaic"
+    val mosaics=listOf(ALBUM,"Lead","Prints")
+    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,ALBUM)
+    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM->"Classic";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics
     private val cityHands get()=android.os.Build.VERSION.SDK_INT !in 1..30
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
@@ -59,6 +62,7 @@ internal object SizeForms {
         in dashes->"Dashboard design" to dashes
         in agendas->"Agenda design" to agendas
         in lists->"List design" to lists
+        in mosaics->"Mosaic design" to mosaics
         in worlds->"Clock design" to if(cityHands)worlds else worlds-CITY_DIALS
         else->null
     }
@@ -432,13 +436,14 @@ internal object SizeForms {
         in countdowns->until(title(name));in photos->pictured(name)
         CLASSIC->deck;"Deck"->deck;"Sleeve"->slip;"Close-up"->close
         CITIES,"Home first"->homeFirst;CITY_DIALS->if(cityHands)cityDials else homeFirst;"Day lines"->dayLines
+        ALBUM,"Lead","Prints"->Size.entries.associateWith{mapOf("Photo collage" to picture(0,0,it.width,it.height,MosaicArt.option(if(name==ALBUM)"Lead" else name,it)))}
         in lists->Size.entries.associateWith{mapOf("Checklist" to picture(0,0,it.width,it.height))}
         EVENTS->planned("List");in agendas->planned(name)
         DASH->tiles;"Tiles"->tiles;"Headline"->headline;MORNING->morning;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -497,7 +502,7 @@ internal object SizeForms {
             val tall=if(s.height>0)s.height.toFloat() else s.type*1.36f
             l.copy(x=s.x.toFloat()/size.width,y=(s.middle-tall/2)/size.height,width=s.width.toFloat()/size.width,height=tall/size.height,
                 size=scaled,align=if(s.type==0 || l.align!=base.getValue(key).align)l.align else s.align,
-                option=if(s.option.isEmpty() || l.kind!="Photo" && l.option!=base.getValue(key).option)l.option else s.option,value=if(s.value.isEmpty() || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both").let{
+                option=if(s.option.isEmpty() || l.kind !in listOf("Photo","Photo collage") && l.option!=base.getValue(key).option)l.option else s.option,value=if(s.value.isEmpty() || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both").let{
                     // Names step back to gray where the number beside them leads, unless they were restyled.
                     if(s.quiet && l.opacity==base.getValue(key).opacity && l.weight==base.getValue(key).weight)it.copy(opacity=66,weight=400) else it
                 }.let{
