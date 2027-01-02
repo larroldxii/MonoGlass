@@ -281,6 +281,32 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun appGridKeepsItsLookAndOffersMore(){
+        val made=Preset.parse(StudioLibrary.designs.first{it.title=="App grid"}.build().json())
+        assertEquals(made,SizeForms.choose(SizeForms.choose(made,"Labels"),SizeForms.GRID_CLASSIC))
+        assertEquals(10,AppPicks.places(made).size)
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(made,w,h).layers.filterNot{it.hidden}
+            if(w==180 && h==108 || h==434)assertTrue(shown.size>=9 && shown.all(AppPicks::sized))
+            else assertEquals(StudioParts.forSize(made.copy(kit=made.kit.copy(home=made.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(made,w,h).layers)
+        }
+        val apps=('a'..'l').map{it.toString()}
+        for(look in SizeForms.appGrids-SizeForms.GRID_CLASSIC)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            var most=0
+            for(count in 0..12){
+                var q=SizeForms.choose(made,look)
+                apps.take(count).forEach{q=AppPicks.toggle(q,it)}
+                val shown=StudioParts.forSize(q,w,h).layers
+                val name="$look $w x$h with $count"
+                val all=if(count==0)List(12){""} else apps.take(count)
+                assertEquals(name,all.take(shown.size),shown.map{it.app})
+                if(count==0)most=shown.size else assertEquals(name,minOf(count,most),shown.size)
+                assertTrue(name,shown.all{AppPicks.sized(it) && it.x>=0 && it.y>=0 && it.x+it.width<=1.003f && it.y+it.height<=1.003f && it.width*w>=36 && it.height*h>=42})
+                for(a in shown)for(b in shown)if(a!==b)assertTrue(name,a.x+a.width<=b.x+.006f || b.x+b.width<=a.x+.006f || a.y+a.height<=b.y+.006f || b.y+b.height<=a.y+.006f)
+            }
+        }
+    }
+
     @Test fun roomKeepsItsLookAndOffersMore(){
         val made=Preset.parse(StudioLibrary.designs.first{it.title=="Room dashboard"}.build().json())
         // Chosen entities and names carry into every design.

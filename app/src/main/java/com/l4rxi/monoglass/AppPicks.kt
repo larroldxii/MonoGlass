@@ -37,7 +37,11 @@ internal object AppPicks {
     const val ICON="App icon"
     /** The classic row, which grows with its box. */
     const val BADGE="App badge"
-    private val styles=setOf(NAME,CARD,MAIN,LINE,ICON,BADGE)
+    /** An icon straight on a card that fills its cell. */
+    const val PAD="App pad"
+    /** An icon tile with the name under it. */
+    const val LABEL="App label"
+    private val styles=setOf(PAD,LABEL,NAME,CARD,MAIN,LINE,ICON,BADGE)
     /** Designs with this many shortcuts are filled from one list instead of one button per app. */
     const val group=4
 
@@ -76,19 +80,27 @@ internal object AppPicks {
         val name=name(ctx,l)
         val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
         fun fade(f:Float)=Color.argb((Color.alpha(ink)*f).toInt(),Color.red(ink),Color.green(ink),Color.blue(ink))
-        fun words(x:Float,middle:Float,room:Float,face:Typeface,align:Paint.Align){
-            p.typeface=face;p.textAlign=align;p.letterSpacing=-.01f;p.textSize=size;p.color=if(filled(l))ink else fade(.6f)
+        fun words(x:Float,middle:Float,room:Float,face:Typeface,align:Paint.Align,strength:Float=1f){
+            p.typeface=face;p.textAlign=align;p.letterSpacing=-.01f;p.textSize=size;p.color=fade(if(filled(l))strength else .6f)
             val need=p.measureText(name)
             if(need>room)p.textSize=size*(room/need).coerceAtLeast(.7f)
             var end=name.length
             while(end>1 && p.measureText(name.take(end)+if(end<name.length)"…" else "")>room+1)end--
             c.drawText(name.take(end).trimEnd()+if(end<name.length)"…" else "",x,middle+p.textSize*.35f,p)
         }
-        fun mark(x:Float,y:Float,side:Float)=icon(ctx,c,RectF(x-side/2,y-side/2,x+side/2,y+side/2),l,ink)
-        if(l.option==CARD || l.option==MAIN){p.color=fade(.07f);c.drawRoundRect(r,8*scale,8*scale,p)}
+        fun mark(x:Float,y:Float,side:Float,plate:Boolean=true)=icon(ctx,c,RectF(x-side/2,y-side/2,x+side/2,y+side/2),l,ink,plate)
+        if(l.option==CARD || l.option==MAIN || l.option==PAD){p.color=fade(.07f);c.drawRoundRect(r,8*scale,8*scale,p)}
         when(l.option){
             NAME->words(r.centerX(),r.centerY(),r.width()-6*scale,bold,Paint.Align.CENTER)
-            ICON->mark(r.centerX(),r.centerY(),minOf(min(r)*.84f,62*scale))
+            PAD->mark(r.centerX(),r.centerY(),minOf(min(r)*.62f,130*scale),false)
+            LABEL->{
+                val gap=size*.45f
+                val side=minOf(r.width()*.76f,r.height()-gap-size*1.5f,86*scale)
+                val top=r.centerY()-(side+gap+size*.8f)/2
+                mark(r.centerX(),top+side/2,side)
+                words(r.centerX(),top+side+gap+size*.45f,r.width()-4*scale,medium,Paint.Align.CENTER,.76f)
+            }
+            ICON->mark(r.centerX(),r.centerY(),minOf(min(r)*.84f,86*scale))
             MAIN->{
                 val side=minOf(r.height()*.52f,r.width()*.6f,128*scale);val gap=size*.55f
                 val top=r.centerY()-(side+gap+size*.8f)/2
@@ -112,7 +124,7 @@ internal object AppPicks {
         icon(ctx,c,box,l,ink)
         split?.second?.let{text(it,name(ctx,l))}
     }
-    private fun icon(ctx:Context,c:Canvas,box:RectF,l:CanvasLayer,ink:Int){
+    private fun icon(ctx:Context,c:Canvas,box:RectF,l:CanvasLayer,ink:Int,plate:Boolean=true){
         val whole=if(l.app.isBlank() || l.iconFile.isNotBlank())null else when{
             l.value==phone->IconPacks.system(ctx,l.app)
             l.value.startsWith(packed)->IconPacks.icon(ctx,pack(l.value),l.app)?:IconPacks.system(ctx,l.app)
@@ -124,12 +136,13 @@ internal object AppPicks {
         }
         val icon=if(l.app.isBlank() || l.iconFile.isNotBlank())null else runCatching{ctx.packageManager.getApplicationIcon(l.app)}.getOrNull()
         val custom=if(l.iconFile.isNotBlank())CanvasArt.localImage(ctx,l.iconFile) else null
-        FlatArt.tile(c,box,ink){inner,tint->when{
+        val art:(RectF,Int)->Unit={inner,tint->when{
             custom!=null->c.drawBitmap(custom,null,inner,gray(Color.alpha(ink)))
             icon!=null->app(c,box,inner,icon,tint)
             l.glyph.isNotBlank()->FlatArt.glyph(c,inner,l.glyph,tint)
             else->FlatArt.glyph(c,inner,"Plus",Color.argb(Color.alpha(tint)*45/100,Color.red(tint),Color.green(tint),Color.blue(tint)))
         }}
+        if(plate)FlatArt.tile(c,box,ink,draw=art) else art(RectF(box).apply{inset(box.width()*.1f,box.height()*.1f)},ink)
     }
     /** The finished icon, with its own shape and colors. */
     internal fun original(c:Canvas,box:RectF,icon:Drawable,alpha:Int){

@@ -241,7 +241,9 @@ internal object FirstPage {
                 it.copy(label="App ${i+1}",displayOn=if(i<9)"Both" else "Unfolded")
             }
         }
-    }
+        // Two more places for the designs that have room.
+        for(n in 11..12)extra("App shortcut"){it.copy(option=AppPicks.tile,label="App $n",hidden=true)}
+    }.sized(SizeForms.GRID_CLASSIC)
 
     fun room()=sheet("Room dashboard"){
         listOf("Lights" to "Brightness","Scene" to "Activate scene","Temperature" to "Temperature","Humidity" to "Humidity")

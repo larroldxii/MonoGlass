@@ -63,11 +63,17 @@ internal object SizeForms {
     private const val APP_CARDS="Cards"
     private const val APP_MAIN="Main app"
     val appLists=listOf(APPS,APP_NAMES,APP_CARDS,APP_MAIN)
-    private val kept=setOf(APPS,ROOM,FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,SCREEN,CONTROLS)
+    /** The original app grid. */
+    const val GRID_CLASSIC="Classic grid"
+    private const val GRID_TILES="App tiles"
+    private const val GRID_LABELS="Labels"
+    private const val GRID_MAIN="Main grid"
+    val appGrids=listOf(GRID_CLASSIC,GRID_TILES,GRID_LABELS,GRID_MAIN)
+    private val kept=setOf(GRID_CLASSIC,APPS,ROOM,FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,SCREEN,CONTROLS)
     /** Sizes where an original look has a composed layout after all, because its parts did not fit or drifted apart. */
-    private fun redrawn(name:String,size:Size)=name==SCREEN && (size==Size.Short || size==Size.Large) || name==CONTROLS && size==Size.Large || name==ROOM && size!=Size.Square || name==APPS && size!=Size.Square
-    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM,SCREEN,CONTROLS,ROOM,APPS->"Classic";BUTTONS,ROOM_TILES->"Tiles";APP_MAIN->MAIN;UsageArt.WEEK->"Week";else->name}
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics+usages+controls+rooms+appLists
+    private fun redrawn(name:String,size:Size)=name==SCREEN && (size==Size.Short || size==Size.Large) || name==CONTROLS && size==Size.Large || name==ROOM && size!=Size.Square || name==APPS && size!=Size.Square || name==GRID_CLASSIC && (size==Size.Short || size==Size.Large)
+    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM,SCREEN,CONTROLS,ROOM,APPS,GRID_CLASSIC->"Classic";BUTTONS,ROOM_TILES,GRID_TILES->"Tiles";APP_MAIN,GRID_MAIN->MAIN;UsageArt.WEEK->"Week";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics+usages+controls+rooms+appLists+appGrids
     private val cityHands get()=android.os.Build.VERSION.SDK_INT !in 1..30
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
@@ -89,6 +95,7 @@ internal object SizeForms {
         in controls->"Button design" to controls
         in rooms->"Room design" to rooms
         in appLists->"List design" to appLists
+        in appGrids->"Grid design" to appGrids
         in worlds->"Clock design" to if(cityHands)worlds else worlds-CITY_DIALS
         else->null
     }
@@ -542,11 +549,47 @@ internal object SizeForms {
             Size.Large->{val tall=419f-others*50.5f;mapOf(main(360f,tall,24))+rest(1,26f,tall+7,318f,others*50.5f,20,AppPicks.LINE)}
         }
     }
+    private const val gridPlaces=12
+    /** Columns that keep cells close to square without leaving the last row short. */
+    private fun columns(count:Int,width:Float,height:Float)=(1..minOf(count,6)).minBy{n->
+        val rows=(count+n-1)/n
+        kotlin.math.abs(kotlin.math.ln((width/n)/(height/rows)))+.5f*(rows*n-count)/n
+    }
+    private fun gridSpots(look:String,size:Size,chosen:Int):Map<String,Spot>{
+        val w=size.width.toFloat();val h=size.height.toFloat()
+        fun most(vararg n:Int)=chosen.coerceIn(1,n[size.ordinal])
+        fun fill(from:Int,count:Int,x:Float,y:Float,width:Float,height:Float)=
+            cells(count,columns(count,width,height),x,y,width,height,5f).mapIndexed{i,b->app(from+i,b[0],b[1],b[2],b[3],14,AppPicks.PAD)}
+        if(look==GRID_LABELS){
+            val count=most(3,6,5,8,12)
+            val sides=if(size==Size.Large)14f else 6f
+            val down=when(size){Size.Short,Size.Row->12f;Size.Large->14f;else->9f}
+            val columns=if(size==Size.Row)count else columns(count,w-sides*2,h-down*2)
+            val type=when(size){Size.Short->12;Size.Square->if(count>4)11 else 13;Size.Row->13;Size.Wide->14;Size.Large->if(count>6)15 else 18}
+            return cells(count,columns,sides,down,w-sides*2,h-down*2,0f).mapIndexed{i,b->app(i,b[0],b[1],b[2],b[3],type,AppPicks.LABEL)}.toMap()
+        }
+        if(look==GRID_TILES)return fill(0,most(8,9,12,12,12),5f,5f,w-10,h-10).toMap()
+        val count=most(5,6,9,10,9);val others=count-1
+        fun main(width:Float,height:Float)=app(0,5f,5f,width,height,14,AppPicks.PAD)
+        if(others==0)return mapOf(main(w-10,h-10))
+        if(size==Size.Short || size==Size.Row || size==Size.Wide){
+            val side=when(size){Size.Short->82f;Size.Row->118f;else->178f}
+            return mapOf(main(side,h-10))+fill(1,others,side+10,5f,w-side-15,h-10)
+        }
+        if(others%3==2 && others>2){
+            // Two beside the large one and the rest in rows of three under it.
+            val rows=(others-2)/3+2;val cw=(w-20)/3;val ch=(h-10-5*(rows-1))/rows
+            return mapOf(main(cw*2+5,ch*2+5),app(1,cw*2+15,5f,cw,ch,14,AppPicks.PAD),app(2,cw*2+15,ch+10,cw,ch,14,AppPicks.PAD))+
+                cells(others-2,3,5f,ch*2+15,w-10,h-ch*2-20,5f).mapIndexed{i,b->app(i+3,b[0],b[1],b[2],b[3],14,AppPicks.PAD)}
+        }
+        val under=if(size==Size.Square)54f else if(others>3)206f else 136f
+        return mapOf(main(w-10,h-under-15))+fill(1,others,5f,h-under-5,w-10,under)
+    }
     /** Apps in the order they were chosen, by the place each one gets. */
     private fun placed(name:String,size:Size,current:Map<String,CanvasLayer>):Map<String,Spot>{
         val apps=current.filterValues{it.kind=="App shortcut"}
         val used=apps.filterValues(AppPicks::filled).ifEmpty{apps}.keys.toList()
-        val spots=appSpots(name,size,used.size)
+        val spots=if(name in appGrids)gridSpots(name,size,used.size) else appSpots(name,size,used.size)
         return used.mapIndexedNotNull{i,key->spots[nth("App shortcut",i+1)]?.let{key to it}}.toMap()
     }
 
@@ -577,6 +620,10 @@ internal object SizeForms {
             Size.Wide to (0..3).associate{app(it,22f+it%2*172,29f+it/2*84,158f,75f,19,AppPicks.BADGE)},
             Size.Large to (0..3).associate{app(it,28f,37f+it*92,314f,84f,26,AppPicks.BADGE)})
         in appLists->Size.entries.associateWith{appSpots(name,it,appPlaces)}
+        GRID_CLASSIC->mapOf(
+            Size.Short to (0..9).associate{app(it,5f+it%5*34,8f+it/5*46,34f,46f,14,AppPicks.ICON)},
+            Size.Large to (0..8).associate{app(it,20f+it%3*110,22f+it/3*130,110f,130f,14,AppPicks.ICON)})
+        in appGrids->Size.entries.associateWith{gridSpots(name,it,gridPlaces)}
         ROOM_TILES->roomTiles;CLIMATE->climate;LIGHTS->lights
         BUTTONS->buttons;"Round"->rounds;MAIN->mains
         in usages->Size.entries.associateWith{mapOf("Screen time" to picture(0,0,it.width,it.height,UsageArt.option(if(name==SCREEN)"Total" else name,it)))}
@@ -586,7 +633,7 @@ internal object SizeForms {
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in usages->listOf(FirstPage.usage());in controls->listOf(FirstPage.controls());in rooms->listOf(FirstPage.room());in appLists->listOf(FirstPage.appList());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in usages->listOf(FirstPage.usage());in controls->listOf(FirstPage.controls());in rooms->listOf(FirstPage.room());in appLists->listOf(FirstPage.appList());in appGrids->listOf(FirstPage.appGrid());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -607,7 +654,7 @@ internal object SizeForms {
         // Weather and the next event only join in with the design that shows them, so nothing asks for access before that.
         val joins=name==MORNING
         val layers=if(name in controls)p.layers.map{if(it.displayOn==EXTRA && it.kind=="Settings shortcut")it.copy(hidden=name==CONTROLS) else it}
-            else if(name in appLists)p.layers.map{if(it.displayOn==EXTRA && it.kind=="App shortcut")it.copy(hidden=name==APPS) else it}
+            else if(name in appLists || name in appGrids)p.layers.map{if(it.displayOn==EXTRA && it.kind=="App shortcut")it.copy(hidden=name in kept) else it}
             else if(name !in dashes || joins==(home.sizes==MORNING))p.layers
             else p.layers.map{if(it.displayOn==EXTRA && it.value in DashArt.pairs && it.kind in listOf("Weather","Agenda"))it.copy(hidden=!joins) else it}
         return p.copy(kit=p.kit.copy(home=home.copy(sizes=name,live=live)),layers=layers)
@@ -636,7 +683,7 @@ internal object SizeForms {
         val sheet=sheet(p.kit.home.sizes)?:return null
         val current=keyed(p.layers)
         val size=size(width,height)
-        val spots=if(p.kit.home.sizes in appLists && p.kit.home.sizes!=APPS)placed(p.kit.home.sizes,size,current) else sheet.getValue(size)
+        val spots=if((p.kit.home.sizes in appLists || p.kit.home.sizes in appGrids) && p.kit.home.sizes !in kept)placed(p.kit.home.sizes,size,current) else sheet.getValue(size)
         val fit=minOf(width.toFloat()/size.width,height.toFloat()/size.height)
         val layers=current.mapNotNull{(key,l)->
             if(l.option==WorldArt.FACE && WorldArt.city(p,l)?.hidden!=false)return@mapNotNull null
