@@ -45,7 +45,8 @@ internal object WidgetSpeech {
                     "Habits"->"Habits ${(p.habitProgress()*100).roundToInt()}%"
                     else->AdvancedElements.fraction(c,l.option,null)?.let{l.option+" ${(it*100).roundToInt()}%"}
                 }
-                "System info"->if(l.value in BatteryParts.extras || l.value in BatteryParts.gauges)BatteryParts.describe(c,l.value,l.option)
+                "System info"->if(l.value in DashArt.figures || l.value in DashArt.pairs)(if(l.option=="Battery")battery(c) else BatteryParts.title(l.option)+" "+DashArt.value(c,l.option,false))
+                    else if(l.value in BatteryParts.extras || l.value in BatteryParts.gauges)BatteryParts.describe(c,l.value,l.option)
                     else if(l.value==BatteryParts.PLAIN)BatteryParts.plain(c,l.option,false)?:AdvancedElements.system(c,l.option)
                     else l.option+" "+AdvancedElements.system(c,l.option)
                 "Weather"->when(l.option){
@@ -54,7 +55,8 @@ internal object WidgetSpeech {
                     else->l.option.ifBlank{"Temperature"}+" "+Weather.field(c,l)
                 }
                 "Countdown"->(if(CountdownArt.supports(l.option))p.layers.firstOrNull{it.kind=="Text"}?.value.orEmpty().ifBlank{"Countdown"}+": " else "Countdown ")+AdvancedElements.countdown(l.value)
-                "Agenda"->UtilityElements.agenda(c,countdown=l.option=="Next countdown").joinToString("\n")
+                "Agenda"->if(l.value in DashArt.pairs)UtilityElements.next(c)?.let{"Next, "+it.title+", "+it.full}?:if(TapTargets.calendarAllowed(c))"Nothing coming up this week" else "Calendar access needed"
+                    else UtilityElements.agenda(c,countdown=l.option=="Next countdown").joinToString("\n")
                 "Screen time"->"Screen time "+UtilityElements.usage(c)
                 "Network"->UtilityElements.network(c)
                 "HA control"->l.label+" "+HomeAssistant.status(c,l)

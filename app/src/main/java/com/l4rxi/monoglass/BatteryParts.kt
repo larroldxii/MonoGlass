@@ -55,6 +55,7 @@ internal object BatteryParts {
         Extra("Network",if(sample)"Wi-Fi" else UtilityElements.network(c).let{if(it.endsWith("No internet"))"No internet" else it.substringBefore(" · ")},null),
         Extra("Since restart",if(sample)"3d 4h" else uptime(android.os.SystemClock.elapsedRealtime()),null))
     private fun gauge(c:Context,source:String,sample:Boolean)=percent(title(source),storage(c,sample,source))
+    fun reading(c:Context,source:String,sample:Boolean)=gauge(c,source,sample).value
     private val sources=listOf("Battery","RAM used","Storage used")
     /** "5.5 of 12 GB". Small amounts keep one decimal. */
     fun amount(used:Long,total:Long,unit:Long):String{

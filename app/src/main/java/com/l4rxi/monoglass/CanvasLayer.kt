@@ -437,7 +437,13 @@ object CanvasArt {
                     }else AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:(if(sample)GallerySamples.levels[l.option] else null)?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant(),HourStyle.is24(ctx)))
-                "Agenda" -> if(l.value=="Timeline" && l.option!="Next countdown"){
+                "Agenda" -> if(l.value in DashArt.pairs){
+                    val allowed=sample || TapTargets.calendarAllowed(ctx)
+                    val event=if(sample)DashArt.event("Coffee with Sam",java.time.LocalDate.now().atTime(10,30),false,HourStyle.is24(ctx)) else UtilityElements.next(ctx)
+                    val lines=l.value==DashArt.LINES
+                    DashArt.pair(c,r,l.value,if(lines)event?.title?:if(allowed)"Nothing coming up" else "Your next event" else event?.short?:if(allowed)"Free" else "Set up",
+                        event?.full?:if(allowed)"This week" else "Tap to allow calendar",tint(l),l.size*scale,scale,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,600)){FlatArt.glyph(c,it,"Calendar",tint(l))}
+                }else if(l.value=="Timeline" && l.option!="Next countdown"){
                     val rows=if(sample)sampleAgenda(ctx,"  ") else UtilityElements.agenda(ctx)
                     WidgetDetails.timeline(c,r,tint(l),l.size*scale,if(l.option=="Compact")rows.take(2) else rows,WidgetFonts.detail(ctx,l))
                 }else if(sample){
@@ -477,7 +483,12 @@ object CanvasArt {
                         if(!iconOnly)text(ctx,c,RectF(r.left,cut,r.right,r.bottom),l.copy(size=min(l.size,12)),scale,l.option)
                     }else text(ctx,c,r,l,scale,l.option)
                 }
-                "System info"->if(l.value in BatteryParts.extras || l.value in BatteryParts.gauges)BatteryParts.draw(ctx,c,r,l.value,tint(l),sample,l.align,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700),scale,l.option)
+                "System info"->if(l.value in DashArt.figures)DashArt.figure(c,r,l.value,l.option,DashArt.value(ctx,l.option,sample),
+                    if(l.value==DashArt.FIGURE_ICON && l.option=="Battery")listOfNotNull(if(!sample && BatteryParts.charging(ctx))"Charging" else "Battery",DashArt.remaining(ctx,sample)?.replaceFirstChar{it.lowercase()}).joinToString(", ")
+                    else DashArt.name(l.option),tint(l),l.size*scale,scale,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,if(l.weight<600)500 else 700))
+                else if(l.value in DashArt.pairs)DashArt.pair(c,r,l.value,DashArt.value(ctx,l.option,sample),DashArt.status(ctx,sample),tint(l),l.size*scale,scale,
+                    WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,600)){FlatArt.glyph(c,it,if(!sample && BatteryParts.charging(ctx))"Bolt" else DashArt.glyph(l.option),tint(l))}
+                else if(l.value in BatteryParts.extras || l.value in BatteryParts.gauges)BatteryParts.draw(ctx,c,r,l.value,tint(l),sample,l.align,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700),scale,l.option)
                 else if(l.value==BatteryParts.PLAIN || l.value==BatteryParts.LEVEL || l.value==WeatherCharts.STAT){
                     val reading=BatteryParts.plain(ctx,l.option,sample)?:(if(sample)GallerySamples.readings[l.option] else null)?:AdvancedElements.system(ctx,l.option)
                     if(l.value==BatteryParts.PLAIN)text(ctx,c,r,l,scale,reading)
@@ -500,7 +511,8 @@ object CanvasArt {
                     if(age!=null){
                         // Old readings stay visible but say so. The roomiest weather layer makes space for the note.
                         paint.alpha=paint.alpha*60/100
-                        if(l.id==ageLayer && l.value==WeatherCharts.BARE && l.option=="Temperature"){
+                        if(l.value in DashArt.pairs)noted=true
+                        else if(l.id==ageLayer && l.value==WeatherCharts.BARE && l.option=="Temperature"){
                             // Sized layouts leave a gap under the large digits.
                             val y=r.centerY()+l.size*scale*.36f+8*scale
                             text(ctx,c,RectF(r.left,y-8*scale,r.right,y+8*scale),l.copy(size=11,weight=500,opacity=66),scale,age)
@@ -519,7 +531,14 @@ object CanvasArt {
                     val setup=field=="Set location"
                     val sized=l.value in listOf(WeatherCharts.LETTERS,WeatherCharts.LINE) || l.value in WeatherCharts.charts
                     val outlook=if(sized)Weather.outlook(ctx,l,sample) else null
-                    if(setup && locationAsked){
+                    if(l.value in DashArt.pairs){
+                        val sun=if(setup)null else Weather.outlook(ctx,l,sample)
+                        val night=sun?.sky=="Clear" && Weather.daylight(ctx,l,sample).let{it.fraction==null && it.rise!="—"}
+                        DashArt.pair(c,r,l.value,if(setup)"Set up" else sun?.let{"${it.degrees}°"}?:"—",
+                            if(setup)"Weather" else age?:if(night)"Clear night" else if(sun?.sky=="Clear")"Sunny" else sun?.sky?:"Tap to refresh",
+                            tint(l),l.size*scale,scale,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,600)){box->
+                            LumenArt.icon(c,RectF(box).apply{inset(-box.width()*.12f,-box.height()*.12f)},tint(l),if(night)"Moon" else sun?.sky?:"Cloudy",6.2f)}
+                    }else if(setup && locationAsked){
                         // One prompt per widget is enough. The other weather layers wait quietly.
                     }else if(setup && (l.value=="Lumen sky" || l.value in WeatherCharts.charts)){
                         // Pictures leave the prompt to a layer with words.

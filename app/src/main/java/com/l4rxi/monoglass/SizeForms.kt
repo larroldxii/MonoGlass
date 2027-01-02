@@ -23,9 +23,13 @@ internal object SizeForms {
     /** The original vinyl player, kept the same way. */
     const val CLASSIC="Classic"
     val vinyls=listOf(CLASSIC,"Deck","Sleeve","Close-up")
-    private val kept=setOf(FRAME,CLASSIC)
-    fun title(name:String)=if(name==CLOSING)"Ring" else name
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls
+    /** The original dashboard. Its saved name differs from the player's, and both show as Classic. */
+    const val DASH="Classic dashboard"
+    const val MORNING="Morning"
+    val dashes=listOf(DASH,"Tiles","Headline",MORNING)
+    private val kept=setOf(FRAME,CLASSIC,DASH)
+    fun title(name:String)=when(name){CLOSING->"Ring";DASH->"Classic";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
@@ -38,6 +42,7 @@ internal object SizeForms {
         in countdowns->"Countdown design" to countdowns
         in photos->"Photo design" to photos
         in vinyls->"Player design" to vinyls
+        in dashes->"Dashboard design" to dashes
         else->null
     }
     fun note(name:String)=when(name){
@@ -335,6 +340,44 @@ internal object SizeForms {
         Size.Large to controls(185,138,76,44)+mapOf("Album art" to picture(0,199,370,235,PlayerParts.BOTTOM),"Track title" to title(20,45,330,30,"Center"),
             "Artist" to title(20,77,330,19,"Center")))
 
+    // Dashboard layers: a reading for each source, the date, weather, next event and the thin lines between groups.
+    const val RULE="Divider"
+    private const val SUN="Weather"
+    private const val EVENT="Agenda"
+    private val wholeDay=listOf("System info 3","System info 4","System info 5","System info 6")
+    private fun figure(i:Int,x:Int,y:Int,width:Int,height:Int,size:Int,kind:String)=wholeDay[i] to Spot(x,y+height/2f,width,size,"",height,"",kind)
+    private fun rule(n:Int,x:Int,y:Int,width:Int,height:Int)=nth("Shape",n) to picture(x,y,width,height)
+    private fun part(x:Int,y:Int,width:Int,height:Int,size:Int,kind:String)=Spot(x,y+height/2f,width,size,"",height,"",kind)
+    private fun tiled(size:Size,type:Int,kind:String,columns:Int=2):Map<String,Spot>{
+        val rows=4/columns
+        val w=(size.width-16-8*(columns-1))/columns;val h=(size.height-16-8*(rows-1))/rows
+        return (0..3).associate{figure(it,8+it%columns*(w+8),8+it/columns*(h+8),w,h,type,kind)}
+    }
+    private val tiles=mapOf(Size.Short to tiled(Size.Short,21,DashArt.TILE_BARE),Size.Square to tiled(Size.Square,27,DashArt.TILE),
+        Size.Row to tiled(Size.Row,27,DashArt.TILE,4),Size.Wide to tiled(Size.Wide,40,DashArt.TILE),Size.Large to tiled(Size.Large,58,DashArt.TILE_ICON))
+    /** The other three readings in a row. */
+    private fun trio(x:Int,y:Int,width:Int,height:Int,size:Int,kind:String=DashArt.FIGURE)=(0..2).associate{figure(it+1,x+it*width/3,y,width/3,height,size,kind)}
+    private fun between(x:Int,y:Int,width:Int,height:Int)=mapOf(rule(2,x+width/3,y,1,height),rule(3,x+2*width/3,y,1,height))
+    private val headline=mapOf(
+        Size.Short to trio(21,69,138,30,16,DashArt.FIGURE_BARE).mapValues{(_,s)->Spot(s.x,s.middle,s.width,s.type,"",s.height,"",s.value,true)}+
+            mapOf(figure(0,10,6,160,62,46,DashArt.FIGURE_BARE)),
+        Size.Square to trio(6,116,168,50,18)+between(6,127,168,28)+mapOf(figure(0,8,8,164,104,62,DashArt.FIGURE)),
+        Size.Row to trio(150,16,212,76,23)+between(150,35,212,38)+mapOf(figure(0,8,8,132,92,52,DashArt.FIGURE),rule(1,146,26,1,56)),
+        Size.Wide to trio(14,144,342,62,26)+between(14,158,342,34)+mapOf(figure(0,14,14,342,116,88,DashArt.FIGURE),rule(1,20,138,330,1)),
+        Size.Large to trio(14,318,342,96,38)+between(14,339,342,54)+mapOf(figure(0,14,26,342,250,138,DashArt.FIGURE_ICON),rule(1,24,306,322,1)))
+    private val morning=mapOf(
+        Size.Short to mapOf("Date 2" to type(8,45,76,58,"Center"),"Date" to Spot(8,81f,76,16,"Center",0,"Short weekday","",true),rule(1,90,24,1,60),
+            SUN to part(94,22,82,30,18,DashArt.PAIR),wholeDay[0] to part(94,56,82,30,18,DashArt.PAIR)),
+        Size.Square to mapOf("Date" to type(10,30,160,18,"Center"),"Date 2" to type(10,82,160,76,"Center"),rule(1,16,124,148,1),
+            SUN to part(10,130,80,42,17,DashArt.PAIR),wholeDay[0] to part(90,130,80,42,17,DashArt.PAIR)),
+        Size.Row to mapOf("Calendar" to group(8,31,150,46,MonthArt.NAMES,18),rule(1,166,26,1,56),
+            SUN to part(172,14,92,80,21,DashArt.STACK),wholeDay[0] to part(266,14,92,80,21,DashArt.STACK)),
+        Size.Wide to mapOf("Calendar" to group(15,27,340,78,MonthArt.NAMES,24),rule(1,20,134,330,1),SUN to part(8,138,118,74,20,DashArt.STACK),
+            wholeDay[0] to part(126,138,118,74,20,DashArt.STACK),EVENT to part(244,138,118,74,20,DashArt.STACK)),
+        Size.Large to mapOf("Date" to type(20,43,330,28,"Center"),"Date 2" to type(20,130,330,150,"Center"),"Date 3" to type(20,217,330,20,"Center"),
+            rule(1,24,252,322,1),SUN to part(14,260,171,76,26,DashArt.LINES),wholeDay[0] to part(185,260,171,76,26,DashArt.LINES),
+            rule(2,24,344,322,1),EVENT to part(20,350,330,72,20,DashArt.LINES)))
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
@@ -344,11 +387,12 @@ internal object SizeForms {
         "Lines"->lines;"Rings"->rings;"Tanks"->tanks
         "Grid"->grid;"Today"->today;"Dots"->dots
         in countdowns->until(title(name));in photos->pictured(name)
-        CLASSIC->deck;"Deck"->deck;"Sleeve"->slip;"Close-up"->close;else->null}
+        CLASSIC->deck;"Deck"->deck;"Sleeve"->slip;"Close-up"->close
+        DASH->tiles;"Tiles"->tiles;"Headline"->headline;MORNING->morning;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -366,8 +410,14 @@ internal object SizeForms {
     fun choose(p:Preset,name:String):Preset{
         val home=p.kit.home
         val live=if(name !in vinyls || home.sizes==name)home.live else if(name==CLASSIC)false else home.live || home.sizes==CLASSIC
-        return p.copy(kit=p.kit.copy(home=home.copy(sizes=name,live=live)))
+        // Weather and the next event only join in with the design that shows them, so nothing asks for access before that.
+        val joins=name==MORNING
+        val layers=if(name !in dashes || joins==(home.sizes==MORNING))p.layers
+            else p.layers.map{if(it.displayOn==EXTRA && it.value in DashArt.pairs && it.kind in listOf("Weather","Agenda"))it.copy(hidden=!joins) else it}
+        return p.copy(kit=p.kit.copy(home=home.copy(sizes=name,live=live)),layers=layers)
     }
+    /** A hidden part of a design that is not in use. It needs no setup. */
+    fun waiting(l:CanvasLayer)=l.hidden && l.displayOn==EXTRA
 
     /** False once someone has moved, added or reordered layers. */
     fun follows(p:Preset)=base(p)!=null

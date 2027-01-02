@@ -111,7 +111,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
     val store=remember{Store(context)};val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
     val current by rememberUpdatedState(p)
     val changed by rememberUpdatedState(onChange)
-    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Switch","Button","Screen time","Photo collage","Settings shortcut","World clock","Countdown")})"Content" else "Style")}
+    var tab by rememberSaveable(p.id){mutableStateOf(if(p.layers.filterNot(SizeForms::waiting).any{it.kind=="Photo"&&it.photo.isEmpty()||it.kind=="Weather"&&it.latitude.isEmpty()||it.kind=="GIF"&&it.gifFile.isEmpty()||it.kind=="App shortcut"&&it.app.isEmpty()||it.kind in listOf("Agenda","Checklist","Switch","Button","Screen time","Photo collage","Settings shortcut","World clock","Countdown")})"Content" else "Style")}
     var tuning by rememberSaveable(p.id){mutableStateOf(false)};var visibilityOpen by rememberSaveable(p.id){mutableStateOf(false)};var appTarget by rememberSaveable{mutableStateOf<String?>(null)};var appSearch by rememberSaveable{mutableStateOf("")}
     var target by rememberSaveable{mutableStateOf<String?>(null)}
     var message by remember{mutableStateOf("")}
@@ -240,7 +240,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                 }
                 val picks=AppPicks.grouped(p)
                 if(picks)AppPicker(p){changed(it)}
-                p.layers.filter{QuickStyles.needsSetup(it)&&it.kind!="Weather"&&!(picks && it.kind=="App shortcut")&&!(it.displayOn==SizeForms.EXTRA && "{" in it.value)}.forEach{l->
+                p.layers.filter{QuickStyles.needsSetup(it)&&!SizeForms.waiting(it)&&it.kind!="Weather"&&!(picks && it.kind=="App shortcut")&&!(it.displayOn==SizeForms.EXTRA && "{" in it.value)}.forEach{l->
                     Text(l.label,fontWeight=FontWeight.Medium)
                     when(l.kind){
                         "Text"->OutlinedTextField(l.value,{update(l.copy(value=it.take(250)))},label={Text("Text")},modifier=Modifier.fillMaxWidth())
@@ -259,7 +259,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                         else->OutlinedButton(onClick=onAdvanced,modifier=Modifier.fillMaxWidth()){Text("Configure "+l.kind)}
                     }
                 }
-                val weather=p.layers.filter{it.kind=="Weather"}
+                val weather=p.layers.filter{it.kind=="Weather" && !SizeForms.waiting(it)}
                 if(weather.isNotEmpty()){
                     val first=weather.first()
                     Text("Weather location",fontWeight=FontWeight.Medium)

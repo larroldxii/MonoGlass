@@ -84,6 +84,50 @@ class StudioRegressionTest {
         assertFalse(SizeForms.choose(still,"Close-up").kit.home.live)
     }
 
+    @Test fun dashboardKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Daily dashboard"}.build().json())
+        assertFalse(LiveSources.calendar(p))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.dashes-SizeForms.DASH){
+                val styled=SizeForms.choose(p,look)
+                assertTrue(SizeForms.follows(styled))
+                val shown=StudioParts.forSize(styled,w,h).layers.filterNot{it.hidden}
+                assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                val readings=shown.filter{it.kind=="System info"}
+                if(look==SizeForms.MORNING){
+                    assertEquals(listOf("Battery"),readings.map{it.option})
+                    assertEquals(1,shown.count{it.kind=="Weather" && it.action=="Refresh"})
+                    assertEquals(w==370 && h>200,shown.any{it.kind=="Agenda"})
+                }else{
+                    assertEquals(listOf("Battery","RAM used","Storage used","Battery temperature"),readings.map{it.option})
+                    assertTrue(shown.none{it.kind=="Weather" || it.kind=="Agenda"})
+                }
+                // Parts never cover each other.
+                val parts=shown.filter{it.kind!="Shape" && it.kind!="Date"}
+                parts.forEachIndexed{i,a->parts.drop(i+1).forEach{b->assertTrue("$look $w x$h ${a.label} ${b.label}",
+                    a.x+a.width<=b.x+.002f || b.x+b.width<=a.x+.002f || a.y+a.height<=b.y+.002f || b.y+b.height<=a.y+.002f)}}
+            }
+        }
+        // Only Morning reads the calendar and weather, and leaving it puts them away again.
+        val morning=SizeForms.choose(p,SizeForms.MORNING)
+        assertTrue(LiveSources.calendar(morning))
+        assertEquals(p,SizeForms.choose(SizeForms.choose(morning,"Tiles"),SizeForms.DASH))
+    }
+
+    @Test fun nextEventIsNamedByDay(){
+        val day=java.time.LocalDate.of(2027,1,2)
+        fun next(start:java.time.LocalDateTime,allDay:Boolean=false,full:Boolean=false)=DashArt.event("Trip",start,allDay,full,day,java.util.Locale.US).let{it.short to it.full}
+        assertEquals("10:30" to "10:30 AM",next(day.atTime(10,30)))
+        assertEquals("15:00" to "15:00",next(day.atTime(15,0),full=true))
+        assertEquals("Sun" to "Tomorrow, 9:00 AM",next(day.plusDays(1).atTime(9,0)))
+        assertEquals("Tue" to "Tuesday, all day",next(day.plusDays(3).atStartOfDay(),true))
+        // Still on from yesterday.
+        assertEquals("Today" to "Today, all day",next(day.minusDays(1).atStartOfDay(),true))
+        assertEquals("Now" to "Now",next(day.minusDays(1).atTime(23,0)))
+        assertEquals(listOf("40 min","6 h","3 days"),listOf(40L,350L,4300L).map(DashArt::span))
+    }
+
     @Test fun photoFrameKeepsItsLookAndOffersMore(){
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="Photo frame"}.build().json())
         fun styled(name:String)=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=name)))

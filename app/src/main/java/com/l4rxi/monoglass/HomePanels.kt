@@ -43,9 +43,9 @@ internal object HomePanels {
     fun action(l:CanvasLayer):String?{
         if(l.hidden || l.rotation!=0 || l.locked)return null
         return when{
-            l.kind=="System info" && l.value !in BatteryParts.gauges && l.action=="None" && l.option in readings->stats
+            l.kind=="System info" && l.value !in BatteryParts.gauges && l.value !in DashArt.figures && l.value !in DashArt.pairs && l.action=="None" && l.option in readings->stats
             l.kind=="Clock" && l.action=="None" && l.option !in listOf("Hours","Minutes")->events
-            l.kind=="Weather" && l.option=="Temperature" && l.action in listOf("None","Refresh")->weather
+            l.kind=="Weather" && l.option=="Temperature" && l.value !in DashArt.pairs && l.action in listOf("None","Refresh")->weather
             PlaybackStyle.eligible(l) && l.action=="None"->art
             else->null
         }

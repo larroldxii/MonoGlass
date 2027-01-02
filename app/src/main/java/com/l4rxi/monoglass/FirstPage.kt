@@ -167,7 +167,15 @@ internal object FirstPage {
             put("Text",b(12,82,40,8),b(53,y,20,22),15,value=name,opacity=66){it.copy(displayOn="Unfolded")}
             put(if(i<2)"Text" else "System info",b(52,82,40,8),b(73,y,21,22),16,if(i<2)"" else source,if(i<2)source else "",align="Right",weight=600){it.copy(displayOn="Unfolded")}
         }
-    }
+        listOf("Battery","RAM used","Storage used","Battery temperature").forEach{source->
+            extra("System info"){it.copy(option=source,value=DashArt.FIGURE,label=DashArt.name(source)+" reading",weight=700)}}
+        listOf("Weekday","Day","Month").forEach{part->extra("Date"){it.copy(option=part,label="Morning "+part.lowercase(),weight=if(part=="Day")700 else if(part=="Month")400 else 600,opacity=if(part=="Month")66 else 100)}}
+        extra("Calendar"){it.copy(option=MonthArt.NAMES,label="Date and names")}
+        // These ask for a location and calendar access, so they stay hidden until the design that shows them is chosen.
+        extra("Weather"){it.copy(option="Temperature",value=DashArt.PAIR,label="Morning weather",action="Refresh",hidden=true)}
+        extra("Agenda"){it.copy(value=DashArt.STACK,label="Next event",hidden=true)}
+        repeat(3){extra("Shape"){it.copy(shapeStyle="Rectangle",radius=0,color="#FFFFFF",opacity=62,label=SizeForms.RULE)}}
+    }.sized(SizeForms.DASH)
 
     fun agenda()=sheet("Upcoming agenda"){
         icon("Calendar")

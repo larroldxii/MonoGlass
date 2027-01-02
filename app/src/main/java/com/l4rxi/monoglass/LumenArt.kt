@@ -107,9 +107,9 @@ internal object LumenArt {
         }
     }
 
-    fun icon(c:Canvas,r:RectF,ink:Int,sky:String){
+    fun icon(c:Canvas,r:RectF,ink:Int,sky:String,stroke:Float?=null){
         val d=min(r.width(),r.height())/100f
-        val p=paint(ink).apply{style=Paint.Style.STROKE;strokeWidth=if(d<.45f)5.5f else 3.2f;strokeJoin=Paint.Join.ROUND}
+        val p=paint(ink).apply{style=Paint.Style.STROKE;strokeWidth=stroke?:if(d<.45f)5.5f else 3.2f;strokeJoin=Paint.Join.ROUND}
         c.save()
         c.translate(r.centerX(),r.centerY())
         c.scale(d,d)
