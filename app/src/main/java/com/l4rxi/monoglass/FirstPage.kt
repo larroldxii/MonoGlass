@@ -230,7 +230,9 @@ internal object FirstPage {
         repeat(4){i->
             put("App shortcut",b(9,8+i*21,82,21),b(7+i%2*46,14+i/2*38,42,32),16,AppPicks.row){it.copy(label="App ${i+1}")}
         }
-    }
+        // Two more places for the designs that have room. Classic keeps its four.
+        for(n in 5..6)extra("App shortcut"){it.copy(option=AppPicks.row,label="App $n",hidden=true)}
+    }.sized(SizeForms.APPS)
 
     /** Nine icons on square cards. Wide ones have room for a tenth. */
     fun appGrid()=sheet("App grid"){

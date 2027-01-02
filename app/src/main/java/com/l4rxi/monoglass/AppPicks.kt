@@ -26,6 +26,18 @@ import androidx.compose.ui.unit.dp
 internal object AppPicks {
     const val tile="Tile"
     const val row="Row"
+    // Styles for the sized layouts. The icon source stays in the value, so these go in the option.
+    /** Only the app's name. */
+    const val NAME="App name"
+    /** Icon and name side by side on a card. */
+    const val CARD="App card"
+    /** A large icon over the name, on a card. */
+    const val MAIN="App main"
+    const val LINE="App line"
+    const val ICON="App icon"
+    /** The classic row, which grows with its box. */
+    const val BADGE="App badge"
+    private val styles=setOf(NAME,CARD,MAIN,LINE,ICON,BADGE)
     /** Designs with this many shortcuts are filled from one list instead of one button per app. */
     const val group=4
 
@@ -37,16 +49,21 @@ internal object AppPicks {
     fun packed(name:String)=packed+name
     fun withSource(p:Preset,source:String)=p.copy(layers=p.layers.map{if(drawn(it))it.copy(value=source) else it})
 
-    fun drawn(l:CanvasLayer)=l.kind=="App shortcut" && l.option in listOf(tile,row)
+    fun drawn(l:CanvasLayer)=l.kind=="App shortcut" && (l.option in listOf(tile,row) || l.option in styles)
+    fun sized(l:CanvasLayer)=l.kind=="App shortcut" && l.option in styles
+    fun filled(l:CanvasLayer)=l.app.isNotBlank() || l.glyph.isNotBlank() || l.iconFile.isNotBlank()
+    /** The places this design offers. */
+    fun places(p:Preset)=p.layers.filter{it.kind=="App shortcut" && !SizeForms.waiting(it)}
     fun grouped(p:Preset)=p.layers.count{it.kind=="App shortcut"}>=group
-    fun chosen(p:Preset)=p.layers.filter{it.kind=="App shortcut" && it.app.isNotBlank()}.map{it.app}
+    fun chosen(p:Preset)=places(p).filter{it.app.isNotBlank()}.map{it.app}
 
     /** Removes a chosen app, or puts a new one in the first empty place. The other apps stay where they are. */
     fun toggle(p:Preset,app:String):Preset {
-        val index=p.layers.indexOfFirst{it.kind=="App shortcut" && it.app==app}
-        val slot=if(index>=0)index else p.layers.indexOfFirst{it.kind=="App shortcut" && it.app.isBlank()}
+        fun find(name:String)=p.layers.indexOfFirst{it.kind=="App shortcut" && !SizeForms.waiting(it) && it.app==name}
+        val index=find(app)
+        val slot=if(index>=0)index else find("")
         if(slot<0)return p
-        return p.copy(layers=p.layers.mapIndexed{i,l->if(i!=slot)l else l.copy(app=if(index>=0)"" else app,action="Open app")})
+        return p.copy(layers=p.layers.mapIndexed{i,l->if(i!=slot)(if(SizeForms.waiting(l) && l.kind=="App shortcut" && l.app==app)l.copy(app="") else l) else l.copy(app=if(index>=0)"" else app,action="Open app")})
     }
 
     fun name(ctx:Context,l:CanvasLayer):String=if(l.app.isBlank())l.glyph.ifBlank{"Choose app"} else runCatching{
@@ -54,11 +71,48 @@ internal object AppPicks {
         pm.getApplicationLabel(pm.getApplicationInfo(l.app,0)).toString()
     }.getOrDefault("App removed")
 
+    /** [size] is the type size in pixels. */
+    fun draw(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,ink:Int,size:Float,scale:Float,medium:Typeface,bold:Typeface){
+        val name=name(ctx,l)
+        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
+        fun fade(f:Float)=Color.argb((Color.alpha(ink)*f).toInt(),Color.red(ink),Color.green(ink),Color.blue(ink))
+        fun words(x:Float,middle:Float,room:Float,face:Typeface,align:Paint.Align){
+            p.typeface=face;p.textAlign=align;p.letterSpacing=-.01f;p.textSize=size;p.color=if(filled(l))ink else fade(.6f)
+            val need=p.measureText(name)
+            if(need>room)p.textSize=size*(room/need).coerceAtLeast(.7f)
+            var end=name.length
+            while(end>1 && p.measureText(name.take(end)+if(end<name.length)"…" else "")>room+1)end--
+            c.drawText(name.take(end).trimEnd()+if(end<name.length)"…" else "",x,middle+p.textSize*.35f,p)
+        }
+        fun mark(x:Float,y:Float,side:Float)=icon(ctx,c,RectF(x-side/2,y-side/2,x+side/2,y+side/2),l,ink)
+        if(l.option==CARD || l.option==MAIN){p.color=fade(.07f);c.drawRoundRect(r,8*scale,8*scale,p)}
+        when(l.option){
+            NAME->words(r.centerX(),r.centerY(),r.width()-6*scale,bold,Paint.Align.CENTER)
+            ICON->mark(r.centerX(),r.centerY(),minOf(min(r)*.84f,62*scale))
+            MAIN->{
+                val side=minOf(r.height()*.52f,r.width()*.6f,128*scale);val gap=size*.55f
+                val top=r.centerY()-(side+gap+size*.8f)/2
+                mark(r.centerX(),top+side/2,side)
+                words(r.centerX(),top+side+gap+size*.4f,r.width()-12*scale,bold,Paint.Align.CENTER)
+            }
+            else->{
+                val side=when(l.option){CARD->minOf(r.height()*.74f,54*scale);LINE->r.height()*.77f;else->minOf(r.height()*.8f,r.width()*.3f)}
+                val left=if(l.option==CARD)minOf((r.height()-side)/2,10*scale) else 0f
+                mark(r.left+left+side/2,r.centerY(),side)
+                val start=left+side+size*.7f
+                words(r.left+start,r.centerY(),r.width()-start-if(l.option==CARD)8*scale else 0f,medium,Paint.Align.LEFT)
+            }
+        }
+    }
     fun draw(ctx:Context,c:Canvas,r:RectF,l:CanvasLayer,ink:Int,scale:Float,text:(RectF,String)->Unit){
         val split=if(l.option==row)FlatArt.row(r,scale) else null
         val space=split?.first?:r
         val side=min(space)
         val box=RectF(space.centerX()-side/2,space.centerY()-side/2,space.centerX()+side/2,space.centerY()+side/2)
+        icon(ctx,c,box,l,ink)
+        split?.second?.let{text(it,name(ctx,l))}
+    }
+    private fun icon(ctx:Context,c:Canvas,box:RectF,l:CanvasLayer,ink:Int){
         val whole=if(l.app.isBlank() || l.iconFile.isNotBlank())null else when{
             l.value==phone->IconPacks.system(ctx,l.app)
             l.value.startsWith(packed)->IconPacks.icon(ctx,pack(l.value),l.app)?:IconPacks.system(ctx,l.app)
@@ -66,7 +120,6 @@ internal object AppPicks {
         }
         if(whole!=null){
             original(c,box,whole,Color.alpha(ink))
-            split?.second?.let{text(it,name(ctx,l))}
             return
         }
         val icon=if(l.app.isBlank() || l.iconFile.isNotBlank())null else runCatching{ctx.packageManager.getApplicationIcon(l.app)}.getOrNull()
@@ -77,7 +130,6 @@ internal object AppPicks {
             l.glyph.isNotBlank()->FlatArt.glyph(c,inner,l.glyph,tint)
             else->FlatArt.glyph(c,inner,"Plus",Color.argb(Color.alpha(tint)*45/100,Color.red(tint),Color.green(tint),Color.blue(tint)))
         }}
-        split?.second?.let{text(it,name(ctx,l))}
     }
     /** The finished icon, with its own shape and colors. */
     internal fun original(c:Canvas,box:RectF,icon:Drawable,alpha:Int){
@@ -147,7 +199,7 @@ internal object AppPicks {
     val c=LocalContext.current
     var open by rememberSaveable(p.id){mutableStateOf(false)}
     var search by rememberSaveable(p.id){mutableStateOf("")}
-    val places=p.layers.count{it.kind=="App shortcut"}
+    val places=AppPicks.places(p).size
     val chosen=AppPicks.chosen(p)
     Button(onClick={search="";open=true},modifier=Modifier.fillMaxWidth().testTag("choose_apps")){Text("Choose apps (${chosen.size}/$places)")}
     if(p.layers.any(AppPicks::drawn))IconSource(p,changed)

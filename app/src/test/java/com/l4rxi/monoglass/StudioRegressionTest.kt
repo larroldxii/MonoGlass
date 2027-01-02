@@ -244,14 +244,51 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun appListKeepsItsLookAndOffersMore(){
+        var p=Preset.parse(StudioLibrary.designs.first{it.title=="App list"}.build().json())
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Names"),SizeForms.APPS))
+        assertEquals(4,AppPicks.places(p).size)
+        for(app in listOf("a","b","c","d","e"))p=AppPicks.toggle(p,app)
+        assertEquals(listOf("a","b","c","d"),AppPicks.chosen(p))
+        val sizes=listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)
+        for((w,h) in sizes){
+            val shown=StudioParts.forSize(p,w,h).layers.filterNot{it.hidden}
+            assertEquals(listOf("a","b","c","d"),shown.map{it.app})
+            if(w==h)assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            else assertTrue(shown.all(AppPicks::sized))
+        }
+        // Six places, kept while Classic shows four. Choosing one of the kept apps again moves it instead of doubling it.
+        var six=SizeForms.choose(p,"Names")
+        for(app in listOf("e","f"))six=AppPicks.toggle(six,app)
+        assertEquals(6,AppPicks.chosen(six).size)
+        val back=SizeForms.choose(six,SizeForms.APPS)
+        assertEquals(6,AppPicks.chosen(SizeForms.choose(back,"Cards")).size)
+        val moved=AppPicks.toggle(AppPicks.toggle(back,"a"),"f")
+        assertEquals(listOf("f","b","c","d","e"),AppPicks.chosen(SizeForms.choose(moved,"Cards")))
+        for(look in SizeForms.appLists-SizeForms.APPS)for((w,h) in sizes)for(count in 0..6){
+            var q=SizeForms.choose(Preset.parse(StudioLibrary.designs.first{it.title=="App list"}.build().json()),look)
+            val apps=listOf("a","b","c","d","e","f")
+            apps.forEach{q=AppPicks.toggle(q,it)}
+            // Removing the first ones leaves gaps that the layout closes.
+            apps.drop(count).let{gone->if(count==0)gone else apps.take(6-count)}.forEach{q=AppPicks.toggle(q,it)}
+            val shown=StudioParts.forSize(q,w,h).layers
+            val name="$look $w x$h with $count"
+            val left=if(count==0)List(6){""} else apps.takeLast(count)
+            assertEquals(name,left.take(shown.size),shown.map{it.app})
+            assertTrue(name,shown.size==left.size || shown.size>=2)
+            assertTrue(name,shown.all{AppPicks.sized(it) && it.value=="" && it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f && it.width*w>=40 && it.height*h>=24})
+            for(a in shown)for(b in shown)if(a!==b)assertTrue(name,a.x+a.width<=b.x+.004f || b.x+b.width<=a.x+.004f || a.y+a.height<=b.y+.004f || b.y+b.height<=a.y+.004f)
+        }
+    }
+
     @Test fun roomKeepsItsLookAndOffersMore(){
         val made=Preset.parse(StudioLibrary.designs.first{it.title=="Room dashboard"}.build().json())
         // Chosen entities and names carry into every design.
         val p=made.copy(layers=made.layers.mapIndexed{i,l->if(i==0)l.copy(value="light.desk",label="Desk",option="Toggle light") else l})
         assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Climate"),SizeForms.ROOM))
         for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
-            // 2x2 and 4x1 keep the original drawing; the other sizes are laid out again.
-            if(w to h !in listOf(180 to 180,370 to 108))StudioParts.forSize(p,w,h).layers.let{shown->
+            // 2x2 keeps the original drawing; the other sizes are laid out again.
+            if(w!=h)StudioParts.forSize(p,w,h).layers.let{shown->
                 assertEquals("$w x $h",4,shown.size)
                 assertTrue("$w x $h",shown.all{it.shapeStyle in RoomArt.styles})
             }
@@ -1460,8 +1497,8 @@ class StudioRegressionTest {
         for(app in listOf("a","b","c","d","e"))p=AppPicks.toggle(p,app)
         assertEquals(listOf("a","b","c","d"),AppPicks.chosen(p))
         p=AppPicks.toggle(AppPicks.toggle(p,"b"),"e")
-        assertEquals(listOf("a","e","c","d"),p.layers.map{it.app})
-        assertTrue(p.layers.all{it.action=="Open app"})
+        assertEquals(listOf("a","e","c","d"),AppPicks.places(p).map{it.app})
+        assertTrue(AppPicks.places(p).all{it.action=="Open app"})
         assertEquals(p.layers,Preset.parse(p.json()).layers)
         val themed=Preset.parse(AppPicks.withSource(p,AppPicks.packed("my.pack")).json())
         assertEquals("my.pack",AppPicks.pack(AppPicks.source(themed)))
@@ -1469,7 +1506,9 @@ class StudioRegressionTest {
         val grid=load("App grid")
         assertEquals(9,StudioParts.forSize(grid,170,170).layers.count{!it.hidden})
         assertEquals(10,StudioParts.forSize(grid,350,160).layers.count{!it.hidden})
-        assertTrue(StudioParts.forSize(p,350,80).layers.all{it.option==AppPicks.tile})
+        // A list saved before the designs still becomes a strip of icons in one row.
+        val saved=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes="")),layers=p.layers.take(4))
+        assertTrue(StudioParts.forSize(saved,350,80).layers.all{it.option==AppPicks.tile})
     }
 
     @Test fun startersUseTheFlatLookAndStayDistinct(){

@@ -322,7 +322,8 @@ object CanvasArt {
                     }else if(art!=null)image(c,r,if(l.option=="Sleeve")l.copy(radius=p.radius) else l,scale,PhotoSoftener.apply(art,l.blur),angle=angle,fit=p.layout.fit)
                     else if(l.option!="Sleeve")text(ctx,c,r,l,scale,"♫")
                 }
-                "Icon","App shortcut"->if(AppPicks.drawn(l))AppPicks.draw(ctx,c,r,l,tint(l),scale){box,name->text(ctx,c,box,l.copy(align="Left"),scale,name)}
+                "Icon","App shortcut"->if(AppPicks.sized(l))AppPicks.draw(ctx,c,r,l,tint(l),l.size*scale,scale,WidgetFonts.detail(ctx,l,if(l.weight>=600)l.weight else 500),WidgetFonts.detail(ctx,l,if(l.weight>=600)l.weight else 600))
+                else if(AppPicks.drawn(l))AppPicks.draw(ctx,c,r,l,tint(l),scale){box,name->text(ctx,c,box,l.copy(align="Left"),scale,name)}
                 else if(l.option=="Tile" && l.glyph.isNotBlank() && l.iconFile.isBlank()){
                     FlatArt.tile(c,r,tint(l)){box,ink->FlatArt.glyph(c,box,l.glyph,ink)}
                 }else{
