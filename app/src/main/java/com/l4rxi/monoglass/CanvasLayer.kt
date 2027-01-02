@@ -464,7 +464,8 @@ object CanvasArt {
                     val rows=UtilityElements.agenda(ctx)
                     UtilityElements.rows(c,r,l,scale,if(l.option=="Compact")rows.take(if(r.height()>65*scale)2 else 1) else rows,false,WidgetFonts.detail(ctx,l))
                 }
-                "Checklist"->UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.today().value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
+                "Checklist"->if(ListArt.look(p,l)!=null)ListArt.draw(c,r,ListArt.look(p,l)!!,l.today().value,tint(l),(l.size/17f).coerceIn(.6f,1.4f),scale,
+                    WidgetFonts.detail(ctx,l,if(l.weight>=500)500 else 400),WidgetFonts.detail(ctx,l,600),WidgetFonts.detail(ctx,l,700)) else UtilityElements.rows(c,r,l,scale,UtilityElements.tasks(l.today().value).ifEmpty{listOf("Add tasks")},true,face(ctx,l))
                 "Photo collage"->if(l.option=="Filmstrip"){
                     val photos=if(sample)List(3){GallerySamples.art(it)} else l.photos.take(6).mapNotNull{localImage(ctx,it)}
                     if(photos.isEmpty())text(ctx,c,r,l,scale,"Choose photos") else EditionArt.film(c,r,l,photos)
@@ -718,6 +719,20 @@ object CanvasArt {
             // Drawn text keeps 2 dp clear of its box, so clocks need the same to line up with it.
             val gap=if(clock)2*density else 0f
             child.setViewPadding(bounds,(r.left+gap).roundToInt(),r.top.roundToInt(),(wp-r.right+gap).roundToInt().coerceAtLeast(0),(hp-r.bottom).roundToInt().coerceAtLeast(0))
+            val look=ListArt.look(p,l)
+            if(look!=null){
+                // Each design puts its tasks where it likes, so every one brings its own target.
+                ListArt.spots(look,l.today().value,r.width(),r.height(),density).forEach{spot->
+                    val hit=RemoteViews(ctx.packageName,R.layout.custom_hit)
+                    val b=spot.box
+                    hit.setViewPadding(R.id.layer_bounds,(r.left+b.left).roundToInt().coerceAtLeast(0),(r.top+b.top).roundToInt().coerceAtLeast(0),
+                        (wp-r.left-b.right).roundToInt().coerceAtLeast(0),(hp-r.top-b.bottom).roundToInt().coerceAtLeast(0))
+                    hit.setContentDescription(R.id.layer_hit,(if(spot.task.done)"Completed, " else "Open, ")+spot.task.label)
+                    hit.setOnClickPendingIntent(R.id.layer_hit,WidgetActions.pending(ctx,id,"task:"+l.id+":"+spot.task.index+":"+spot.task.label.hashCode()))
+                    v.addView(R.id.custom_layers,hit)
+                }
+                return@forEach
+            }
             if(l.kind=="Checklist"){
                 val rows=UtilityElements.tasks(l.today().value)
                 val hits=RemoteViews(ctx.packageName,R.layout.task_rows)

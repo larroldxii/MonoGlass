@@ -57,6 +57,22 @@ class StudioNavigationTest {
         }
     }
 
+    @Test fun checklistDesignsKeepTheirTapsOnTheTasks(){
+        val c=compose.activity
+        val base=StudioLibrary.designs.single{it.title=="Today's checklist"}.build()
+        compose.runOnUiThread{for((look,count) in listOf("Big list" to 3,ListArt.RING to 3,ListArt.ONE to 3)){
+            val density=c.resources.displayMetrics.density
+            val w=(370*density).toInt();val h=(434*density).toInt()
+            val view=GlassWidget.views(c,-1,SizeForms.choose(base,look),370,434).apply(c,android.widget.FrameLayout(c))
+            view.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.EXACTLY))
+            view.layout(0,0,w,h)
+            val found=ArrayList<android.view.View>()
+            view.findViewsWithText(found,"Open, ",android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            check(found.size==count && found.all{it.hasOnClickListeners() && it.width>200*density && it.height>=36*density}){"$look ${found.map{it.width to it.height}}"}
+        }}
+    }
+
     @Test fun analogHandsFillTheirFace(){
         assumeTrue(android.os.Build.VERSION.SDK_INT>=31)
         val c=compose.activity

@@ -30,9 +30,12 @@ internal object SizeForms {
     /** The original agenda. */
     const val EVENTS="Classic agenda"
     val agendas=listOf(EVENTS,"Next up","List","Day plan")
-    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS)
-    fun title(name:String)=when(name){CLOSING->"Ring";DASH,EVENTS->"Classic";else->name}
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas
+    /** The original checklist. */
+    const val TASKS="Classic checklist"
+    val lists=listOf(TASKS,"Big list","Ring tasks",ListArt.ONE)
+    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS)
+    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS->"Classic";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
@@ -47,6 +50,7 @@ internal object SizeForms {
         in vinyls->"Player design" to vinyls
         in dashes->"Dashboard design" to dashes
         in agendas->"Agenda design" to agendas
+        in lists->"List design" to lists
         else->null
     }
     fun note(name:String)=when(name){
@@ -394,12 +398,13 @@ internal object SizeForms {
         "Grid"->grid;"Today"->today;"Dots"->dots
         in countdowns->until(title(name));in photos->pictured(name)
         CLASSIC->deck;"Deck"->deck;"Sleeve"->slip;"Close-up"->close
+        in lists->Size.entries.associateWith{mapOf("Checklist" to picture(0,0,it.width,it.height))}
         EVENTS->planned("List");in agendas->planned(name)
         DASH->tiles;"Tiles"->tiles;"Headline"->headline;MORNING->morning;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }

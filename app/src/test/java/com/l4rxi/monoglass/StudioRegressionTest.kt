@@ -128,6 +128,35 @@ class StudioRegressionTest {
         assertEquals(p,SizeForms.choose(SizeForms.choose(p,"List"),SizeForms.EVENTS))
     }
 
+    @Test fun checklistKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Today's checklist"}.build().json())
+        val tasks="[x] A\n[ ] B\n\n[x] C\n[ ] D\n[ ] E\n[ ] F\n[ ] G\n[ ] H"
+        fun filled(value:String)=p.copy(layers=p.layers.map{if(it.kind=="Checklist")it.copy(value=value) else it})
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,ListArt.ONE),SizeForms.TASKS))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            assertNull(StudioParts.forSize(p,w,h).let{s->s.layers.firstNotNullOfOrNull{ListArt.look(s,it)}})
+            for(look in SizeForms.lists-SizeForms.TASKS)for(list in listOf(tasks,"[ ] Only one","[x] Done","")){
+                val shown=StudioParts.forSize(SizeForms.choose(filled(list),look),w,h)
+                val layer=shown.layers.single()
+                assertEquals(look,ListArt.look(shown,layer))
+                val spots=ListArt.spots(look,list,w*2f,h*2f,2f)
+                spots.forEachIndexed{i,a->
+                    assertTrue("$look $w x$h",a.box.left>=0 && a.box.top>=0 && a.box.right<=w*2f+1 && a.box.bottom<=h*2f+1)
+                    spots.drop(i+1).forEach{b->assertFalse("$look $w x$h",a.box.left<b.box.right-.5f && b.box.left<a.box.right-.5f && a.box.top<b.box.bottom-.5f && b.box.top<a.box.bottom-.5f)}
+                    // A tap changes the task it is on, counted the way the saved list counts.
+                    val after=WidgetInteraction.applyTap(shown,"task:"+layer.id+":"+a.task.index+":"+a.task.label.hashCode())!!.layers.single().value
+                    assertEquals(!a.task.done,ListArt.tasks(after)[a.task.index].done)
+                }
+            }
+        }
+        // Open tasks come first when there is no room for all, and one thing leads with the first of them.
+        assertEquals(listOf("B","D","E","F"),ListArt.pick(ListArt.tasks(tasks),4).map{it.label})
+        assertEquals("B",ListArt.spots(ListArt.ONE,tasks,360f,360f,2f).single().task.label)
+        assertEquals(8,ListArt.spots("Big list",tasks,740f,868f,2f).size)
+        assertEquals("2 of 8 tasks done",ListArt.speech(tasks))
+    }
+
     @Test fun dayPlanPutsWhatMattersFirst(){
         val day=java.time.LocalDate.of(2027,1,2)
         fun item(title:String,start:java.time.LocalDateTime,minutes:Long)=CalendarItem(title,start,start.plusMinutes(minutes),false)

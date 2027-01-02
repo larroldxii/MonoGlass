@@ -190,7 +190,7 @@ internal object FirstPage {
         put("Text",b(30,11,60,12),b(7,63,28,13),17,value="To do",weight=600)
         put("Date",b(12,28,84,20),b(7,76,28,13),15,"Month day",opacity=66){it.copy(displayOn="Unfolded")}
         put("Checklist",b(10,32,82,58),b(39,13,55,74),17,value="[ ] First task\n[ ] Second task\n[ ] Third task",weight=500)
-    }
+    }.sized(SizeForms.TASKS)
 
     fun world()=sheet("Across the world"){
         val cities=listOf("America/Chicago","Europe/London","Asia/Tokyo")

@@ -162,7 +162,8 @@ import androidx.compose.ui.window.DialogProperties
                                 else if(l.kind=="Switch"||l.kind=="Checklist"){
                                     val count=UtilityElements.tasks(l.value).size
                                     val bounds=p.layout.box(l,width,height)
-                                    val index=(((point.y-bounds.top)/bounds.height())*count).toInt().coerceIn(0,(count-1).coerceAtLeast(0))
+                                    val spots=ListArt.look(resolved,l)?.let{ListArt.spots(it,l.today().value,bounds.width(),bounds.height(),density)}
+                                    val index=if(spots!=null)spots.firstOrNull{it.box.contains(point.x-bounds.left,point.y-bounds.top)}?.task?.index?:-1 else (((point.y-bounds.top)/bounds.height())*count).toInt().coerceIn(0,(count-1).coerceAtLeast(0))
                                     val action=if(l.kind=="Switch")"switch:"+l.id else "task:"+l.id+":"+index
                                     val next=WidgetInteraction.applyTap(draft,action)
                                     if(next!=null){draft=next;hint="Preview only · "+l.kind+" updated"}else hint="No active row"
