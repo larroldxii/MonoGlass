@@ -110,7 +110,13 @@ internal object FirstPage {
 
     fun month()=sheet("Month at a glance"){
         put("Calendar",b(8,8,84,86),b(5,7,90,88),option="Sunday grid")
-    }
+        extra("Date"){it.copy(option="Day",label="Day",weight=700)}
+        extra("Date"){it.copy(option="Weekday",label="Weekday",weight=600)}
+        extra("Date"){it.copy(option="Month",label="Month",weight=700)}
+        extra("Date"){it.copy(option="Year",label="Year",opacity=66)}
+        extra("Calendar"){it.copy(option=MonthArt.NAMES,label="Date and names")}
+        extra("Calendar"){it.copy(option=MonthArt.LEFT,label="Days left",opacity=66)}
+    }.sized(SizeForms.months.first())
 
     fun countdown()=sheet("Until then"){
         val today=java.time.LocalDate.now()

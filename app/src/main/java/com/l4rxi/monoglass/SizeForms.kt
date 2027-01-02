@@ -13,7 +13,8 @@ internal object SizeForms {
     val players=listOf("Cover","Record","Wave")
     val dials=listOf("Hands","Orbit","Numbers")
     val monitors=listOf("Lines","Rings","Tanks")
-    val names=clocks+weathers+batteries+players+dials+monitors
+    val months=listOf("Grid","Today","Dots")
+    val names=clocks+weathers+batteries+players+dials+monitors+months
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
@@ -22,6 +23,7 @@ internal object SizeForms {
         in players->"Player design" to players
         in dials->"Clock design" to dials
         in monitors->"Monitor design" to monitors
+        in months->"Month design" to months
         else->null
     }
     fun note(name:String)=when(name){
@@ -251,17 +253,50 @@ internal object SizeForms {
         Size.Large to each{i->mapOf(gauge(i,20+i*113,20,104,262,BatteryParts.TANK),glyph(i,33+i*113,308,24),share(i,17+i*113,344,108,30),
             label(i,18+i*113,374,108,16),about(i,18+i*113,397,108,12))})
 
+    // Month layers: the calendar, its day, weekday, month and year, then the grouped date and a line of detail.
+    private const val GROUP="Calendar 2"
+    private const val NOTE="Calendar 3"
+    private const val DAY="Date"
+    private const val NAMED="Date 2"
+    private const val MONTH="Date 3"
+    private const val ANNUAL="Date 4"
+    private fun sheetOf(x:Int,y:Int,width:Int,height:Int,option:String,size:Int=0)=Spot(x,y+height/2f,width,size,"Left",height,option,"")
+    private fun group(x:Int,y:Int,width:Int,height:Int,option:String,size:Int,align:String="Center")=Spot(x,y+height/2f,width,size,align,height,option,"")
+    private val grid=mapOf(
+        Size.Short to mapOf(MONTH to type(18,25,100,17),ANNUAL to type(112,25,50,14,"Right"),"Calendar" to sheetOf(10,46,160,51,MonthArt.THIS,14)),
+        Size.Square to mapOf("Calendar" to sheetOf(10,15,160,152,MonthArt.GRID,12)),
+        Size.Row to mapOf(MONTH to type(18,44,130,26),ANNUAL to type(19,70,100,15),"Calendar" to sheetOf(150,11,208,87,MonthArt.NEXT,14)),
+        Size.Wide to mapOf(MONTH to type(18,34,122,24),ANNUAL to type(18,60,100,16),NAMED to type(18,162,122,17),NOTE to type(18,185,120,15,option=MonthArt.NUMBER),
+            "Calendar" to sheetOf(142,13,216,191,MonthArt.GRID,14)),
+        Size.Large to mapOf(MONTH to type(18,42,240,32),ANNUAL to type(262,42,90,20,"Right"),"Calendar" to sheetOf(10,76,350,342,MonthArt.GRID,18)))
+    private val today=mapOf(
+        Size.Short to mapOf(GROUP to group(10,27,160,53,MonthArt.SHORT,20)),
+        Size.Square to mapOf(NAMED to type(10,31,160,18,"Center"),DAY to type(10,90,160,96,"Center"),
+            MONTH to Spot(10,149f,160,17,"Center",0,"","",true)),
+        Size.Row to mapOf(GROUP to group(18,26,192,56,MonthArt.NAMES,18,"Left"),"Calendar" to sheetOf(214,27,146,52,MonthArt.THIS,13)),
+        Size.Wide to mapOf(GROUP to group(15,27,340,98,MonthArt.WEEK,22),"Calendar" to sheetOf(10,148,350,59,MonthArt.THIS,16)),
+        Size.Large to mapOf(GROUP to group(15,37,340,108,MonthArt.YEAR,24),"Calendar" to sheetOf(10,179,350,240,MonthArt.GRID,16)))
+    private val dots=mapOf(
+        Size.Short to mapOf(MONTH to type(18,26,144,17,option="Long date"),"Calendar" to sheetOf(14,42,152,54,MonthArt.ROWS)),
+        Size.Square to mapOf(MONTH to type(18,29,104,17),DAY to type(122,29,40,17,"Right"),"Calendar" to sheetOf(12,46,156,122,MonthArt.DOTS)),
+        Size.Row to mapOf(MONTH to type(10,42,126,24,"Center"),NOTE to type(10,69,126,15,"Center"),"Calendar" to sheetOf(146,18,208,72,MonthArt.ROWS)),
+        Size.Wide to mapOf(DAY to type(10,78,130,80,"Center"),MONTH to type(10,132,130,20,"Center"),NOTE to type(10,163,130,15,"Center"),
+            "Calendar" to sheetOf(150,16,206,186,MonthArt.DOTS)),
+        Size.Large to mapOf(MONTH to type(18,42,240,32,option="Long date"),NOTE to type(262,42,90,18,"Right",MonthArt.LEFT_SHORT),
+            "Calendar" to sheetOf(12,80,346,340,MonthArt.DOTS)))
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
         "Level"->level;"Ring"->ring;"Cells"->cells
         "Cover"->cover;"Record"->record;"Wave"->wave
         "Hands"->hands;"Orbit"->orbit;"Numbers"->numbers
-        "Lines"->lines;"Rings"->rings;"Tanks"->tanks;else->null}
+        "Lines"->lines;"Rings"->rings;"Tanks"->tanks
+        "Grid"->grid;"Today"->today;"Dots"->dots;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -281,6 +316,8 @@ internal object SizeForms {
     /** The untouched layers this widget was made from, or null. */
     private fun base(p:Preset):Map<String,CanvasLayer>? {
         if(sheet(p.kit.home.sizes)==null)return null
+        // The agenda views from the Content tab replace the month, so they use the whole card at every size.
+        if(p.kit.home.sizes in months && p.layers.firstOrNull{it.kind=="Calendar"}?.option!="Sunday grid")return null
         val current=keyed(p.layers)
         return factory(p.kit.home.sizes).firstOrNull{base->current.all{(key,l)->base[key]?.let{same(l,it)}==true && l.showWhen=="Always"}}
     }

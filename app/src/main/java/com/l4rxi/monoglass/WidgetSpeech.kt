@@ -58,6 +58,8 @@ internal object WidgetSpeech {
                 "Screen time"->"Screen time "+UtilityElements.usage(c)
                 "Network"->UtilityElements.network(c)
                 "HA control"->l.label+" "+HomeAssistant.status(c,l)
+                // Launcher dates speak for themselves. Dates drawn into the picture need words, unless a calendar says them.
+                "Date"->if(WidgetFonts.drawnDate(l) && shown.none{it.kind=="Calendar"})java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)) else null
                 "Calendar"->"Calendar, "+java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG))
                 "Photo","Slideshow","Photo collage"->"Photo"
                 else->null

@@ -17,6 +17,7 @@ internal object WidgetDetails {
         "Full line"->"EEEE, MMMM d"
         "Day"->"d"
         "Month"->"MMMM"
+        "Year"->"yyyy"
         else->"EEE, MMM d"
     }
 

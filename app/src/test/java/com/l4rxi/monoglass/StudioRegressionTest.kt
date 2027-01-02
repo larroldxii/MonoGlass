@@ -61,6 +61,27 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun monthHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Month at a glance"}.build().json())
+        for(look in SizeForms.months)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val styled=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look)))
+            val shown=StudioParts.forSize(styled,w,h).layers
+            assertTrue(look,shown.filter{it.kind=="Calendar"}.all{it.option in MonthArt.drawn || it.option in MonthArt.lines})
+            assertTrue(shown.isNotEmpty() && shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+            // Choosing the agenda view still fills the card. One-row cards show just the week.
+            val agenda=styled.copy(layers=styled.layers.map{if(it.option=="Sunday grid")it.copy(option="Week agenda") else it})
+            assertTrue(StudioParts.forSize(agenda,w,h).layers.single().option in if(h<180)listOf("Week agenda","Week dates","Week strip") else listOf("Week agenda"))
+        }
+        val sunday=java.time.DayOfWeek.SUNDAY
+        assertEquals(6,MonthArt.weeks(java.time.LocalDate.of(2027,1,14),sunday))
+        assertEquals(4,MonthArt.weeks(java.time.LocalDate.of(2026,2,1),sunday))
+        assertEquals("17 days left",MonthArt.line(MonthArt.LEFT,sunday,java.time.LocalDate.of(2027,1,14)))
+        assertEquals("1 day left",MonthArt.line(MonthArt.LEFT,sunday,java.time.LocalDate.of(2027,1,30)))
+        assertEquals("Last day",MonthArt.line(MonthArt.LEFT_SHORT,sunday,java.time.LocalDate.of(2027,1,31)))
+        assertEquals("Week 1",MonthArt.line(MonthArt.NUMBER,sunday,java.time.LocalDate.of(2027,1,2)))
+        assertEquals("Week 2",MonthArt.line(MonthArt.NUMBER,java.time.DayOfWeek.MONDAY,java.time.LocalDate.of(2027,1,14)))
+    }
+
     @Test fun systemMonitorHasALayoutForEachSize(){
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="System monitor"}.build().json())
         for(look in SizeForms.monitors)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
@@ -287,8 +308,9 @@ class StudioRegressionTest {
         assertFalse(HomeOptions.parse(JSONObject()).strip)
         assertTrue(HomeOptions.parse(HomeOptions(strip=true).json()).strip)
         val month=StudioLibrary.designs.first{it.title=="Month at a glance"}.build()
-        assertEquals("Week strip",StudioParts.forSize(month,350,80).layers.single().option)
-        assertEquals("Sunday grid",month.layers.single().option)
+        val older=month.copy(kit=month.kit.copy(home=month.kit.home.copy(sizes="")))
+        assertEquals("Week strip",StudioParts.forSize(older,350,80).layers.single().option)
+        assertEquals("Sunday grid",month.layers.single{it.displayOn!=SizeForms.EXTRA}.option)
     }
 
     @Test fun gallerySamplesFillDeviceReadings(){
@@ -458,7 +480,7 @@ class StudioRegressionTest {
         fun load(name:String)=Preset.parse(StudioLibrary.designs.single{it.title==name}.build().json())
         assertEquals("",load("Photo frame").layers.first().option)
         assertEquals("",load("Photo mosaic").layers.single().option)
-        assertEquals("Sunday grid",load("Month at a glance").layers.single().option)
+        assertEquals("Sunday grid",load("Month at a glance").layers.single{it.displayOn!=SizeForms.EXTRA}.option)
         assertTrue(load("Room dashboard").layers.all{it.shapeStyle=="Row"})
         assertTrue(load("Vinyl player").layers.any{it.option=="Tonearm" && it.spin})
         assertEquals(3,load("Across the world").layers.count{it.kind=="World clock"})

@@ -396,7 +396,9 @@ object CanvasArt {
                     if(l.option=="Index")SignatureArt.index(ctx,c,r,tint(l),time)
                     else AdvancedElements.analog(c,r,tint(l),time)
                 }
-                "Calendar"->if(l.option=="Dates")NocturneArt.month(c,r,tint(l),face(ctx,l),start=CalendarOptions.start(ctx))
+                "Calendar"->if(l.option in MonthArt.drawn)MonthArt.draw(c,r,l.option,tint(l),l.size*scale,l.align,WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,500),WidgetFonts.detail(ctx,l,700),CalendarOptions.start(ctx))
+                else if(l.option in MonthArt.lines)text(ctx,c,r,l,scale,MonthArt.line(l.option,CalendarOptions.start(ctx)))
+                else if(l.option=="Dates")NocturneArt.month(c,r,tint(l),face(ctx,l),start=CalendarOptions.start(ctx))
                 else if(l.option=="Week strip" || l.option=="Week dates")NocturneArt.week(c,r,tint(l),face(ctx,l),l.option=="Week strip",start=CalendarOptions.start(ctx))
                 else if(l.option==NocturneArt.DATES)NocturneArt.week(c,r,tint(l),face(ctx,l),false,start=CalendarOptions.start(ctx),letters=false)
                 else if(l.option==NocturneArt.EVEN)NocturneArt.week(c,r,tint(l),face(ctx,l),false,start=CalendarOptions.start(ctx),even=true)
