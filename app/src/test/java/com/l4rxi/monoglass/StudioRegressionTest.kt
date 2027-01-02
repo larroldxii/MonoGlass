@@ -115,6 +115,47 @@ class StudioRegressionTest {
         assertEquals(p,SizeForms.choose(SizeForms.choose(morning,"Tiles"),SizeForms.DASH))
     }
 
+    @Test fun agendaKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Upcoming agenda"}.build().json())
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.agendas-SizeForms.EVENTS){
+                val only=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers.single()
+                assertTrue(look,AgendaArt.supports(only.value))
+                assertEquals(TapTargets.CALENDAR,TapTargets.subject(only))
+            }
+        }
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"List"),SizeForms.EVENTS))
+    }
+
+    @Test fun dayPlanPutsWhatMattersFirst(){
+        val day=java.time.LocalDate.of(2027,1,2)
+        fun item(title:String,start:java.time.LocalDateTime,minutes:Long)=CalendarItem(title,start,start.plusMinutes(minutes),false)
+        fun whole(title:String,from:java.time.LocalDate,days:Long=1)=CalendarItem(title,from.atStartOfDay(),from.plusDays(days).atStartOfDay(),true)
+        val items=listOf(whole("Birthday",day),item("Gym",day.atTime(7,0),60),item("Coffee",day.atTime(10,30),30),item("Late show",day.atTime(23,0),120),item("Lunch",day.plusDays(1).atTime(12,0),60))
+        val plan=DayPlan(items,day.atTime(10,40),false,java.util.Locale.US)
+        // Gym is over and Coffee is still on.
+        assertEquals(listOf("Coffee","Late show","Birthday","Lunch"),plan.ahead.map{it.title})
+        assertEquals(listOf("10:30","11:00","All day","Sun 12:00"),plan.ahead.map(plan::stamp))
+        assertEquals("Until 11:00",plan.note(plan.ahead[0],false))
+        assertEquals("Tomorrow",plan.note(plan.ahead[3],false))
+        assertEquals("Tomorrow until 1:00",plan.note(plan.ahead[3],true))
+        assertEquals("Tomorrow, 12:00 to 1:00",plan.range(plan.ahead[3]))
+        assertEquals("3 left today",plan.count())
+        assertEquals(listOf("Gym","Coffee","Late show"),plan.timed.map{it.title})
+        assertEquals(7..24,plan.span());assertEquals(10..24,plan.ahead())
+        // After the last event the plan moves on to the next day that has one.
+        val evening=DayPlan(items.drop(1).dropLast(2)+items.last(),day.atTime(20,0),true,java.util.Locale.US)
+        assertEquals(day.plusDays(1),evening.day);assertEquals("Nothing left today",evening.count())
+        assertEquals(listOf("Lunch"),evening.timed.map{it.title})
+        // All-day events last through their final day, and longer ones say when they end.
+        val trip=whole("Trip",day.minusDays(1),3)
+        val away=DayPlan(listOf(trip,whole("Done",day.minusDays(1))),day.atTime(9,0),false,java.util.Locale.US)
+        assertEquals(listOf("Trip"),away.ahead.map{it.title})
+        assertEquals("Until Sun",away.note(trip,false));assertEquals("All day",away.stamp(trip))
+        assertNull(DayPlan(emptyList(),day.atTime(9,0),false).next)
+    }
+
     @Test fun nextEventIsNamedByDay(){
         val day=java.time.LocalDate.of(2027,1,2)
         fun next(start:java.time.LocalDateTime,allDay:Boolean=false,full:Boolean=false)=DashArt.event("Trip",start,allDay,full,day,java.util.Locale.US).let{it.short to it.full}

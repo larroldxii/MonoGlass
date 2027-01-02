@@ -437,7 +437,13 @@ object CanvasArt {
                     }else AdvancedElements.ring(c,bounds,l,scale,tint(l),if(l.option=="Habits")p.habitProgress() else l.meter.toFloatOrNull()?:(if(sample)GallerySamples.levels[l.option] else null)?:AdvancedElements.fraction(ctx,l.option,musicFraction),face(ctx,l))
                 }
                 "World clock"->if(!nativeClock)text(ctx,c,r,l,scale,UtilityElements.time(l.option,now.toInstant(),HourStyle.is24(ctx)))
-                "Agenda" -> if(l.value in DashArt.pairs){
+                "Agenda" -> if(AgendaArt.supports(l.value)){
+                    val allowed=sample || TapTargets.calendarAllowed(ctx)
+                    val events=if(sample)AgendaArt.sample() else UtilityElements.events(ctx)
+                    AgendaArt.draw(c,r,l.value,DayPlan(events.orEmpty(),if(sample)java.time.LocalDate.now().atTime(10,6) else java.time.LocalDateTime.now(),HourStyle.is24(ctx)),
+                        if(!allowed)"Your next event" to "Tap to allow calendar" else if(events==null)"Calendar unavailable" to "Tap to open it" else "Nothing coming up" to "This week is free",
+                        tint(l),(l.size/14f).coerceIn(.6f,1.4f),WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,600),WidgetFonts.detail(ctx,l,700))
+                }else if(l.value in DashArt.pairs){
                     val allowed=sample || TapTargets.calendarAllowed(ctx)
                     val event=if(sample)DashArt.event("Coffee with Sam",java.time.LocalDate.now().atTime(10,30),false,HourStyle.is24(ctx)) else UtilityElements.next(ctx)
                     val lines=l.value==DashArt.LINES

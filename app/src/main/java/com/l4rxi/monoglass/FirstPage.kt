@@ -183,7 +183,7 @@ internal object FirstPage {
         put("Date",b(12,28,84,20),b(7,31,28,30),44,"Day",weight=700){it.copy(displayOn="Unfolded")}
         put("Date",b(12,28,84,20),b(7,76,28,13),15,"Month",opacity=66){it.copy(displayOn="Unfolded")}
         put("Agenda",b(10,32,87,58),b(39,13,55,74),14,"Calendar")
-    }
+    }.sized(SizeForms.EVENTS)
 
     fun checklist()=sheet("Today's checklist"){
         icon("Check")

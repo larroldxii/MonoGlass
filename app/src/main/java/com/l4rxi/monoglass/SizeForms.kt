@@ -27,9 +27,12 @@ internal object SizeForms {
     const val DASH="Classic dashboard"
     const val MORNING="Morning"
     val dashes=listOf(DASH,"Tiles","Headline",MORNING)
-    private val kept=setOf(FRAME,CLASSIC,DASH)
-    fun title(name:String)=when(name){CLOSING->"Ring";DASH->"Classic";else->name}
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes
+    /** The original agenda. */
+    const val EVENTS="Classic agenda"
+    val agendas=listOf(EVENTS,"Next up","List","Day plan")
+    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS)
+    fun title(name:String)=when(name){CLOSING->"Ring";DASH,EVENTS->"Classic";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
@@ -43,6 +46,7 @@ internal object SizeForms {
         in photos->"Photo design" to photos
         in vinyls->"Player design" to vinyls
         in dashes->"Dashboard design" to dashes
+        in agendas->"Agenda design" to agendas
         else->null
     }
     fun note(name:String)=when(name){
@@ -378,6 +382,8 @@ internal object SizeForms {
             rule(1,24,252,322,1),SUN to part(14,260,171,76,26,DashArt.LINES),wholeDay[0] to part(185,260,171,76,26,DashArt.LINES),
             rule(2,24,344,322,1),EVENT to part(20,350,330,72,20,DashArt.LINES)))
 
+    private fun planned(look:String)=Size.entries.associateWith{mapOf("Agenda" to picture(0,0,it.width,it.height,value=AgendaArt.option(look,it)))}
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
@@ -388,11 +394,12 @@ internal object SizeForms {
         "Grid"->grid;"Today"->today;"Dots"->dots
         in countdowns->until(title(name));in photos->pictured(name)
         CLASSIC->deck;"Deck"->deck;"Sleeve"->slip;"Close-up"->close
+        EVENTS->planned("List");in agendas->planned(name)
         DASH->tiles;"Tiles"->tiles;"Headline"->headline;MORNING->morning;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -427,6 +434,8 @@ internal object SizeForms {
         if(sheet(p.kit.home.sizes)==null)return null
         // The agenda views from the Content tab replace the month, so they use the whole card at every size.
         if(p.kit.home.sizes in months && p.layers.firstOrNull{it.kind=="Calendar"}?.option!="Sunday grid")return null
+        // The countdown from Advanced is its own view of the next event.
+        if(p.kit.home.sizes in agendas && p.layers.any{it.kind=="Agenda" && it.option=="Next countdown"})return null
         val current=keyed(p.layers)
         return factory(p.kit.home.sizes).firstOrNull{base->current.all{(key,l)->base[key]?.let{same(l,it)}==true && l.showWhen=="Always"}}
     }
