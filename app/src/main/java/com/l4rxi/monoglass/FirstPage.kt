@@ -248,5 +248,5 @@ internal object FirstPage {
                     it.copy(value="",label=name,shapeStyle="Row")
                 }
             }
-    }
+    }.sized(SizeForms.ROOM)
 }

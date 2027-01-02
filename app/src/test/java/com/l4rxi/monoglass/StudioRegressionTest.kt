@@ -244,6 +244,45 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun roomKeepsItsLookAndOffersMore(){
+        val made=Preset.parse(StudioLibrary.designs.first{it.title=="Room dashboard"}.build().json())
+        // Chosen entities and names carry into every design.
+        val p=made.copy(layers=made.layers.mapIndexed{i,l->if(i==0)l.copy(value="light.desk",label="Desk",option="Toggle light") else l})
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Climate"),SizeForms.ROOM))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            // 2x2 and 4x1 keep the original drawing; the other sizes are laid out again.
+            if(w to h !in listOf(180 to 180,370 to 108))StudioParts.forSize(p,w,h).layers.let{shown->
+                assertEquals("$w x $h",4,shown.size)
+                assertTrue("$w x $h",shown.all{it.shapeStyle in RoomArt.styles})
+            }
+            else assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.rooms-SizeForms.ROOM){
+                val shown=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers
+                val name="$look $w x$h"
+                assertTrue(name,shown.size>=2 && shown.all{it.shapeStyle in RoomArt.styles})
+                val light=shown.single{it.label=="Desk"}
+                assertEquals(name,"light.desk" to "Toggle light",light.value to light.option)
+                assertTrue(name,shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                for(a in shown)for(b in shown)if(a!==b && RoomArt.NOTE !in listOf(a.shapeStyle,b.shapeStyle) && RoomArt.NOTE_VALUE !in listOf(a.shapeStyle,b.shapeStyle))
+                    assertTrue(name,a.x+a.width<=b.x+.001f || b.x+b.width<=a.x+.001f || a.y+a.height<=b.y+.001f || b.y+b.height<=a.y+.001f)
+            }
+        }
+    }
+
+    @Test fun roomReadingsInWords(){
+        fun say(option:String,status:String)=RoomArt.say("Desk",option,status).let{listOf(it.lead,it.under,it.active,it.percent)}
+        assertEquals(listOf("65%","Desk",true,65),say("Brightness","On · 65%"))
+        assertEquals(listOf("On","Desk",true,null),say("Toggle light","On"))
+        assertEquals(listOf("Off","Desk",false,null),say("Brightness","Off"))
+        assertEquals(listOf("21.7°","Desk",false,null),say("Temperature","21.7 °C"))
+        assertEquals(listOf("48%","Desk",false,null),say("Humidity","48 %"))
+        assertEquals(listOf("48%","Not updated",false,null),say("Humidity","Stale · 48 %"))
+        assertEquals(listOf("65%","Not updated",true,65),say("Brightness","Stale · On · 65%"))
+        assertEquals(listOf("Desk","Tap to start",false,null),say("Activate scene","Activate scene"))
+        assertEquals(listOf("Desk","Set entity",false,null),say("Activate scene","Set entity"))
+        assertEquals(listOf("Desk","Unavailable",false,null),say("Temperature","Stale · Unavailable"))
+    }
+
     @Test fun usageDaysAndWords(){
         val zone=java.time.ZoneId.of("America/Chicago");val today=java.time.LocalDate.of(2027,1,2)
         fun at(day:Int,hour:Int,minute:Int)=java.time.LocalDateTime.of(if(day>20)2026 else 2027,if(day>20)12 else 1,day,hour,minute).atZone(zone).toInstant().toEpochMilli()

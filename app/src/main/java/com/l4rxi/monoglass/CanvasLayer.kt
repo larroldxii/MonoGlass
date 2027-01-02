@@ -606,16 +606,18 @@ object CanvasArt {
                     text(ctx,c,RectF(track.right+4*scale,r.top,r.right,r.bottom),l,scale,l.label)
                 }
                 "HA control"->{
+                    val sized=l.shapeStyle in RoomArt.styles
                     val row=l.shapeStyle=="Row" && r.width()>=110*scale
-                    if(l.shapeStyle!="Row")c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);alpha=l.opacity*35/100})
+                    if(l.shapeStyle!="Row" && !sized)c.drawRoundRect(r,l.radius*scale,l.radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=tint(l);alpha=l.opacity*35/100})
                     val status=if(!sample)HomeAssistant.status(ctx,l) else when(l.option){
                         "Temperature"->Units.current(ctx).degrees(21.7)
                         "Humidity"->"48%"
-                        "Brightness"->if(l.shapeStyle in listOf("Room tile","Row"))"On · 65%" else "65%"
-                        "Activate scene"->"Evening"
+                        "Brightness"->if(sized || l.shapeStyle in listOf("Room tile","Row"))"On · 65%" else "65%"
+                        "Activate scene"->if(sized)l.option else "Evening"
                         else->"On"
                     }
-                    if(row){
+                    if(sized)RoomArt.draw(c,r,l.shapeStyle,l.label,l.option,status,tint(l),l.size*scale,scale,WidgetFonts.detail(ctx,l,400),WidgetFonts.detail(ctx,l,if(l.weight>=600)l.weight else 500),WidgetFonts.detail(ctx,l,700))
+                    else if(row){
                         val (tile,rest)=FlatArt.row(r,scale)
                         FlatArt.tile(c,tile,tint(l),EditionArt.active(status)){box,ink->FlatArt.glyph(c,box,EditionArt.roomIcon(l.option),ink)}
                         val line=min(rest.height()/2,19*scale)

@@ -51,11 +51,17 @@ internal object SizeForms {
     private const val BUTTONS="Control tiles"
     private const val MAIN="Main"
     val controls=listOf(CONTROLS,BUTTONS,"Round",MAIN)
-    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,SCREEN,CONTROLS)
+    /** The original room list. */
+    const val ROOM="Classic room"
+    private const val ROOM_TILES="Room tiles"
+    private const val CLIMATE="Climate"
+    private const val LIGHTS="Lights"
+    val rooms=listOf(ROOM,ROOM_TILES,CLIMATE,LIGHTS)
+    private val kept=setOf(ROOM,FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,SCREEN,CONTROLS)
     /** Sizes where an original look has a composed layout after all, because its parts did not fit or drifted apart. */
-    private fun redrawn(name:String,size:Size)=name==SCREEN && (size==Size.Short || size==Size.Large) || name==CONTROLS && size==Size.Large
-    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM,SCREEN,CONTROLS->"Classic";BUTTONS->"Tiles";UsageArt.WEEK->"Week";else->name}
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics+usages+controls
+    private fun redrawn(name:String,size:Size)=name==SCREEN && (size==Size.Short || size==Size.Large) || name==CONTROLS && size==Size.Large || name==ROOM && size!=Size.Square && size!=Size.Row
+    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM,SCREEN,CONTROLS,ROOM->"Classic";BUTTONS,ROOM_TILES->"Tiles";UsageArt.WEEK->"Week";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics+usages+controls+rooms
     private val cityHands get()=android.os.Build.VERSION.SDK_INT !in 1..30
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
@@ -75,6 +81,7 @@ internal object SizeForms {
         in mosaics->"Mosaic design" to mosaics
         in usages->"Screen time design" to usages
         in controls->"Button design" to controls
+        in rooms->"Room design" to rooms
         in worlds->"Clock design" to if(cityHands)worlds else worlds-CITY_DIALS
         else->null
     }
@@ -458,6 +465,27 @@ internal object SizeForms {
         Size.Wide to mapOf(button(0,5,5,174,207,22,ControlArt.TILE))+(0..3).associate{button(it+1,202,9+it*50,152,49,18,ControlArt.LINE)},
         Size.Large to mapOf(button(0,5,5,360,172,26,ControlArt.TILE))+(0..4).associate{button(it+1,30,181+it*49,310,49,20,if(it<4)ControlArt.LINE_RULE else ControlArt.LINE)})
 
+    // Room controls: the light, the scene, the temperature and the humidity. The style goes in the shape, since the value names the entity.
+    private fun room(n:Int,x:Int,y:Int,width:Int,height:Int,size:Int,style:String)=nth("HA control",n+1) to part(x,y,width,height,size,style)
+    private fun cards(size:Size,columns:Int,count:Int,type:Int):Map<String,Spot>{
+        val rows=count/columns;val w=(size.width-10-5*(columns-1))/columns;val h=(size.height-10-5*(rows-1))/rows
+        return (0 until count).associate{room(it,5+it%columns*(w+5),5+it/columns*(h+5),w,h,type,RoomArt.CARD)}
+    }
+    private val roomTiles=mapOf(Size.Short to cards(Size.Short,2,2,22),Size.Square to cards(Size.Square,2,4,17),
+        Size.Row to cards(Size.Row,4,4,20),Size.Wide to cards(Size.Wide,2,4,27),Size.Large to cards(Size.Large,2,4,46))
+    private val climate=mapOf(
+        Size.Short to mapOf(room(2,8,14,106,56,52,RoomArt.LEAD),room(3,8,69,106,20,15,RoomArt.NOTE_VALUE),room(0,119,5,56,47,13,RoomArt.BUTTON_ICON),room(1,119,57,56,46,13,RoomArt.BUTTON_ICON)),
+        Size.Square to mapOf(room(2,10,15,160,72,68,RoomArt.LEAD),room(3,14,82,152,20,14,RoomArt.NOTE),room(0,5,120,82,55,14,RoomArt.BUTTON_ICON),room(1,92,120,83,55,14,RoomArt.BUTTON_ICON)),
+        Size.Row to mapOf(room(2,10,10,172,66,62,RoomArt.LEAD),room(3,10,71,172,20,14,RoomArt.NOTE),room(0,192,5,84,98,16,RoomArt.BUTTON_ICON),room(1,281,5,84,98,16,RoomArt.BUTTON_ICON)),
+        Size.Wide to mapOf(room(2,12,42,180,104,98,RoomArt.LEAD),room(3,12,139,180,24,17,RoomArt.NOTE),room(0,202,5,163,101,18,RoomArt.BUTTON),room(1,202,111,163,101,18,RoomArt.BUTTON)),
+        Size.Large to mapOf(room(2,20,42,330,164,150,RoomArt.LEAD_NAME),room(3,20,218,330,28,20,RoomArt.NOTE),room(0,5,290,177,139,21,RoomArt.BUTTON),room(1,187,290,178,139,21,RoomArt.BUTTON)))
+    private val lights=mapOf(
+        Size.Short to mapOf(room(0,5,5,76,98,22,RoomArt.FILL),room(2,86,5,89,48,24,RoomArt.STAT),room(3,86,55,89,48,24,RoomArt.STAT)),
+        Size.Square to mapOf(room(0,5,5,82,170,28,RoomArt.FILL),room(2,92,6,83,54,24,RoomArt.STAT),room(3,92,63,83,54,24,RoomArt.STAT),room(1,92,120,83,54,24,RoomArt.STAT)),
+        Size.Row to mapOf(room(0,5,5,105,98,26,RoomArt.FILL),room(2,114,5,82,98,26,RoomArt.STAT),room(3,197,5,78,98,26,RoomArt.STAT),room(1,277,5,86,98,26,RoomArt.STAT)),
+        Size.Wide to mapOf(room(0,5,5,131,207,42,RoomArt.FILL),room(2,158,15,190,62,17,RoomArt.LINE_RULE),room(3,158,77,190,62,17,RoomArt.LINE_RULE),room(1,158,139,190,62,17,RoomArt.LINE)),
+        Size.Large to mapOf(room(0,5,5,360,231,74,RoomArt.FILL),room(2,28,242,314,62,20,RoomArt.LINE_RULE),room(3,28,304,314,62,20,RoomArt.LINE_RULE),room(1,28,366,314,62,20,RoomArt.LINE)))
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
@@ -474,6 +502,11 @@ internal object SizeForms {
             Size.Short to mapOf("Screen time" to type(18,35,146,40),"Text" to type(18,67,146,15),"Text 2" to type(18,87,146,13)),
             Size.Large to mapOf("Icon" to picture(18,101,44,44),"Screen time" to type(26,214,322,98),"Text" to type(28,290,314,28),"Text 2" to type(28,325,314,20)))
         CONTROLS->mapOf(Size.Large to (0..2).associate{button(it,28,79+it*96,314,84,27,ControlArt.BADGE)})
+        ROOM->mapOf(
+            Size.Short to (0..3).associate{room(it,14+it%2*80,11+it/2*45,74,41,16,RoomArt.BADGE_VALUE)},
+            Size.Wide to (0..3).associate{room(it,22+it%2*172,29+it/2*84,158,75,18,RoomArt.BADGE)},
+            Size.Large to (0..3).associate{room(it,28,37+it*92,314,84,25,RoomArt.BADGE)})
+        ROOM_TILES->roomTiles;CLIMATE->climate;LIGHTS->lights
         BUTTONS->buttons;"Round"->rounds;MAIN->mains
         in usages->Size.entries.associateWith{mapOf("Screen time" to picture(0,0,it.width,it.height,UsageArt.option(if(name==SCREEN)"Total" else name,it)))}
         in lists->Size.entries.associateWith{mapOf("Checklist" to picture(0,0,it.width,it.height))}
@@ -482,7 +515,7 @@ internal object SizeForms {
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in usages->listOf(FirstPage.usage());in controls->listOf(FirstPage.controls());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in usages->listOf(FirstPage.usage());in controls->listOf(FirstPage.controls());in rooms->listOf(FirstPage.room());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -544,7 +577,8 @@ internal object SizeForms {
             val tall=if(s.height>0)s.height.toFloat() else s.type*1.36f
             l.copy(x=s.x.toFloat()/size.width,y=(s.middle-tall/2)/size.height,width=s.width.toFloat()/size.width,height=tall/size.height,
                 size=scaled,align=if(s.type==0 || l.align!=base.getValue(key).align)l.align else s.align,
-                option=if(s.option.isEmpty() || l.kind !in listOf("Photo","Photo collage") && l.option!=base.getValue(key).option)l.option else s.option,value=if(s.value.isEmpty() || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both").let{
+                option=if(s.option.isEmpty() || l.kind !in listOf("Photo","Photo collage") && l.option!=base.getValue(key).option)l.option else s.option,shapeStyle=if(l.kind=="HA control" && l.shapeStyle==base.getValue(key).shapeStyle)s.value.ifEmpty{l.shapeStyle} else l.shapeStyle,
+                value=if(s.value.isEmpty() || l.kind=="HA control" || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both").let{
                     // Names step back to gray where the number beside them leads, unless they were restyled.
                     if(s.quiet && l.opacity==base.getValue(key).opacity && l.weight==base.getValue(key).weight)it.copy(opacity=66,weight=400) else it
                 }.let{
