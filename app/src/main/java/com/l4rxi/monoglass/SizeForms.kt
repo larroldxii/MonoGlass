@@ -14,7 +14,11 @@ internal object SizeForms {
     val dials=listOf("Hands","Orbit","Numbers")
     val monitors=listOf("Lines","Rings","Tanks")
     val months=listOf("Grid","Today","Dots")
-    val names=clocks+weathers+batteries+players+dials+monitors+months
+    /** The ring shares its name with a battery look, so the saved name says which one it is. */
+    private const val CLOSING="Countdown ring"
+    val countdowns=listOf("Number",CLOSING,"Fill")
+    fun title(name:String)=if(name==CLOSING)"Ring" else name
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
@@ -24,6 +28,7 @@ internal object SizeForms {
         in dials->"Clock design" to dials
         in monitors->"Monitor design" to monitors
         in months->"Month design" to months
+        in countdowns->"Countdown design" to countdowns
         else->null
     }
     fun note(name:String)=when(name){
@@ -285,6 +290,9 @@ internal object SizeForms {
         Size.Large to mapOf(MONTH to type(18,42,240,32,option="Long date"),NOTE to type(262,42,90,18,"Right",MonthArt.LEFT_SHORT),
             "Calendar" to sheetOf(12,80,346,340,MonthArt.DOTS)))
 
+    /** The countdown draws its whole card, title included, so it can center them together. */
+    private fun until(look:String)=Size.entries.associateWith{mapOf("Countdown" to picture(0,0,it.width,it.height,CountdownArt.option(look,it)))}
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
@@ -292,11 +300,12 @@ internal object SizeForms {
         "Cover"->cover;"Record"->record;"Wave"->wave
         "Hands"->hands;"Orbit"->orbit;"Numbers"->numbers
         "Lines"->lines;"Rings"->rings;"Tanks"->tanks
-        "Grid"->grid;"Today"->today;"Dots"->dots;else->null}
+        "Grid"->grid;"Today"->today;"Dots"->dots
+        in countdowns->until(title(name));else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -332,7 +341,7 @@ internal object SizeForms {
         val spots=sheet.getValue(size)
         val fit=minOf(width.toFloat()/size.width,height.toFloat()/size.height)
         val layers=current.mapNotNull{(key,l)->
-            val s=spots[key]?:return@mapNotNull null
+            val s=spots[key]?:return@mapNotNull if(l.kind=="Text" && p.kit.home.sizes in countdowns)l.copy(hidden=true,value=if(l.hidden)"" else l.value) else null
             // Type keeps any enlargement chosen in the editor. Its box leaves room for accents and descenders.
             val scaled=if(s.type==0)l.size else (s.type*fit*l.size/base.getValue(key).size).toInt().coerceAtLeast(9)
             val tall=if(s.height>0)s.height.toFloat() else s.type*1.36f

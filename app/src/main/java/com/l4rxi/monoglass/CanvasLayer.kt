@@ -28,7 +28,7 @@ data class CanvasLayer(
     val displayOn:String="Both", val showWhen:String="Always",val tracking:Int=0,val shadowX:Int=0,val glowInk:String="",val habitDay:String="", val componentId:String="", val componentLayer:String="", val lineHeight:Int=110, val countdownStart:String=""
 ) {
     fun withTarget(input:String)=copy(value=input.take(10),countdownStart=
-        if(option=="Deadline" && input!=value)java.time.LocalDate.now().toString() else countdownStart)
+        if((option=="Deadline" || option==CountdownArt.PLAIN) && input!=value)java.time.LocalDate.now().toString() else countdownStart)
     fun daily()=kind=="Checklist" && option=="Daily habit"
     fun today(day:String=java.time.LocalDate.now().toString()):CanvasLayer{
         if(!daily() || habitDay==day)return this
@@ -405,7 +405,11 @@ object CanvasArt {
                 else if(l.option=="Week agenda")EditionArt.week(ctx,c,r,tint(l),sample,WidgetFonts.detail(ctx,l))
                 else if(l.option==SignatureArt.DAYS)SignatureArt.days(c,r,tint(l),face(ctx,l),CalendarOptions.start(ctx))
                 else if(l.option=="Paper" || l.option=="Sunday grid")SignatureArt.paper(c,r,tint(l),face(ctx,l),CalendarOptions.start(ctx),if(p.glassStyle==FlatArt.surface)face(ctx,l.copy(weight=700)) else null) else AdvancedElements.calendar(c,r,l,tint(l),face(ctx,l),CalendarOptions.start(ctx))
-                "Countdown"->if(l.option=="Deadline")EditionArt.deadline(c,r,l,tint(l),java.time.LocalDate.now(),
+                "Countdown"->if(CountdownArt.supports(l.option)){
+                    val name=p.layers.firstOrNull{it.kind=="Text"}
+                    CountdownArt.draw(c,r,l.option,CountdownArt.words(l.value,l.countdownStart,name?.value.orEmpty(),sample=sample),tint(l),name?.let(::tint)?:tint(l),p.radius*scale,
+                        (l.size/40f).coerceIn(.5f,1.5f),WidgetFonts.detail(ctx,l),WidgetFonts.detail(ctx,l,600),WidgetFonts.detail(ctx,l,700))
+                }else if(l.option=="Deadline")EditionArt.deadline(c,r,l,tint(l),java.time.LocalDate.now(),
                     p.glassStyle==NocturneArt.surface,if(WidgetFonts.uses(l)){w->WidgetFonts.dm(ctx,w)} else null)
                     else text(ctx,c,r,l,scale,AdvancedElements.countdown(l.value))
                 "Ring"->{

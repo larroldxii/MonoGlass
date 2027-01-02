@@ -121,9 +121,9 @@ internal object FirstPage {
     fun countdown()=sheet("Until then"){
         val today=java.time.LocalDate.now()
         icon("Star")
-        hero("Countdown",40,value=today.plusDays(7).toString()){it.copy(countdownStart=today.toString())}
+        hero("Countdown",40,CountdownArt.PLAIN,value=today.plusDays(7).toString()){it.copy(countdownStart=today.toString())}
         name("Text",value="Until then")
-    }
+    }.sized(SizeForms.countdowns.first())
 
     fun weather()=sheet("Weather station"){
         put("Weather",b(12,11,14,14),b(7,12,8,17),option="Condition",value="Lumen sky",align="Center")

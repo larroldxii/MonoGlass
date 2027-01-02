@@ -205,7 +205,7 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         looks.forEach{name->
                             FilterChip(selected=p.kit.home.sizes==name,modifier=Modifier.testTag("look_$name"),
-                                onClick={changed(current.copy(kit=current.kit.copy(home=current.kit.home.copy(sizes=name))))},label={Text(name)})
+                                onClick={changed(current.copy(kit=current.kit.copy(home=current.kit.home.copy(sizes=name))))},label={Text(SizeForms.title(name))})
                         }
                     }
                     SizeForms.note(p.kit.home.sizes)?.let{Text(it,fontSize=13.sp,color=MaterialTheme.colorScheme.secondary)}

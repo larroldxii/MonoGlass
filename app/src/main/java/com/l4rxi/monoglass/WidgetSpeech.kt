@@ -53,7 +53,7 @@ internal object WidgetSpeech {
                     "Condition","Hourly","Seven days"->Weather.field(c,l)
                     else->l.option.ifBlank{"Temperature"}+" "+Weather.field(c,l)
                 }
-                "Countdown"->"Countdown "+AdvancedElements.countdown(l.value)
+                "Countdown"->(if(CountdownArt.supports(l.option))p.layers.firstOrNull{it.kind=="Text"}?.value.orEmpty().ifBlank{"Countdown"}+": " else "Countdown ")+AdvancedElements.countdown(l.value)
                 "Agenda"->UtilityElements.agenda(c,countdown=l.option=="Next countdown").joinToString("\n")
                 "Screen time"->"Screen time "+UtilityElements.usage(c)
                 "Network"->UtilityElements.network(c)

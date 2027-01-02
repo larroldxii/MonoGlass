@@ -61,6 +61,25 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun countdownHasALayoutForEachSize(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Until then"}.build().json())
+        for(look in SizeForms.countdowns)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            val shown=StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=look))),w,h).layers
+            assertTrue(look,CountdownArt.supports(shown.single{!it.hidden}.option))
+            assertEquals("Until then",shown.single{it.hidden}.value)
+        }
+        val day=java.time.LocalDate.of(2027,5,19)
+        fun words(target:String,title:String="Summer trip")=CountdownArt.words(target,"2027-04-13",title,day,locale=java.util.Locale.US)
+        words("2027-06-12").run{assertEquals("24",number);assertEquals("days to Summer trip",named);assertEquals(.6f,part,.001f);assertEquals("Apr 13",start)}
+        assertEquals("day to go",words("2027-05-20").long)
+        words("2027-05-19").run{assertEquals("Today",number);assertEquals("Summer trip",named);assertEquals(1f,part,0f)}
+        assertEquals("Done",words("2027-05-01").number)
+        assertEquals("Set date",words("soon").number)
+        // A new date starts the count again from today.
+        val timer=p.layers.single{it.kind=="Countdown"}.copy(countdownStart="2026-01-01")
+        assertEquals(java.time.LocalDate.now().toString(),timer.withTarget("2030-01-01").countdownStart)
+    }
+
     @Test fun monthHasALayoutForEachSize(){
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="Month at a glance"}.build().json())
         for(look in SizeForms.months)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
