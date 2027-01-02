@@ -51,6 +51,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb shell wm density 320
             adb shell wm size ${{ matrix.size }}
+            bash scripts/settle-emulator.sh
             gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.monoglassResizeTest=${{ matrix.resize }} || { adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; exit 1; }
             adb shell wm size reset
             adb shell wm density reset
