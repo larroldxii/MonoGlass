@@ -225,6 +225,15 @@ class StudioNavigationTest {
         compose.waitForIdle()
         androidx.test.espresso.Espresso.closeSoftKeyboard()
         compose.waitForIdle()
+        // Closing it moves the page too. Wait for the final bounds before the next tap.
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            val decor=compose.activity.window.decorView
+            compose.runOnIdle{decor.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
+            compose.waitUntil(5000){decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())!=true}
+        }
+        // A page with a running animation never goes quiet, so this wait may time out.
+        runCatching{InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300,3000)}
+        compose.waitForIdle()
     }
 
     private fun waitForTag(tag:String){
@@ -350,14 +359,6 @@ class StudioNavigationTest {
             openClassic(type)
             compose.onNodeWithText(size).performScrollTo().performClick()
             name.performScrollTo().type(title)
-            // The keyboard moves the navigation bar. Wait for its final bounds before tapping.
-            compose.waitForIdle()
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                val decor=compose.activity.window.decorView
-                compose.runOnIdle{decor.windowInsetsController?.hide(android.view.WindowInsets.Type.ime())}
-                compose.waitUntil(5000){decor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())!=true}
-            }
-            InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300,5000)
         }
 
         val runId = java.util.UUID.randomUUID().toString().take(6)
