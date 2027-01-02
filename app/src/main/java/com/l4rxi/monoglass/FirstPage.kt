@@ -213,7 +213,7 @@ internal object FirstPage {
         hero("Screen time",36)
         name("Text",value="Screen time")
         detail("Text",value="Today")
-    }
+    }.sized(SizeForms.SCREEN)
 
     /** Icon tiles with names, like a short app list. */
     fun controls()=sheet("Quick controls"){

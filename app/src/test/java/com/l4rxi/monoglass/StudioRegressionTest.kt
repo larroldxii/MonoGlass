@@ -179,30 +179,53 @@ class StudioRegressionTest {
         }
     }
 
-    @Test fun photoMosaicKeepsItsLookAndOffersMore(){
+    @Test fun photoMosaicSpacesPhotosEvenly(){
         val made=Preset.parse(StudioLibrary.designs.first{it.title=="Photo mosaic"}.build().json())
-        // A filmstrip chosen earlier is still there after trying the others.
-        val p=made.copy(layers=made.layers.map{it.copy(option="Filmstrip")})
-        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Prints"),SizeForms.ALBUM))
+        // A filmstrip chosen earlier is still there after trying the other design.
+        val film=made.copy(layers=made.layers.map{it.copy(option="Filmstrip")})
+        assertEquals(film,SizeForms.choose(SizeForms.choose(film,"Lead"),SizeForms.ALBUM))
         for((w,h) in listOf(180 to 108,180 to 180,180 to 217,370 to 108,370 to 217,370 to 434)){
-            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
-            for(look in SizeForms.mosaics-SizeForms.ALBUM){
-                val option=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers.single().option
-                assertTrue(MosaicArt.supports(option));assertTrue(option.startsWith(look))
+            assertEquals("Filmstrip",StudioParts.forSize(film,w,h).layers.single().option)
+            for(look in SizeForms.mosaics){
+                val option=StudioParts.forSize(SizeForms.choose(made,look),w,h).layers.single().option
+                assertTrue(MosaicArt.supports(option))
                 for(count in 1..6){
-                    val spots=MosaicArt.spots(option,w.toFloat(),h.toFloat(),count)
+                    val boxes=MosaicArt.boxes(option,w.toFloat(),h.toFloat(),count)
                     val name="$option $w x$h with $count"
-                    assertEquals(name,(0 until spots.size).toList(),spots.map{it.index}.sorted())
-                    assertTrue(name,spots.size>=minOf(count,3))
-                    for(s in spots){
-                        val turn=Math.toRadians(kotlin.math.abs(s.turn).toDouble());val cos=kotlin.math.cos(turn);val sin=kotlin.math.sin(turn)
-                        val x=(s.box.width()*cos+s.box.height()*sin)/2;val y=(s.box.width()*sin+s.box.height()*cos)/2
-                        assertTrue(name,s.box.centerX()-x>=2 && s.box.centerX()+x<=w-2 && s.box.centerY()-y>=2 && s.box.centerY()+y<=h-2)
-                    }
-                    if(look=="Lead")for(a in spots)for(b in spots)if(a!==b)assertTrue(name,a.box.right<=b.box.left || b.box.right<=a.box.left || a.box.bottom<=b.box.top || b.box.bottom<=a.box.top)
+                    // The grid shows every photo. Lead keeps its small ones large enough to see.
+                    assertTrue(name,boxes.size==count || look=="Lead" && boxes.size>=3)
+                    assertEquals(name,MosaicArt.gap,boxes.minOf{it.left},.01f);assertEquals(name,MosaicArt.gap,boxes.minOf{it.top},.01f)
+                    assertEquals(name,w-MosaicArt.gap,boxes.maxOf{it.right},.01f);assertEquals(name,h-MosaicArt.gap,boxes.maxOf{it.bottom},.01f)
+                    for(b in boxes)assertTrue(name,b.width>=40 && b.height>=40 && (count==1 || b.width/b.height in .4f..2.2f))
+                    for(a in boxes)for(b in boxes)if(a!==b)assertTrue(name,a.right<b.left || b.right<a.left || a.bottom<b.top || b.bottom<a.top)
+                    if(look=="Lead" && count>1)assertTrue(name,boxes.drop(1).all{it.width*it.height<boxes[0].width*boxes[0].height})
                 }
             }
         }
+    }
+
+    @Test fun usageKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Usage today"}.build().json())
+        assertEquals(p,SizeForms.choose(SizeForms.choose(p,"Apps"),SizeForms.SCREEN))
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.usages-SizeForms.SCREEN){
+                val shown=StudioParts.forSize(SizeForms.choose(p,look),w,h).layers.single{!it.hidden}
+                assertTrue(UsageArt.supports(shown.option));assertTrue(shown.option.startsWith(look))
+            }
+        }
+    }
+
+    @Test fun usageDaysAndWords(){
+        val zone=java.time.ZoneId.of("America/Chicago");val today=java.time.LocalDate.of(2027,1,2)
+        fun at(day:Int,hour:Int,minute:Int)=java.time.LocalDateTime.of(if(day>20)2026 else 2027,if(day>20)12 else 1,day,hour,minute).atZone(zone).toInstant().toEpochMilli()
+        // Yesterday's record began a minute before midnight, and nothing was kept before the 30th.
+        val days=UsageArt.days(listOf(at(31,23,59) to 3600000L,at(31,23,59) to 600000L,at(30,0,0) to 7200000L,at(2,0,0) to 60000L),today,zone)
+        assertEquals(listOf(null,null,null,120,null,70,1),days)
+        val use=UsageArt.Use(days,emptyList(),today)
+        assertEquals("1h 9m less than yesterday",UsageArt.compared(use));assertEquals(95,use.average)
+        assertEquals("Today",UsageArt.compared(UsageArt.Use(List(6){null}+5,emptyList(),today)))
+        assertEquals(listOf("0m","59m","1h 0m"),listOf(0,59,60).map(UsageArt::time))
     }
 
     @Test fun cityDetailsSayTheDay(){

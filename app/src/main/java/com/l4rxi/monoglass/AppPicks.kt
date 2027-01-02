@@ -80,7 +80,7 @@ internal object AppPicks {
         split?.second?.let{text(it,name(ctx,l))}
     }
     /** The finished icon, with its own shape and colors. */
-    private fun original(c:Canvas,box:RectF,icon:Drawable,alpha:Int){
+    internal fun original(c:Canvas,box:RectF,icon:Drawable,alpha:Int){
         val size=box.width().toInt().coerceAtLeast(1)
         val art=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
         icon.setBounds(0,0,size,size)

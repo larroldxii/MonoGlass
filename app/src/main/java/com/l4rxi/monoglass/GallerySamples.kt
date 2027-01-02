@@ -101,7 +101,7 @@ internal object GallerySamples {
                     "Next alarm"->l.copy(kind="Text",value="Tue "+HourStyle.show("06:45",full))
                     else->l
                 }
-                "Screen time"->l.copy(kind="Text",value="2h 14m")
+                "Screen time"->if(UsageArt.supports(l.option))l else l.copy(kind="Text",value="2h 14m")
                 else->l
             }
         })

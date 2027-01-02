@@ -478,7 +478,10 @@ object CanvasArt {
                 "Photo collage"->if(MosaicArt.supports(l.option)){
                     val photos=if(sample)GallerySamples.album else l.photos.take(6).mapNotNull{localImage(ctx,it)}
                     if(photos.isEmpty())text(ctx,c,r,l.copy(align="Center"),scale,"Choose photos")
-                    else MosaicArt.draw(c,r,l.option,photos.size,l.radius,l.opacity){i,box,corner->image(c,box,l.copy(mask="Rounded",radius=corner.roundToInt()),1f,photos[i])}
+                    else MosaicArt.draw(c,r,l.option,photos.size,l.radius){i,box,corner->
+                        // A tall photo keeps more of its upper part, where faces usually are.
+                        image(c,box,l.copy(mask="Rounded",radius=corner.roundToInt(),cropY=if(l.cropY==0)30 else l.cropY),1f,photos[i])
+                    }
                 }else if(l.option=="Filmstrip"){
                     val photos=if(sample)List(3){GallerySamples.art(it)} else l.photos.take(6).mapNotNull{localImage(ctx,it)}
                     if(photos.isEmpty())text(ctx,c,r,l,scale,"Choose photos") else EditionArt.film(c,r,l,photos)
@@ -489,7 +492,12 @@ object CanvasArt {
                         image(c,RectF(x+scale,y+scale,x+r.width()/2-scale,y+r.height()/2-scale),l,scale,GallerySamples.art(i))
                     }
                 }else UtilityElements.collage(ctx,c,r,l,scale)
-                "Screen time"->text(ctx,c,r,l,scale,UtilityElements.usage(ctx))
+                "Screen time"->{
+                    val use=if(!UsageArt.supports(l.option))null else if(sample)UsageArt.sample(java.time.LocalDate.now()) else if(UtilityElements.hasUsage(ctx))UsageArt.read(ctx) else null
+                    if(use!=null)UsageArt.draw(c,r,l.option,use,p.layers.firstOrNull{it.kind=="Text"}?.value.orEmpty(),tint(l),WidgetFonts.detail(ctx,l,400),WidgetFonts.detail(ctx,l,600),WidgetFonts.detail(ctx,l,700))
+                    else if(UsageArt.supports(l.option))text(ctx,c,r,l.copy(align="Center",size=18,weight=500),scale,UtilityElements.usage(ctx))
+                    else text(ctx,c,r,l,scale,UtilityElements.usage(ctx))
+                }
                 "Network"->text(ctx,c,r,l,scale,UtilityElements.network(ctx))
                 "Settings shortcut"->{
                     if(l.value=="Row" && r.width()>=126*scale){

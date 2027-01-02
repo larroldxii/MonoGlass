@@ -40,12 +40,15 @@ internal object SizeForms {
     /** Marks a city that a layout names or draws without writing its time. */
     const val UNPLACED="Unplaced"
     val worlds=listOf(CITIES,"Home first",CITY_DIALS,"Day lines")
-    /** The original mosaic, a grid or a filmstrip. */
+    /** An even grid, or the filmstrip chosen under Content. */
     const val ALBUM="Classic mosaic"
-    val mosaics=listOf(ALBUM,"Lead","Prints")
-    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,ALBUM)
-    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM->"Classic";else->name}
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics
+    val mosaics=listOf(ALBUM,MosaicArt.LEAD)
+    /** The original screen time card. */
+    const val SCREEN="Classic usage"
+    val usages=listOf(SCREEN,"Total","Apps",UsageArt.WEEK)
+    private val kept=setOf(FRAME,CLASSIC,DASH,EVENTS,TASKS,CITIES,SCREEN)
+    fun title(name:String)=when(name){CLOSING,"Ring tasks"->"Ring";DASH,EVENTS,TASKS,CITIES,ALBUM,SCREEN->"Classic";UsageArt.WEEK->"Week";else->name}
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls+dashes+agendas+lists+worlds+mosaics+usages
     private val cityHands get()=android.os.Build.VERSION.SDK_INT !in 1..30
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
@@ -63,6 +66,7 @@ internal object SizeForms {
         in agendas->"Agenda design" to agendas
         in lists->"List design" to lists
         in mosaics->"Mosaic design" to mosaics
+        in usages->"Screen time design" to usages
         in worlds->"Clock design" to if(cityHands)worlds else worlds-CITY_DIALS
         else->null
     }
@@ -330,7 +334,7 @@ internal object SizeForms {
 
     private fun pictured(look:String)=Size.entries.associateWith{mapOf("Photo" to picture(0,0,it.width,it.height,PhotoArt.option(look,it)))}
     /** These draw their title themselves, so its layer goes along unseen. */
-    private val titled=countdowns+photos
+    private val titled=countdowns+photos+(usages-SCREEN)
 
     private val deck=mapOf(
         Size.Short to mapOf("Album art" to picture(10,10,104,88,PlayerParts.DECK),PLAY to around(148,54,44)),
@@ -436,14 +440,15 @@ internal object SizeForms {
         in countdowns->until(title(name));in photos->pictured(name)
         CLASSIC->deck;"Deck"->deck;"Sleeve"->slip;"Close-up"->close
         CITIES,"Home first"->homeFirst;CITY_DIALS->if(cityHands)cityDials else homeFirst;"Day lines"->dayLines
-        ALBUM,"Lead","Prints"->Size.entries.associateWith{mapOf("Photo collage" to picture(0,0,it.width,it.height,MosaicArt.option(if(name==ALBUM)"Lead" else name,it)))}
+        in mosaics->Size.entries.associateWith{mapOf("Photo collage" to picture(0,0,it.width,it.height,MosaicArt.option(if(name==ALBUM)MosaicArt.GRID else name,it)))}
+        in usages->Size.entries.associateWith{mapOf("Screen time" to picture(0,0,it.width,it.height,UsageArt.option(if(name==SCREEN)"Total" else name,it)))}
         in lists->Size.entries.associateWith{mapOf("Checklist" to picture(0,0,it.width,it.height))}
         EVENTS->planned("List");in agendas->planned(name)
         DASH->tiles;"Tiles"->tiles;"Headline"->headline;MORNING->morning;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in dashes->listOf(FirstPage.dashboard());in agendas->listOf(FirstPage.agenda());in lists->listOf(FirstPage.checklist());in mosaics->listOf(FirstPage.film());in usages->listOf(FirstPage.usage());in worlds->listOf(FirstPage.world());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -495,6 +500,8 @@ internal object SizeForms {
         val fit=minOf(width.toFloat()/size.width,height.toFloat()/size.height)
         val layers=current.mapNotNull{(key,l)->
             if(l.option==WorldArt.FACE && WorldArt.city(p,l)?.hidden!=false)return@mapNotNull null
+            if(p.kit.home.sizes==ALBUM && l.option=="Filmstrip")
+                return@mapNotNull l.copy(x=6f/size.width,y=6f/size.height,width=1-12f/size.width,height=1-12f/size.height,displayOn="Both")
             val s=spots[key]?:return@mapNotNull if(l.kind=="Text" && p.kit.home.sizes in titled)l.copy(hidden=true,value=if(l.hidden)"" else l.value)
                 else if(l.kind=="World clock" && p.kit.home.sizes in worlds)l.copy(hidden=true,displayOn=if(l.hidden)"Both" else UNPLACED) else null
             // Type keeps any enlargement chosen in the editor. Its box leaves room for accents and descenders.
