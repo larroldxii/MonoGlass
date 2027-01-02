@@ -279,7 +279,7 @@ object CanvasArt {
                 "Album art"->{
                     val angle=if(l.spin&&!nativeClock && playing)(animationMs%12000)*.03f else 0f
                     if(l.option in PlayerParts.records)PlayerParts.record(c,r,l.option,p.radius*scale,l.opacity,art,
-                        if(playing && !nativeClock && animationMs>0)(animationMs%PlayerParts.period)*360f/PlayerParts.period else 0f)
+                        if(playing && !nativeClock && animationMs>0)(animationMs%PlayerParts.period)*360f/PlayerParts.period else 0f,scale)
                     else if(l.option==PlayerParts.ART && art==null)PlayerParts.empty(c,r,l.radius*scale,tint(l))
                     else if(l.option=="Bleed"){
                         if(art!=null)NocturneArt.bleed(c,r,RectF(1f,1f,w-1f,h-1f),p.radius*scale,scale,p,PhotoSoftener.apply(art,l.blur),l.opacity)

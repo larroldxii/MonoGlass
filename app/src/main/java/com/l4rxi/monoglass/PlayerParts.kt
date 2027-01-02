@@ -14,7 +14,12 @@ internal object PlayerParts {
     const val ART="Cover art"
     const val DISC="Record"
     const val EDGE="Record edge"
-    val records=setOf(DISC,EDGE)
+    /** Close-ups run off the right or bottom of the card. The deck has a tonearm, and the sleeve covers half the record. */
+    const val RIGHT="Record close right"
+    const val BOTTOM="Record close bottom"
+    const val DECK="Record deck"
+    const val SLEEVE="Record and sleeve"
+    val records=setOf(DISC,EDGE,RIGHT,BOTTOM,DECK,SLEEVE)
     const val WAVE="Song wave"
     const val SCRIM="Scrim"
     const val BUTTON="Filled"
@@ -27,9 +32,17 @@ internal object PlayerParts {
     private const val label=.36f
 
     private fun sleeve(r:RectF,kind:String):RectF {
-        val d=if(kind==EDGE)r.width()*1.1f else min(r.width(),r.height())
-        val x=if(kind==EDGE)r.right-d/2 else r.centerX()
-        return RectF(x-d/2,r.centerY()-d/2,x+d/2,r.centerY()+d/2)
+        val d=when(kind){EDGE->r.width()*1.1f;RIGHT->r.width()*2;BOTTOM->r.height()*2
+            DECK->min(r.height(),r.width()/1.18f);SLEEVE->cover(r).width()*.96f;else->min(r.width(),r.height())}
+        val x=when(kind){EDGE->r.right-d/2;RIGHT->r.right;DECK->r.centerX()-.09f*d;SLEEVE->cover(r).let{it.left+it.width()*.8f};else->r.centerX()}
+        val y=if(kind==BOTTOM)r.bottom else r.centerY()
+        return RectF(x-d/2,y-d/2,x+d/2,y+d/2)
+    }
+    /** The square sleeve in front of the record, which sticks out by just over a quarter. */
+    private fun cover(r:RectF):RectF {
+        val side=min(r.height(),r.width()/1.28f)
+        val left=r.centerX()-side*.64f
+        return RectF(left,r.centerY()-side/2,left+side,r.centerY()+side/2)
     }
     private fun center(r:RectF,kind:String):RectF {
         val box=sleeve(r,kind)
@@ -59,13 +72,14 @@ internal object PlayerParts {
         c.drawCircle(r.centerX(),r.centerY(),r.width()*.07f,p)
     }
 
-    fun record(c:Canvas,r:RectF,kind:String,corner:Float,opacity:Int,art:Bitmap?,angle:Float){
+    fun record(c:Canvas,r:RectF,kind:String,corner:Float,opacity:Int,art:Bitmap?,angle:Float,scale:Float=1f){
         val box=sleeve(r,kind)
         val radius=box.width()/2;val x=box.centerX();val y=box.centerY()
         val alpha=opacity*255/100
         c.save()
         // The record follows the rounded corners of the card it runs off.
-        if(kind==EDGE)c.clipPath(Path().apply{addRoundRect(RectF(r.left,r.top,r.right+corner*2,r.bottom),corner,corner,Path.Direction.CW)})
+        val card=when(kind){EDGE->RectF(r.left,r.top,r.right+corner*2,r.bottom);RIGHT->RectF(r.left-corner*2,r.top,r.right,r.bottom);BOTTOM->RectF(r.left,r.top-corner*2,r.right,r.bottom);else->null}
+        if(card!=null)c.clipPath(Path().apply{addRoundRect(card,corner,corner,Path.Direction.CW)})
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
         p.color=Color.argb(alpha,27,27,27);c.drawCircle(x,y,radius,p)
         p.color=Color.argb(alpha*18/255,255,255,255)
@@ -74,8 +88,35 @@ internal object PlayerParts {
         var groove=radius*.95f
         while(groove>radius*label*1.15f){c.drawCircle(x,y,groove,p);groove-=radius*.055f}
         p.strokeWidth=radius*.012f;p.color=Color.argb(alpha,56,56,56);c.drawCircle(x,y,radius-p.strokeWidth/2,p)
-        spindle(c,center(r,kind),art,angle,alpha)
+        // The sleeve hides most of the label, so that record rests.
+        spindle(c,center(r,kind),art,if(kind==SLEEVE)0f else angle,alpha)
         c.restore()
+        if(kind==DECK)arm(c,x,y,radius*2,alpha)
+        if(kind==SLEEVE)front(c,cover(r),art,6*scale,alpha)
+    }
+
+    private fun arm(c:Canvas,x:Float,y:Float,d:Float,alpha:Int){
+        val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND;style=Paint.Style.STROKE}
+        val px=x+.585f*d;val py=y-.415f*d;val ex=x+.295f*d;val ey=y+.285f*d
+        val mx=px+.05f*d;val my=py+(ey-py)*.62f
+        p.color=Color.argb(alpha,232,232,232);p.strokeWidth=d*.02f
+        c.drawPath(Path().apply{moveTo(px,py);lineTo(mx,my);lineTo(ex,ey)},p)
+        p.color=Color.argb(alpha,255,255,255);p.strokeWidth=d*.045f
+        c.drawLine(mx+(ex-mx)*.72f,my+(ey-my)*.72f,ex,ey,p)
+        p.style=Paint.Style.FILL;p.color=Color.argb(alpha,43,43,43);c.drawCircle(px,py,d*.065f,p)
+        p.style=Paint.Style.STROKE;p.color=Color.argb(alpha,232,232,232);p.strokeWidth=d*.014f;c.drawCircle(px,py,d*.065f,p)
+    }
+
+    private fun front(c:Canvas,r:RectF,art:Bitmap?,corner:Float,alpha:Int){
+        val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        // Solid underneath, so the record never shows through.
+        p.color=Color.argb(alpha,34,34,34);c.drawRoundRect(r,corner,corner,p)
+        if(art==null){empty(c,r,corner,Color.argb(alpha,255,255,255));return}
+        val side=min(art.width,art.height).toFloat()
+        p.shader=BitmapShader(art,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP).apply{setLocalMatrix(Matrix().apply{
+            setTranslate(-(art.width-side)/2,-(art.height-side)/2);postScale(r.width()/side,r.height()/side);postTranslate(r.left,r.top)})}
+        p.alpha=alpha
+        c.drawRoundRect(r,corner,corner,p)
     }
 
     /** A quiet tile where the cover will be. */
@@ -132,7 +173,7 @@ internal object PlayerParts {
     /** Pictures for one part of the card, so they can be sharper and change more often than a loop over all of it. */
     class Loop(val box:RectF,val frames:List<Bitmap>,val tint:Int?)
 
-    fun moving(l:CanvasLayer)=!l.hidden && l.rotation==0 && (l.kind=="Album art" && l.option in records || l.kind=="Music bars" && l.option==WAVE)
+    fun moving(l:CanvasLayer)=!l.hidden && l.rotation==0 && (l.kind=="Album art" && l.option in records && l.option!=SLEEVE || l.kind=="Music bars" && l.option==WAVE)
 
     fun loop(ctx:Context,p:Preset,w:Float,h:Float,scale:Float,now:Long=android.os.SystemClock.elapsedRealtime()):Loop?{
         if(!p.kit.home.live || p.layout.alpha==0)return null
@@ -154,7 +195,9 @@ internal object PlayerParts {
      */
     fun frames(p:Preset,l:CanvasLayer,w:Float,h:Float,scale:Float,art:Bitmap?,song:String,fraction:Float?,now:Long):Loop {
         val r=p.layout.box(l,w,h)
-        val box=if(l.kind=="Album art")center(r,l.option) else r
+        // A close-up's label runs off the card, so only the part on it moves.
+        val whole=if(l.kind=="Album art")center(r,l.option) else r
+        val box=RectF(whole).apply{if(l.option==RIGHT || l.option==BOTTOM)intersect(r)}
         val bars=l.kind=="Music bars"
         val factor=min(1f,sqrt((if(bars)65536f else 16384f)/(box.width()*box.height())))
         val width=(box.width()*factor).toInt().coerceAtLeast(1);val height=(box.height()*factor).toInt().coerceAtLeast(1)
@@ -162,13 +205,14 @@ internal object PlayerParts {
         val alpha=l.opacity*p.layout.alpha*255/10000
         val start=(now%period).toFloat()/period
         // A large cover is reduced once instead of for every picture.
-        val small=art?.let{Bitmap.createScaledBitmap(it,max(1,width*it.width/min(it.width,it.height)),max(1,height*it.height/min(it.width,it.height)),true)}
+        val turn=RectF((whole.left-box.left)*factor,(whole.top-box.top)*factor,(whole.right-box.left)*factor,(whole.bottom-box.top)*factor)
+        val small=art?.let{val d=turn.width().toInt().coerceAtLeast(1);Bitmap.createScaledBitmap(it,max(1,d*it.width/min(it.width,it.height)),max(1,d*it.height/min(it.width,it.height)),true)}
         return Loop(box,List(frames){i->
             val phase=(start+i.toFloat()/frames)%1f
             Bitmap.createBitmap(width,height,if(bars)Bitmap.Config.ALPHA_8 else Bitmap.Config.ARGB_8888).also{b->
                 val c=Canvas(b)
                 val all=RectF(0f,0f,width.toFloat(),height.toFloat())
-                if(!bars)spindle(c,all,small,phase*360,alpha)
+                if(!bars)spindle(c,turn,small,phase*360,alpha)
                 else wave(c,all,Color.argb(alpha,Color.red(ink),Color.green(ink),Color.blue(ink)),scale*factor,song,fraction,phase,null)
             }
         },if(bars)ink else null)

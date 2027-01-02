@@ -33,8 +33,8 @@ class StudioNavigationTest {
 
     @Test fun musicLoopsShowInPlace(){
         val c=compose.activity
-        val base=StudioLibrary.designs.first{it.title=="Now playing"}.build()
-        for(look in listOf("Record","Wave")){
+        for((title,look) in listOf("Now playing" to "Record","Now playing" to "Wave","Vinyl player" to "Deck","Vinyl player" to "Close-up")){
+            val base=StudioLibrary.designs.first{it.title==title}.build()
             val p=StudioParts.forSize(base.copy(kit=base.kit.copy(home=base.kit.home.copy(sizes=look))),370,217)
             val loop=PlayerParts.frames(p,p.layers.first(PlayerParts::moving),740f,434f,2f,GallerySamples.art(0),"Song",1f,0L)
             check(loop.frames.size==24 && loop.frames.all{it.allocationByteCount<=65536})

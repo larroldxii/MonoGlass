@@ -154,7 +154,8 @@ internal object FirstPage {
         transport.forEachIndexed{i,kind->
             put(kind,b(8+i*29,79,26,18),b(48+i*16,62,15,30),option="Plain",align="Center")
         }
-    }
+        extra("Progress"){it.copy(stroke=3)}
+    }.sized(SizeForms.CLASSIC)
 
     fun dashboard()=sheet("Daily dashboard"){
         icon("Battery")

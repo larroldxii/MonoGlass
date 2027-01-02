@@ -20,8 +20,12 @@ internal object SizeForms {
     /** The original photo frame, which keeps its saved layout at every size. */
     const val FRAME="Frame"
     val photos=listOf(FRAME,"Full","Print","Date")
+    /** The original vinyl player, kept the same way. */
+    const val CLASSIC="Classic"
+    val vinyls=listOf(CLASSIC,"Deck","Sleeve","Close-up")
+    private val kept=setOf(FRAME,CLASSIC)
     fun title(name:String)=if(name==CLOSING)"Ring" else name
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos+vinyls
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
@@ -33,6 +37,7 @@ internal object SizeForms {
         in months->"Month design" to months
         in countdowns->"Countdown design" to countdowns
         in photos->"Photo design" to photos
+        in vinyls->"Player design" to vinyls
         else->null
     }
     fun note(name:String)=when(name){
@@ -301,6 +306,35 @@ internal object SizeForms {
     /** These draw their title themselves, so its layer goes along unseen. */
     private val titled=countdowns+photos
 
+    private val deck=mapOf(
+        Size.Short to mapOf("Album art" to picture(10,10,104,88,PlayerParts.DECK),PLAY to around(148,54,44)),
+        Size.Square to mapOf("Album art" to picture(10,16,160,136,PlayerParts.DECK),PLAY to around(156,155,40)),
+        Size.Row to controls(308,54,36,34)+mapOf("Album art" to picture(12,10,104,88,PlayerParts.DECK),"Track title" to title(126,42,126,19,"Center"),
+            "Artist" to title(126,66,126,15,"Center")),
+        Size.Wide to controls(294,150,44,40)+mapOf("Album art" to picture(14,17,215,182,PlayerParts.DECK),"Track title" to title(229,59,130,21,"Center"),
+            "Artist" to title(229,86,130,16,"Center")),
+        Size.Large to controls(185,403,76,44)+mapOf("Album art" to picture(12,20,346,292,PlayerParts.DECK),"Track title" to title(20,337,330,26,"Center"),
+            "Artist" to title(20,366,330,18,"Center")))
+    private val slip=mapOf(
+        Size.Short to mapOf("Album art" to picture(14,14,104,80,PlayerParts.SLEEVE),PLAY to around(148,54,44)),
+        Size.Square to mapOf("Album art" to picture(20,16,140,104,PlayerParts.SLEEVE),"Track title" to title(14,140,152,17,"Center"),"Artist" to title(14,161,152,14,"Center")),
+        Size.Row to controls(308,54,36,34)+mapOf("Album art" to picture(14,14,104,80,PlayerParts.SLEEVE),"Track title" to title(126,42,126,19,"Center"),
+            "Artist" to title(126,66,126,15,"Center")),
+        Size.Wide to controls(296,152,44,40)+mapOf("Album art" to picture(18,26,211,165,PlayerParts.SLEEVE),"Track title" to title(233,58,126,20,"Center"),
+            "Artist" to title(233,84,126,16,"Center")),
+        Size.Large to controls(185,405,76,42)+mapOf("Album art" to picture(23,28,324,252,PlayerParts.SLEEVE),"Track title" to title(20,319,330,26,"Center"),
+            "Artist" to title(20,347,330,18,"Center"),"Progress" to picture(60,370,250,10)))
+    private val close=mapOf(
+        Size.Short to mapOf("Album art" to picture(105,0,75,108,PlayerParts.RIGHT),
+            "Track title" to type(6,36,100,17,"Center",value=PlayerParts.WRAP,height=46),PLAY to around(54,82,40)),
+        Size.Square to mapOf("Album art" to picture(0,80,180,100,PlayerParts.BOTTOM),"Track title" to title(14,31,152,18,"Center"),"Artist" to title(14,55,152,14,"Center")),
+        Size.Row to controls(208,54,36,34)+mapOf("Album art" to picture(265,0,105,108,PlayerParts.RIGHT),"Track title" to title(14,42,136,20,"Center"),
+            "Artist" to title(14,67,136,15,"Center")),
+        Size.Wide to controls(106,154,54,42)+mapOf("Album art" to picture(210,0,160,217,PlayerParts.RIGHT),"Track title" to title(14,62,184,24,"Center"),
+            "Artist" to title(14,92,184,17,"Center")),
+        Size.Large to controls(185,138,76,44)+mapOf("Album art" to picture(0,199,370,235,PlayerParts.BOTTOM),"Track title" to title(20,45,330,30,"Center"),
+            "Artist" to title(20,77,330,19,"Center")))
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
@@ -309,11 +343,12 @@ internal object SizeForms {
         "Hands"->hands;"Orbit"->orbit;"Numbers"->numbers
         "Lines"->lines;"Rings"->rings;"Tanks"->tanks
         "Grid"->grid;"Today"->today;"Dots"->dots
-        in countdowns->until(title(name));in photos->pictured(name);else->null}
+        in countdowns->until(title(name));in photos->pictured(name)
+        CLASSIC->deck;"Deck"->deck;"Sleeve"->slip;"Close-up"->close;else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in vinyls->listOf(FirstPage.vinyl());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -326,6 +361,13 @@ internal object SizeForms {
     private fun near(a:Float,b:Float)=kotlin.math.abs(a-b)<.002f
     private fun same(a:CanvasLayer,b:CanvasLayer)=near(a.x,b.x) && near(a.y,b.y) && near(a.width,b.width) && near(a.height,b.height) &&
         a.rotation==0 && a.displayOn==b.displayOn && a.wideBox?.let{v->b.wideBox?.let{near(v.x,it.x) && near(v.y,it.y) && near(v.width,it.width) && near(v.height,it.height)}}==true
+
+    /** Switches the design. The composed records turn on the home screen, which the original player leaves off. */
+    fun choose(p:Preset,name:String):Preset{
+        val home=p.kit.home
+        val live=if(name !in vinyls || home.sizes==name)home.live else if(name==CLASSIC)false else home.live || home.sizes==CLASSIC
+        return p.copy(kit=p.kit.copy(home=home.copy(sizes=name,live=live)))
+    }
 
     /** False once someone has moved, added or reordered layers. */
     fun follows(p:Preset)=base(p)!=null
@@ -341,7 +383,7 @@ internal object SizeForms {
 
     /** Null when the design has no composed layouts, or its saved positions should win. */
     fun arrange(p:Preset,width:Int,height:Int,expanded:Boolean=false):Preset? {
-        if(width<=0 || height<=0 || p.kit.home.sizes==FRAME)return null
+        if(width<=0 || height<=0 || p.kit.home.sizes in kept)return null
         val base=base(p)?:return null
         val sheet=sheet(p.kit.home.sizes)?:return null
         val current=keyed(p.layers)

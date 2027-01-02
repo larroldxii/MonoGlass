@@ -61,6 +61,29 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun vinylPlayerKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Vinyl player"}.build().json())
+        assertFalse(p.kit.home.live)
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=""))),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.vinyls-SizeForms.CLASSIC){
+                val styled=SizeForms.choose(p,look)
+                assertTrue(styled.kit.home.live)
+                val shown=StudioParts.forSize(styled,w,h).layers
+                assertTrue(look,shown.single{it.kind=="Album art"}.option in PlayerParts.records)
+                assertEquals(look!="Sleeve",shown.any(PlayerParts::moving))
+                assertTrue(shown.all{it.x>=0 && it.y>=0 && it.x+it.width<=1.001f && it.y+it.height<=1.001f})
+                val keys=shown.filter{it.action in listOf("Previous","Play / pause","Next")}.sortedBy{it.x}
+                keys.zipWithNext().forEach{(a,b)->assertTrue("$look $w x$h",a.x+a.width<=b.x+.002f)}
+            }
+        }
+        // Going back to the original turns its motion off again. A choice made in between is kept.
+        val deck=SizeForms.choose(p,"Deck")
+        assertEquals(p,SizeForms.choose(deck,SizeForms.CLASSIC))
+        val still=deck.copy(kit=deck.kit.copy(home=deck.kit.home.copy(live=false)))
+        assertFalse(SizeForms.choose(still,"Close-up").kit.home.live)
+    }
+
     @Test fun photoFrameKeepsItsLookAndOffersMore(){
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="Photo frame"}.build().json())
         fun styled(name:String)=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=name)))
