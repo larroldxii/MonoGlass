@@ -61,6 +61,23 @@ class StudioRegressionTest {
         }
     }
 
+    @Test fun photoFrameKeepsItsLookAndOffersMore(){
+        val p=Preset.parse(StudioLibrary.designs.first{it.title=="Photo frame"}.build().json())
+        fun styled(name:String)=p.copy(kit=p.kit.copy(home=p.kit.home.copy(sizes=name)))
+        assertEquals("Photo design",SizeForms.looks(p)?.first)
+        for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){
+            assertEquals(StudioParts.forSize(styled(""),w,h).layers,StudioParts.forSize(p,w,h).layers)
+            for(look in SizeForms.photos-SizeForms.FRAME){
+                val shown=StudioParts.forSize(styled(look),w,h).layers
+                assertTrue(look,PhotoArt.supports(shown.single{!it.hidden}.option))
+                assertEquals("Photos",shown.single{it.hidden}.value)
+            }
+        }
+        // A frame style picked for the original doesn't block the other designs.
+        val print=styled("Full").let{it.copy(layers=it.layers.map{l->if(l.kind=="Photo")l.copy(option="Print") else l})}
+        assertEquals("Full Square",StudioParts.forSize(print,180,180).layers.single{!it.hidden}.option)
+    }
+
     @Test fun countdownHasALayoutForEachSize(){
         val p=Preset.parse(StudioLibrary.designs.first{it.title=="Until then"}.build().json())
         for(look in SizeForms.countdowns)for((w,h) in listOf(180 to 108,180 to 180,370 to 108,370 to 217,370 to 434)){

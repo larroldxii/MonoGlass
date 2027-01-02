@@ -211,7 +211,9 @@ fun QuickEditor(p:Preset,previewSize:String,onSettings:()->Unit,onChange:(Preset
                     SizeForms.note(p.kit.home.sizes)?.let{Text(it,fontSize=13.sp,color=MaterialTheme.colorScheme.secondary)}
                 }
                 if(p.layers.isEmpty())Text("Start adding clocks, text or images in Advanced.",color=MaterialTheme.colorScheme.secondary,fontSize=13.sp)
-                p.layers.filter{it.kind in listOf("Photo","Photo collage","Calendar")}.forEach { l->
+                // The composed photo designs bring their own frame.
+                val framed=p.kit.home.sizes in SizeForms.photos && p.kit.home.sizes!=SizeForms.FRAME && SizeForms.follows(p)
+                p.layers.filter{it.kind in listOf("Photo collage","Calendar") || it.kind=="Photo" && !framed}.forEach { l->
                     val choices=when(l.kind){
                         "Photo"->listOf("Print" to "Instant print","" to "Frameless","Floating" to "Floating glass")
                         "Photo collage"->listOf("Filmstrip" to "Filmstrip","" to "Grid")

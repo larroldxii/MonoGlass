@@ -17,8 +17,11 @@ internal object SizeForms {
     /** The ring shares its name with a battery look, so the saved name says which one it is. */
     private const val CLOSING="Countdown ring"
     val countdowns=listOf("Number",CLOSING,"Fill")
+    /** The original photo frame, which keeps its saved layout at every size. */
+    const val FRAME="Frame"
+    val photos=listOf(FRAME,"Full","Print","Date")
     fun title(name:String)=if(name==CLOSING)"Ring" else name
-    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns
+    val names=clocks+weathers+batteries+players+dials+monitors+months+countdowns+photos
     /** The designs to offer for a widget that follows a composed layout, with a heading. */
     fun looks(p:Preset)=if(!follows(p))null else when(p.kit.home.sizes){
         in clocks->"Clock design" to clocks
@@ -29,6 +32,7 @@ internal object SizeForms {
         in monitors->"Monitor design" to monitors
         in months->"Month design" to months
         in countdowns->"Countdown design" to countdowns
+        in photos->"Photo design" to photos
         else->null
     }
     fun note(name:String)=when(name){
@@ -293,6 +297,10 @@ internal object SizeForms {
     /** The countdown draws its whole card, title included, so it can center them together. */
     private fun until(look:String)=Size.entries.associateWith{mapOf("Countdown" to picture(0,0,it.width,it.height,CountdownArt.option(look,it)))}
 
+    private fun pictured(look:String)=Size.entries.associateWith{mapOf("Photo" to picture(0,0,it.width,it.height,PhotoArt.option(look,it)))}
+    /** These draw their title themselves, so its layer goes along unseen. */
+    private val titled=countdowns+photos
+
     private val factories=mutableMapOf<String,List<Map<String,CanvasLayer>>>()
     private fun sheet(name:String)=when(name){"Week"->week;"Column"->column;"Split"->split
         "Now"->now;"Hours"->hours;"Range"->range
@@ -301,11 +309,11 @@ internal object SizeForms {
         "Hands"->hands;"Orbit"->orbit;"Numbers"->numbers
         "Lines"->lines;"Rings"->rings;"Tanks"->tanks
         "Grid"->grid;"Today"->today;"Dots"->dots
-        in countdowns->until(title(name));else->null}
+        in countdowns->until(title(name));in photos->pictured(name);else->null}
     @Synchronized private fun factory(name:String)=factories.getOrPut(name){
         // Two gallery players share their designs, so either set of saved positions counts as untouched.
         when(name){in clocks->listOf(FirstPage.time());in weathers->listOf(FirstPage.weather());in batteries->listOf(FirstPage.battery())
-            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
+            in dials->listOf(FirstPage.orbit());in monitors->listOf(FirstPage.system());in months->listOf(FirstPage.month());in countdowns->listOf(FirstPage.countdown());in photos->listOf(FirstPage.photo());in players->listOf(FirstPage.playing(),FirstPage.turntable());else->emptyList()}
             // Saving rounds very thin boxes up, which is not the same as moving them.
             .flatMap{listOf(it,Preset.parse(it.json()))}.map{keyed(it.layers)}
     }
@@ -333,7 +341,7 @@ internal object SizeForms {
 
     /** Null when the design has no composed layouts, or its saved positions should win. */
     fun arrange(p:Preset,width:Int,height:Int,expanded:Boolean=false):Preset? {
-        if(width<=0 || height<=0)return null
+        if(width<=0 || height<=0 || p.kit.home.sizes==FRAME)return null
         val base=base(p)?:return null
         val sheet=sheet(p.kit.home.sizes)?:return null
         val current=keyed(p.layers)
@@ -341,13 +349,13 @@ internal object SizeForms {
         val spots=sheet.getValue(size)
         val fit=minOf(width.toFloat()/size.width,height.toFloat()/size.height)
         val layers=current.mapNotNull{(key,l)->
-            val s=spots[key]?:return@mapNotNull if(l.kind=="Text" && p.kit.home.sizes in countdowns)l.copy(hidden=true,value=if(l.hidden)"" else l.value) else null
+            val s=spots[key]?:return@mapNotNull if(l.kind=="Text" && p.kit.home.sizes in titled)l.copy(hidden=true,value=if(l.hidden)"" else l.value) else null
             // Type keeps any enlargement chosen in the editor. Its box leaves room for accents and descenders.
             val scaled=if(s.type==0)l.size else (s.type*fit*l.size/base.getValue(key).size).toInt().coerceAtLeast(9)
             val tall=if(s.height>0)s.height.toFloat() else s.type*1.36f
             l.copy(x=s.x.toFloat()/size.width,y=(s.middle-tall/2)/size.height,width=s.width.toFloat()/size.width,height=tall/size.height,
                 size=scaled,align=if(s.type==0 || l.align!=base.getValue(key).align)l.align else s.align,
-                option=if(s.option.isEmpty() || l.option!=base.getValue(key).option)l.option else s.option,value=if(s.value.isEmpty() || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both").let{
+                option=if(s.option.isEmpty() || l.kind!="Photo" && l.option!=base.getValue(key).option)l.option else s.option,value=if(s.value.isEmpty() || l.value!=base.getValue(key).value)l.value else s.value,displayOn="Both").let{
                     // Names step back to gray where the number beside them leads, unless they were restyled.
                     if(s.quiet && l.opacity==base.getValue(key).opacity && l.weight==base.getValue(key).weight)it.copy(opacity=66,weight=400) else it
                 }.let{

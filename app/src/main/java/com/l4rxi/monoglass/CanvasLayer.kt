@@ -270,7 +270,11 @@ object CanvasArt {
                     if(l.option=="Flap")BlackDetails.flap(c,r,l,path)
                     if(l.outline>0)c.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=l.outline*scale;color=Color.parseColor(l.outlineColor);alpha=l.opacity*255/100})
                 }
-                "Photo"->{val b=if(sample)GallerySamples.art(p.name.hashCode()+p.layers.indexOf(layer)) else if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(b!=null && l.option=="Print")EditionArt.print(c,r,l,PhotoSoftener.apply(b,l.blur))
+                "Photo"->{val b=if(sample)GallerySamples.art(p.name.hashCode()+p.layers.indexOf(layer)) else if(l.photo.isNotEmpty())localImage(ctx,l.photo)else null;if(PhotoArt.supports(l.option)){
+                    val words=p.layers.firstOrNull{it.kind=="Text"}
+                    PhotoArt.draw(c,r,l.option,words?.value.orEmpty(),words?.let(::tint)?:Color.WHITE,p.radius*scale,WidgetFonts.detail(ctx,words?:l),WidgetFonts.detail(ctx,words?:l,600),WidgetFonts.detail(ctx,words?:l,700),
+                        photo=b?.let{picture->{box,corner->image(c,box,l.copy(mask="Rounded",radius=corner.roundToInt()),1f,PhotoSoftener.apply(picture,l.blur),fit=p.layout.fit)}})
+                }else if(b!=null && l.option=="Print")EditionArt.print(c,r,l,PhotoSoftener.apply(b,l.blur))
                     else if(b!=null)image(c,if(l.option=="Floating")LumenArt.mount(c,r,l,scale) else r,l,scale,PhotoSoftener.apply(b,l.blur),fit=p.layout.fit)else text(ctx,c,r,l,scale,"Choose photo")}
                 "Album art"->{
                     val angle=if(l.spin&&!nativeClock && playing)(animationMs%12000)*.03f else 0f

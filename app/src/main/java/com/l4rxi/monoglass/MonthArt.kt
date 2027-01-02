@@ -45,11 +45,11 @@ internal object MonthArt {
     fun weeks(today:LocalDate,start:DayOfWeek)=(offset(today.withDayOfMonth(1),start)+today.lengthOfMonth()+6)/7
 
     fun draw(c:Canvas,r:RectF,option:String,ink:Int,size:Float,align:String,plain:Typeface,medium:Typeface,bold:Typeface,start:DayOfWeek,
-             today:LocalDate=LocalDate.now(),locale:Locale=Locale.getDefault()){
+             today:LocalDate=LocalDate.now(),locale:Locale=Locale.getDefault(),soft:Float=.64f){
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
         when(option){
             DOTS,ROWS->dots(c,r,p,option==DOTS,ink,start,today)
-            in heads->head(c,r,p,option,ink,size,align,plain,medium,bold,start,today,locale)
+            in heads->head(c,r,p,option,ink,size,align,plain,medium,bold,start,today,locale,soft)
             else->grid(c,r,p,option,ink,size,plain,medium,bold,start,today,locale)
         }
     }
@@ -99,7 +99,7 @@ internal object MonthArt {
         }
     }
 
-    private fun head(c:Canvas,r:RectF,p:Paint,option:String,ink:Int,size:Float,align:String,plain:Typeface,medium:Typeface,bold:Typeface,start:DayOfWeek,today:LocalDate,locale:Locale){
+    private fun head(c:Canvas,r:RectF,p:Paint,option:String,ink:Int,size:Float,align:String,plain:Typeface,medium:Typeface,bold:Typeface,start:DayOfWeek,today:LocalDate,locale:Locale,soft:Float){
         val style=if(option==SHORT)TextStyle.SHORT else TextStyle.FULL
         val month=today.month.getDisplayName(style,locale)
         val names=listOfNotNull(today.dayOfWeek.getDisplayName(style,locale),if(option==SHORT || option==NAMES)month else "$month ${today.year}",
@@ -122,7 +122,7 @@ internal object MonthArt {
         c.drawText(day,left-ink2.left*big/100,r.centerY()-(ink2.top+ink2.bottom)/2f*big/100,p)
         val step=type*1.25f
         names.forEachIndexed{i,name->
-            face(i);p.color=if(i==0)ink else fade(ink,.64f)
+            face(i);p.color=if(i==0)ink else fade(ink,soft)
             val cap=p.textSize*.7f
             c.drawText(name,left+digits+gap*fit,r.centerY()+(i-(names.size-1)/2f)*step+cap/2,p)
         }

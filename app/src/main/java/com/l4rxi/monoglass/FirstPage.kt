@@ -144,7 +144,7 @@ internal object FirstPage {
         put("Text",b(23,83,40,13),b(67,58,30,14),14,value="Photos",weight=500)
         put("Date",b(62,83,31,13),b(67,72,30,13),14,"Month day",align="Right",opacity=66){it.copy(displayOn="Cover")}
         put("Date",b(62,83,31,13),b(67,72,30,13),14,"Month day",opacity=66){it.copy(displayOn="Unfolded")}
-    }
+    }.sized(SizeForms.FRAME)
 
     fun vinyl()=sheet("Vinyl player"){
         put("Album art",b(10,9,44,44),b(5,8,38,84),option="Tonearm",align="Center"){it.copy(mask="Circle",spin=true)}

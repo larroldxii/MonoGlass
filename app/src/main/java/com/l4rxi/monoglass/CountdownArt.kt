@@ -31,8 +31,6 @@ internal object CountdownArt {
             show(date,"MMM d"),show(date,"EEEE, MMMM d"),if(unit.isEmpty() || title.isBlank())title.ifBlank{if(unit.isEmpty())"" else "$unit to go"} else "$unit to $title",show(begin,"MMM d"),part)
     }
 
-    private class Line(val text:String,val size:Float,val face:Typeface,val color:Int)
-
     fun draw(c:Canvas,r:RectF,option:String,words:Words,ink:Int,heading:Int,radius:Float,grow:Float,plain:Typeface,medium:Typeface,bold:Typeface){
         val look=option.substringBefore(' ')
         val size=SizeForms.Size.valueOf(option.substringAfter(' '))
@@ -61,61 +59,8 @@ internal object CountdownArt {
         c.restore()
     }
 
-    private class Content(val c:Canvas,val w:Float,val h:Float,val size:SizeForms.Size,val words:Words,val grow:Float,val plain:Typeface,val medium:Typeface,val bold:Typeface){
-        // Linear metrics keep a shrunken line from measuring wider than it did at full size.
-        private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
-        private fun sx(v:Float)=v*w/size.width
-        private fun sy(v:Float)=v*h/size.height
+    private class Content(c:Canvas,w:Float,h:Float,size:SizeForms.Size,val words:Words,val grow:Float,plain:Typeface,medium:Typeface,bold:Typeface):CardText(c,w,h,size,plain,medium,bold){
         private fun big(size:Float,color:Int)=Line(words.number,size*grow,bold,color)
-        private fun line(text:String,size:Float,face:Typeface,color:Int)=Line(text,size,face,color)
-        private fun set(l:Line,size:Float){p.style=Paint.Style.FILL;p.typeface=l.face;p.textSize=size;p.color=l.color;p.letterSpacing=if(l.face===bold)-.02f else -.01f}
-        /** The size a line needs to fit, never under two thirds for names, which shorten instead. */
-        private fun sized(l:Line,room:Float):Float{
-            set(l,l.size)
-            val need=p.measureText(l.text)
-            val least=if(l.face===bold)0f else .67f
-            return if(need<=room)l.size else l.size*max(least,.98f*room/need)
-        }
-        private fun shorten(text:String,room:Float):String{
-            if(p.measureText(text)<=room)return text
-            var end=text.length
-            while(end>1 && p.measureText(text.substring(0,end).trimEnd()+"…")>room)end--
-            return text.substring(0,end).trimEnd()+"…"
-        }
-        /** Breaks a title that is too long for a narrow column into two even lines. */
-        private fun wrapped(lines:List<Line>,room:Float)=lines.flatMap{l->
-            set(l,l.size)
-            val cuts=l.text.indices.filter{l.text[it]==' '}
-            if(l.face!==medium || cuts.isEmpty() || p.measureText(l.text)*.85f<=room)listOf(l)
-            else{
-                val cut=cuts.minBy{max(p.measureText(l.text.substring(0,it)),p.measureText(l.text.substring(it+1)))}
-                listOf(l.text.substring(0,cut),l.text.substring(cut+1)).map{Line(it,l.size*.9f,l.face,l.color)}
-            }
-        }
-        private fun put(l:Line,x:Float,middle:Float,room:Float,align:Paint.Align){
-            val fit=sized(l,room)
-            set(l,fit);p.textAlign=align
-            val text=shorten(l.text,room+1)
-            // Capitals and digits are .7 of the type size, so this centers what is visible.
-            c.drawText(text,x,middle+fit*.35f,p)
-        }
-        private fun stack(x:Float,top:Float,height:Float,room:Float,gap:Float,align:Paint.Align,lines:List<Line>){
-            val shown=lines.filter{it.text.isNotBlank()}
-            val tall=shown.map{sized(it,room)*.7f}
-            var y=top+(height-tall.sum()-gap*(shown.size-1))/2
-            shown.forEachIndexed{i,l->put(l,x,y+tall[i]/2,room,align);y+=tall[i]+gap}
-        }
-        /** A lead of a known width with lines beside it, centered together. Returns where the lead starts. */
-        private fun beside(lead:Float,space:Float,top:Float,height:Float,gap:Float,lines:List<Line>):Float{
-            val edge=sx(16f)
-            val room=w-2*edge-lead-space
-            val names=wrapped(lines.filter{it.text.isNotBlank()},room)
-            val wide=names.maxOfOrNull{l->val s=sized(l,room);set(l,s);min(room,p.measureText(l.text))}?:0f
-            val total=lead+if(names.isEmpty())0f else space+wide
-            val left=(w-total)/2
-            stack(left+lead+space,top,height,room,gap,Paint.Align.LEFT,names)
-            return left
-        }
         private fun numberBeside(size:Float,share:Float,space:Float,top:Float,height:Float,gap:Float,ink:Int,lines:List<Line>){
             val number=big(size,ink)
             val fit=sized(number,w*share)
@@ -123,7 +68,6 @@ internal object CountdownArt {
             val left=beside(wide,space,top,height,gap,lines)
             put(number,left,top+height/2,wide+1,Paint.Align.LEFT)
         }
-        private fun center(top:Float,height:Float,gap:Float,vararg lines:Line)=stack(w/2,top,height,w-sx(28f),gap,Paint.Align.CENTER,lines.toList())
         private fun bar(y:Float,tall:Float,ink:Int,track:Int){
             val left=sx(20f);val right=w-left
             p.style=Paint.Style.FILL
